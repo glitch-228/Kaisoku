@@ -14,6 +14,7 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.koitharu.kotatsu.backups.data.model.FavouriteBackup
 import org.koitharu.kotatsu.backups.data.model.MangaBackup
 import org.koitharu.kotatsu.backups.data.model.MangaPreferencesBackup
 import org.koitharu.kotatsu.backups.data.model.TrackBackup
@@ -23,6 +24,8 @@ import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
+import org.koitharu.kotatsu.favourites.data.FavouriteCategoryEntity
+import org.koitharu.kotatsu.favourites.data.FavouriteEntity
 import org.koitharu.kotatsu.filter.data.SavedFiltersRepository
 import org.koitharu.kotatsu.reader.data.TapGridSettings
 import java.io.ByteArrayInputStream
@@ -44,6 +47,51 @@ class BackupRoundTripTest {
     @Inject lateinit var filters: SavedFiltersRepository
 
     @Before fun inject() = hilt.inject()
+
+    @Test fun favouritesRestoreMergesAliasesAndRevivesOnlyMatchingCategories() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val current = MangaBackup(id = 731, title = "Book", url = "/content/book",
+            publicUrl = "https://example.org/content/book", coverUrl = "", source = "MANGA_OVH")
+        val duplicate = MangaBackup(id = 730, title = "Old book", url = "/manga/book",
+            publicUrl = "https://old.example.org/manga/book", coverUrl = "", source = "MANGA_OVH_UPDATES")
+        val unrelated = MangaBackup(id = 732, title = "Other book", url = "/content/book",
+            publicUrl = "https://example.org/content/book", coverUrl = "", source = "REMANGA")
+        Room.inMemoryDatabaseBuilder(context, MangaDatabase::class.java).build().use { db ->
+            for (id in 1..4) {
+                db.getFavouriteCategoriesDao().upsert(
+                    FavouriteCategoryEntity(id, 1, id, "Category $id", "NEWEST",
+                        track = false, isVisibleInLibrary = true, deletedAt = 0),
+                )
+            }
+            db.getMangaDao().upsert(current.toEntity())
+            db.getMangaDao().upsert(unrelated.toEntity())
+            val favourites = db.getFavouritesDao()
+            val active = FavouriteEntity(current.id, 1, 0, isPinned = false, createdAt = 10, deletedAt = 0)
+            val deleted = active.copy(categoryId = 3, isPinned = true, deletedAt = 20)
+            val unrelatedDeleted = deleted.copy(mangaId = unrelated.id)
+            favourites.upsert(active)
+            favourites.upsert(active.copy(categoryId = 2))
+            favourites.upsert(deleted)
+            favourites.upsert(unrelatedDeleted)
+
+            val incoming = listOf(
+                FavouriteBackup(duplicate.id, 3, createdAt = 5, manga = duplicate),
+                FavouriteBackup(duplicate.id, 4, createdAt = 5, deletedAt = 15, manga = duplicate),
+            )
+            val input = archive(BackupSection.FAVOURITES.entryName, Json.encodeToString(incoming))
+            val repository = repository(context, db)
+            val restored = ZipInputStream(ByteArrayInputStream(input)).use {
+                repository.restoreBackup(it, setOf(BackupSection.FAVOURITES), null)
+            }
+
+            assertTrue(restored.failures.toString(), restored.isAllSuccess)
+            assertNull(db.getMangaDao().find(duplicate.id))
+            assertEquals(current.toEntity(), db.getMangaDao().find(current.id)?.manga)
+            assertEquals(deleted.copy(deletedAt = 0), favourites.findForRestore(current.id, 3))
+            assertEquals(incoming[1].toEntity().copy(mangaId = current.id), favourites.findForRestore(current.id, 4))
+            assertEquals(unrelatedDeleted, favourites.findForRestore(unrelated.id, 3))
+        }
+    }
 
     @Test fun tracksOnlyOldAndCompactArchivesRestoreIntoIsolatedDatabases() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
