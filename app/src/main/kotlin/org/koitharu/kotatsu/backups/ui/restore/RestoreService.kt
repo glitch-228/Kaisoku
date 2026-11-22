@@ -9,12 +9,14 @@ import android.net.Uri
 import androidx.annotation.CheckResult
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.data.BackupRepository
 import org.koitharu.kotatsu.backups.data.RestorePerformanceStore
@@ -22,6 +24,7 @@ import org.koitharu.kotatsu.backups.domain.BackupSection
 import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport
 import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport.Outcome
 import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
+import org.koitharu.kotatsu.backups.domain.measureRestoreStep
 import org.koitharu.kotatsu.backups.ui.BaseBackupRestoreService
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
@@ -47,7 +50,7 @@ class RestoreService : BaseBackupRestoreService() {
 	lateinit var repository: BackupRepository
 
 	@Inject
-	lateinit var performanceStore: RestorePerformanceStore
+	lateinit var performanceStore: Lazy<RestorePerformanceStore>
 
 	override suspend fun IntentJobContext.processIntent(intent: Intent) {
 		val notification = buildNotification(Progress.INDETERMINATE)
@@ -71,32 +74,36 @@ class RestoreService : BaseBackupRestoreService() {
 			} else {
 				null
 			}
-			val timer = RestorePerformanceTimer(isMerge)
+			val timer = if (BuildConfig.ENABLE_RESTORE_PERFORMANCE) RestorePerformanceTimer(isMerge) else null
 			var outcome = Outcome.FAILED
 			val result = try {
-				val archive = timer.measure(RestorePerformanceReport.OPEN_ARCHIVE) {
+				val archive = timer.measureRestoreStep(RestorePerformanceReport.OPEN_ARCHIVE) {
 					ZipInputStream(contentResolver.openInputStream(source) ?: throw FileNotFoundException())
 				}
 				archive.use { input ->
 					repository.restoreBackup(input, sections, progress, isMerge, performanceTimer = timer)
 				}.also {
-					outcome = when {
-						it.isAllSuccess -> Outcome.SUCCESS
-						it.isAllFailed -> Outcome.FAILED
-						else -> Outcome.PARTIAL
+					if (timer != null) {
+						outcome = when {
+							it.isAllSuccess -> Outcome.SUCCESS
+							it.isAllFailed -> Outcome.FAILED
+							else -> Outcome.PARTIAL
+						}
 					}
 				}
 			} catch (e: CancellationException) {
 				outcome = Outcome.CANCELLED
 				throw e
 			} finally {
-				val report = timer.report(outcome)
+				val report = timer?.report(outcome)
 				progressUpdateJob?.cancel()
-				withContext(NonCancellable) {
-					try {
-						performanceStore.write(report)
-					} catch (e: Exception) {
-						e.printStackTraceDebug()
+				if (report != null) {
+					withContext(NonCancellable) {
+						try {
+							performanceStore.get().write(report)
+						} catch (e: Exception) {
+							e.printStackTraceDebug()
+						}
 					}
 				}
 			}

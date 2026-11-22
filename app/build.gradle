@@ -165,6 +165,7 @@ android {
 		versionName = '9.8.6'
 		generatedDensities = []
 		testInstrumentationRunner 'org.koitharu.kotatsu.HiltTestRunner'
+		buildConfigField 'boolean', 'ENABLE_RESTORE_PERFORMANCE', 'false'
 		ksp {
 			arg('room.generateKotlin', 'true')
 		}
@@ -180,6 +181,7 @@ android {
 	buildTypes {
 		debug {
 			applicationIdSuffix = '.debug'
+			buildConfigField 'boolean', 'ENABLE_RESTORE_PERFORMANCE', 'true'
 		}
 		release {
 			minifyEnabled true
@@ -189,6 +191,7 @@ android {
 		nightly {
 			initWith release
 			applicationIdSuffix = '.nightly'
+			buildConfigField 'boolean', 'ENABLE_RESTORE_PERFORMANCE', 'true'
 		}
 	}
 	buildFeatures {
