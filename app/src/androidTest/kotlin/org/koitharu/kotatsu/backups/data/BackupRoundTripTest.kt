@@ -18,6 +18,8 @@ import org.koitharu.kotatsu.backups.data.model.MangaBackup
 import org.koitharu.kotatsu.backups.data.model.MangaPreferencesBackup
 import org.koitharu.kotatsu.backups.data.model.TrackBackup
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
@@ -67,9 +69,22 @@ class BackupRoundTripTest {
                     assertEquals(track.toEntity(), decoded.single().toEntity())
                 }
                 Room.inMemoryDatabaseBuilder(context, MangaDatabase::class.java).build().use { second ->
-                    val roundTrip = repository(context, second).restoreBackup(ZipInputStream(ByteArrayInputStream(output.toByteArray())), setOf(BackupSection.TRACKS), null, isMerge = merge)
+                    val timer = RestorePerformanceTimer(isMerge = merge)
+                    val roundTrip = ZipInputStream(ByteArrayInputStream(output.toByteArray())).use { zip ->
+                        repository(context, second).restoreBackup(
+                            zip, setOf(BackupSection.TRACKS), null, isMerge = merge, performanceTimer = timer,
+                        )
+                    }
                     assertTrue(roundTrip.failures.toString(), roundTrip.isAllSuccess)
                     assertEquals(track.toEntity(), second.getTracksDao().find(manga.id))
+                    assertEquals(
+                        listOf(
+                            RestorePerformanceReport.READ_ARCHIVE,
+                            BackupSection.TRACKS.entryName,
+                            RestorePerformanceReport.DEDUPLICATE,
+                        ),
+                        timer.report(RestorePerformanceReport.Outcome.SUCCESS).steps.map { it.id },
+                    )
                 }
             }
         }

@@ -10,12 +10,18 @@ import androidx.annotation.CheckResult
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.data.BackupRepository
+import org.koitharu.kotatsu.backups.data.RestorePerformanceStore
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport.Outcome
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
 import org.koitharu.kotatsu.backups.ui.BaseBackupRestoreService
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
@@ -40,6 +46,9 @@ class RestoreService : BaseBackupRestoreService() {
 	@Inject
 	lateinit var repository: BackupRepository
 
+	@Inject
+	lateinit var performanceStore: RestorePerformanceStore
+
 	override suspend fun IntentJobContext.processIntent(intent: Intent) {
 		val notification = buildNotification(Progress.INDETERMINATE)
 		setForeground(
@@ -62,10 +71,36 @@ class RestoreService : BaseBackupRestoreService() {
 			} else {
 				null
 			}
-			val result = ZipInputStream(contentResolver.openInputStream(source)).use { input ->
-				repository.restoreBackup(input, sections, progress, isMerge)
+			val timer = RestorePerformanceTimer(isMerge)
+			var outcome = Outcome.FAILED
+			val result = try {
+				val archive = timer.measure(RestorePerformanceReport.OPEN_ARCHIVE) {
+					ZipInputStream(contentResolver.openInputStream(source) ?: throw FileNotFoundException())
+				}
+				archive.use { input ->
+					repository.restoreBackup(input, sections, progress, isMerge, performanceTimer = timer)
+				}.also {
+					outcome = when {
+						it.isAllSuccess -> Outcome.SUCCESS
+						it.isAllFailed -> Outcome.FAILED
+						else -> Outcome.PARTIAL
+					}
+				}
+			} catch (e: CancellationException) {
+				outcome = Outcome.CANCELLED
+				throw e
+			} finally {
+				val report = timer.report(outcome)
+				progressUpdateJob?.cancel()
+				withContext(NonCancellable) {
+					try {
+						performanceStore.write(report)
+					} catch (e: Exception) {
+						e.printStackTraceDebug()
+					}
+				}
 			}
-			progressUpdateJob?.cancelAndJoin()
+			progressUpdateJob?.join()
 			showResultNotification(source, result)
 		}
 	}

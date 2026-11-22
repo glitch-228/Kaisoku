@@ -35,6 +35,9 @@ import org.koitharu.kotatsu.backups.data.model.SourceBackup
 import org.koitharu.kotatsu.backups.data.model.StatisticBackup
 import org.koitharu.kotatsu.backups.data.model.TrackBackup
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
+import org.koitharu.kotatsu.backups.domain.measureRestoreStep
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.migrations.MangaIdentityMerge
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -191,16 +194,18 @@ class BackupRepository @Inject constructor(
 		replaceSections: Set<BackupSection> = emptySet(),
 		preserveSettingsKeys: Set<String> = emptySet(),
         authoritativeRecords: Boolean = false,
+        performanceTimer: RestorePerformanceTimer? = null,
     ): CompositeResult {
         progress?.emit(Progress.INDETERMINATE)
         var commonProgress = Progress(0, sections.size)
         val categoryIdRemap = mutableMapOf<Long, Long>()
-        var entry = input.nextEntry
+        var entry = performanceTimer.measureRestoreStep(RestorePerformanceReport.READ_ARCHIVE) { input.nextEntry }
         var result = CompositeResult.EMPTY
         while (entry != null) {
-            val section = BackupSection.of(entry)
-            if (section in sections) {
-                result += when (section) {
+            val section = BackupSection.of(entry)?.takeIf { it in sections }
+            val step = section?.entryName ?: RestorePerformanceReport.READ_ARCHIVE
+            val restored = performanceTimer.measureRestoreStep(step) {
+                val entryResult = when (section) {
                     BackupSection.INDEX -> CompositeResult.EMPTY // useless in our case
                     BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb {
                         upsertManga(it.manga)
@@ -266,20 +271,26 @@ class BackupRepository @Inject constructor(
 					BackupSection.TRACKS -> input.readJsonArray<TrackBackup>(serializer()).restoreToDb {
 						upsertManga(it.manga)
 						getTracksDao().upsert(it.toEntity())
-					}
+						}
 
-                    null -> CompositeResult.EMPTY // skip unknown entries
+                    null -> null
                 }
+                input.closeEntry()
+                entryResult
+            }
+            if (restored != null) {
+                result += restored
                 commonProgress++
                 progress?.emit(commonProgress)
             }
-            input.closeEntry()
-            entry = input.nextEntry
+            entry = performanceTimer.measureRestoreStep(RestorePerformanceReport.READ_ARCHIVE) { input.nextEntry }
         }
         if (sections.any { it.canContainMangaIdentityDuplicates() }) {
-            result += runCatchingCancellable {
-                database.withTransaction {
-                    MangaIdentityMerge.mergeDuplicateMangaByIdentity(database.openHelper.writableDatabase)
+            result += performanceTimer.measureRestoreStep(RestorePerformanceReport.DEDUPLICATE) {
+                runCatchingCancellable {
+                    database.withTransaction {
+                        MangaIdentityMerge.mergeDuplicateMangaByIdentity(database.openHelper.writableDatabase)
+                    }
                 }
             }
         }
