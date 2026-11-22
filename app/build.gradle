@@ -61,13 +61,16 @@ def tokenGenDir = file("${buildDir}/generated/kaisokuToken")
 tasks.register('generateTokenSeal') {
 	description = 'Seal the Telegram backup token into build/generated/kaisokuToken/TokenData.kt'
 	def generatedFile = new File(tokenGenDir, 'TokenData.kt')
-	inputs.file(rootProject.file('local.properties'))
+	def propsFile = rootProject.file('local.properties')
+	// A file collection allows the input file to be absent.
+	inputs.files(propsFile)
 	outputs.file generatedFile
 	doLast {
 		def props = new Properties()
-		def propsFile = rootProject.file('local.properties')
 		if (propsFile.exists()) {
 			propsFile.withInputStream { props.load(it) }
+		} else {
+			logger.warn('local.properties is missing. Building without a default Telegram backup token.')
 		}
 		def plainToken = props.getProperty('tg_backup_bot_token')?.trim() ?: ''
 		def enabled = !plainToken.isEmpty()
@@ -136,7 +139,9 @@ internal object TokenData {
 		}
 		tokenGenDir.mkdirs()
 		generatedFile.text = content
-		println 'TokenSeal: sealed Telegram backup token into generated source'
+		if (enabled) {
+			logger.lifecycle('TokenSeal: sealed Telegram backup token into generated source')
+		}
 	}
 }
 
