@@ -2,11 +2,13 @@ package org.koitharu.kotatsu.backups.data
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -90,6 +92,69 @@ class BackupRoundTripTest {
             assertEquals(deleted.copy(deletedAt = 0), favourites.findForRestore(current.id, 3))
             assertEquals(incoming[1].toEntity().copy(mangaId = current.id), favourites.findForRestore(current.id, 4))
             assertEquals(unrelatedDeleted, favourites.findForRestore(unrelated.id, 3))
+        }
+    }
+
+    @Test fun favouritesRestoreRetriesFailedBatchAndContinues() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val invalidId = 50L
+        val records = (1L..110L).map { id ->
+            val manga = MangaBackup(id, "Book $id", url = "/book/$id", publicUrl = "https://example.org/book/$id",
+                coverUrl = "", source = "lnreader:fixture")
+            FavouriteBackup(id, if (id == invalidId) 2L else 1L, createdAt = 5, manga = manga)
+        }
+        val input = archive(BackupSection.FAVOURITES.entryName, Json.encodeToString(records))
+
+        for (merge in listOf(false, true)) {
+            Room.inMemoryDatabaseBuilder(context, MangaDatabase::class.java).build().use { db ->
+                db.getFavouriteCategoriesDao().upsert(
+                    FavouriteCategoryEntity(1, 1, 0, "Category", "NEWEST",
+                        track = false, isVisibleInLibrary = true, deletedAt = 0),
+                )
+                val first = records.first()
+                db.getMangaDao().upsert(first.manga.toEntity())
+                val favourites = db.getFavouritesDao()
+                val deleted = first.toEntity().copy(deletedAt = 10)
+                favourites.upsert(deleted)
+                val repository = repository(context, db)
+                val result = ZipInputStream(ByteArrayInputStream(input)).use {
+                    repository.restoreBackup(it, setOf(BackupSection.FAVOURITES), null, isMerge = merge)
+                }
+
+                assertEquals(records.size + 1, result.size) // Includes the deduplication pass.
+                assertEquals(result.failures.toString(), 1, result.failures.size)
+                assertTrue(result.failures.toString(), result.failures.single() is SQLiteConstraintException)
+                assertEquals(if (merge) deleted else first.toEntity(), favourites.findForRestore(first.mangaId, 1))
+                assertNull(db.getMangaDao().find(invalidId))
+                for (record in records.drop(1).filter { it.mangaId != invalidId }) {
+                    assertEquals(record.toEntity(), favourites.findForRestore(record.mangaId, 1))
+                }
+            }
+        }
+    }
+
+    @Test fun favouritesRestoreKeepsDecodedPrefixOfMalformedArchive() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manga = MangaBackup(1, "Book", url = "/book", publicUrl = "https://example.org/book",
+            coverUrl = "", source = "lnreader:fixture")
+        val favourite = FavouriteBackup(manga.id, 1, createdAt = 5, manga = manga)
+        val json = "[${Json.encodeToString(favourite)},null]"
+        val input = archive(BackupSection.FAVOURITES.entryName, json)
+
+        Room.inMemoryDatabaseBuilder(context, MangaDatabase::class.java).build().use { db ->
+            db.getFavouriteCategoriesDao().upsert(
+                FavouriteCategoryEntity(1, 1, 0, "Category", "NEWEST",
+                    track = false, isVisibleInLibrary = true, deletedAt = 0),
+            )
+            val repository = repository(context, db)
+            val error = runCatching {
+                ZipInputStream(ByteArrayInputStream(input)).use {
+                    repository.restoreBackup(it, setOf(BackupSection.FAVOURITES), null)
+                }
+            }.exceptionOrNull()
+
+            assertTrue(error.toString(), error is SerializationException)
+            assertEquals(favourite.toEntity(), db.getFavouritesDao().findForRestore(manga.id, 1))
         }
     }
 

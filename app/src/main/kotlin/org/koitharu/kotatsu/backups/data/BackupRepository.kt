@@ -6,6 +6,8 @@ import androidx.collection.ArrayMap
 import androidx.room.withTransaction
 import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.asFlow
@@ -220,15 +222,21 @@ class BackupRepository @Inject constructor(
 						restoreCategory(it, isMerge && !authoritativeRecords, categoryIdRemap)
                     }
 
-                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).restoreToDb {
-                        upsertManga(it.manga)
-						val categoryId = categoryIdRemap[it.categoryId] ?: it.categoryId
-						val incoming = it.toEntity(categoryId)
-						val existing = getFavouritesDao().findForRestore(incoming.mangaId, incoming.categoryId)
-						if (authoritativeRecords || !isMerge || existing == null || incoming.eventTimestamp > existing.eventTimestamp) {
-							getFavouritesDao().upsert(incoming)
-						}
-                    }
+                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer())
+                        .restoreToDbInBatches(useBatches = !authoritativeRecords) {
+                            upsertManga(it.manga)
+                            val categoryId = categoryIdRemap[it.categoryId] ?: it.categoryId
+                            val incoming = it.toEntity(categoryId)
+                            val dao = getFavouritesDao()
+                            val existing = if (isMerge && !authoritativeRecords) {
+                                dao.findForRestore(incoming.mangaId, incoming.categoryId)
+                            } else {
+                                null
+                            }
+                            if (existing == null || incoming.eventTimestamp > existing.eventTimestamp) {
+                                dao.upsert(incoming)
+                            }
+                        }
 
 					BackupSection.SETTINGS -> input.readMap().let {
 						settings.upsertAll(it.filterKeys { key -> !SensitiveBackupKeys.isSensitive(key) && key !in preserveSettingsKeys }, isMerge)
@@ -454,6 +462,48 @@ class BackupRepository @Inject constructor(
         }
     }
 
+    private suspend inline fun <T> Sequence<T>.restoreToDbInBatches(
+        useBatches: Boolean,
+        crossinline block: suspend MangaDatabase.(T) -> Unit,
+    ): CompositeResult {
+        if (!useBatches) {
+            return restoreToDb(block)
+        }
+
+        val source = iterator()
+        val batch = ArrayList<T>(RESTORE_BATCH_SIZE)
+        var result = CompositeResult.EMPTY
+        do {
+            currentCoroutineContext().ensureActive()
+            batch.clear()
+            val read = runCatchingCancellable {
+                while (batch.size < RESTORE_BATCH_SIZE && source.hasNext()) {
+                    currentCoroutineContext().ensureActive()
+                    batch.add(source.next())
+                }
+            }
+            if (batch.isNotEmpty()) {
+                val write = runCatchingCancellable {
+                    database.withTransaction {
+                        for (item in batch) {
+                            currentCoroutineContext().ensureActive()
+                            database.block(item)
+                        }
+                        currentCoroutineContext().ensureActive()
+                    }
+                }
+                result += if (write.isSuccess) {
+                    CompositeResult.success(batch.size)
+                } else {
+                    batch.asSequence().restoreToDb(block)
+                }
+            }
+            // Restore the decoded prefix before reporting a malformed archive.
+            read.getOrThrow()
+        } while (batch.size == RESTORE_BATCH_SIZE)
+        return result
+    }
+
     private suspend inline fun <T> Sequence<T>.restoreWithoutTransaction(crossinline block: suspend (T) -> Unit): CompositeResult {
         return fold(CompositeResult.EMPTY) { result, item ->
             result + runCatchingCancellable {
@@ -482,6 +532,7 @@ class BackupRepository @Inject constructor(
     }
 
 	private companion object {
+		const val RESTORE_BATCH_SIZE = 100
 		const val MAX_CUSTOM_COVER_BYTES = 10 * 1024 * 1024
 	}
 }
