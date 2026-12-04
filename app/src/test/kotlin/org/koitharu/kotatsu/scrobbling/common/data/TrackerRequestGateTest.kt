@@ -23,8 +23,8 @@ class TrackerRequestGateTest {
         val gate = TrackerRequestGate(100) { testScheduler.currentTime }
         gate.execute { gate.update(response(429, "Retry-After" to "10")) }
         assertEquals(10_000L, gate.execute { testScheduler.currentTime })
-        gate.execute { gate.update(response(200, "X-RateLimit-Remaining" to "0", "X-RateLimit-Reset" to "30")) }
-        assertEquals(30_000L, gate.execute { testScheduler.currentTime })
+        gate.execute { gate.update(response(200, "X-RateLimit-Remaining" to "0", "RateLimit-Reset" to "20")) }
+        assertEquals(30_100L, gate.execute { testScheduler.currentTime })
     }
 
     @Test fun missingRetryInformationUsesSixtySecondsAndHttpDatesAreSupported() = runTest {
@@ -43,4 +43,39 @@ class TrackerRequestGateTest {
         pending.cancel(); pending.join()
         assertFalse(ran)
     }
+    @Test fun bulkStopsBeforeUsingTheInteractiveReserveAndCanResumeAfterReset() = runTest {
+        val gate = TrackerRequestGate(100) { testScheduler.currentTime }
+        gate.execute { gate.update(response(200, "X-RateLimit-Remaining" to "2", "RateLimit-Reset" to "30")) }
+        var sent = false
+        try {
+            withBulkTrackerRequest { gate.execute { sent = true } }
+            fail("Expected a proactive bulk pause")
+        } catch (e: TrackerHttpException) {
+            assertEquals(429, e.code)
+            assertEquals(30_000L, e.retryAfterMillis)
+        }
+        assertFalse(sent)
+        assertEquals(100L, gate.execute { testScheduler.currentTime })
+        testScheduler.advanceTimeBy(30_000)
+        withBulkTrackerRequest { gate.execute { sent = true } }
+        assertTrue(sent)
+    }
+
+    @Test fun serverClockAndEpochResetHeadersKeepBulkCooldownBounded() = runTest {
+        val gate = TrackerRequestGate(0) { testScheduler.currentTime }
+        gate.execute { gate.update(response(200, "Date" to "Fri, 04 Dec 2026 12:00:00 GMT",
+            "X-RateLimit-Reset" to "1796385660", "X-RateLimit-Remaining" to "1")) }
+        try {
+            withBulkTrackerRequest { gate.execute { fail("Must pause before sending") } }
+            fail("Expected a pause")
+        } catch (e: TrackerHttpException) { assertTrue(e.retryAfterMillis in 1..3_600_000L) }
+    }
+
+    @Test fun excessiveRetryAfterCannotOverflowIntoAnImmediateRetry() {
+        val gate = TrackerRequestGate(0)
+        assertEquals(86_400_000L, gate.retryDelay(Long.MAX_VALUE.toString(), 0))
+        assertEquals(86_400_000L, gate.retryDelay("Fri, 04 Dec 2026 12:00:00 GMT", 0))
+        assertEquals(5_000L, gate.retryDelay("5", 0))
+    }
+
 }

@@ -7,6 +7,7 @@ import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaParserSource
 import org.koitharu.kotatsu.scrobbling.common.data.withTrackerRequestGuard
+import org.koitharu.kotatsu.scrobbling.common.data.withBulkTrackerRequest
 import org.koitharu.kotatsu.scrobbling.v2.IncomingProgressLink
 import org.koitharu.kotatsu.scrobbling.v2.TrackerBatchSelection
 import org.koitharu.kotatsu.scrobbling.v2.TrackerCapability
@@ -48,14 +49,14 @@ internal class BulkTrackerRepositoryAccess @Inject constructor(
 
     override suspend fun search(account: BulkTrackerAccount, query: String): List<BulkTrackerCandidate> {
         check(account)
-        return tools.provider(account.provider).search(account.connection(), query)
+        return withBulkTrackerRequest { tools.provider(account.provider).search(account.connection(), query) }
             .map(BulkTrackerCandidate::from).also { require(it.size <= 100); check(account) }
     }
 
     override suspend fun entry(account: BulkTrackerAccount, mediaId: String,
         beforeRequest: suspend () -> Unit): TrackerRemoteEntry? = withTrackerRequestGuard({ check(account); beforeRequest() }) {
         check(account)
-        tools.incomingEntry(account.connection(), mediaId).also { check(account) }
+        withBulkTrackerRequest { tools.incomingEntry(account.connection(), mediaId) }.also { check(account) }
     }
 
     override suspend fun createStatus(account: BulkTrackerAccount): String? {
@@ -75,11 +76,11 @@ internal class BulkTrackerRepositoryAccess @Inject constructor(
     override suspend fun create(account: BulkTrackerAccount, mediaId: String, status: String,
         beforeSend: suspend () -> Unit) {
         require(createStatus(account) == status)
-        withTrackerRequestGuard({ check(account); beforeSend() }) {
+        withBulkTrackerRequest { withTrackerRequestGuard({ check(account); beforeSend() }) {
             // A list entry appearing after review is adopted without resetting its existing status.
             if (tools.incomingEntry(account.connection(), mediaId) != null) return@withTrackerRequestGuard
             tools.provider(account.provider).patch(account.connection(), mediaId, TrackerPatch.statusOnly(status), allowCreate = true)
-        }
+        } }
         check(account)
     }
 
@@ -96,7 +97,7 @@ internal class BulkTrackerRepositoryAccess @Inject constructor(
 
     override suspend fun page(account: BulkTrackerAccount, cursor: String?): BulkTrackerPage {
         check(account)
-        val page = tools.provider(account.provider).libraryPage(account.connection(), cursor)
+        val page = withBulkTrackerRequest { tools.provider(account.provider).libraryPage(account.connection(), cursor) }
         check(account)
         require(page.entries.all { it.reference.owner == account.connection().owner })
         return BulkTrackerPage(page.entries.map(BulkTrackerRemote::from), page.nextCursor)
