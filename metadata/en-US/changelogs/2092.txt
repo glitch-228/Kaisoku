@@ -1,0 +1,15 @@
+- Improved hidden-page matching across chapters.
+- Added optional signed parser repositories and parser updates.
+- Added JPEG XL image support.
+- Fixed more source, extension and CAPTCHA problems.
+- Improved reader resume, rotation and chapter navigation.
+- Added optional upscale smoothing and smart resume.
+- Added more manga and novel sources.
+- Added native PDF reading, text tools and search.
+- Added a novel speech timer and tap-control presets.
+- Added optional encrypted server sync · Beta.
+- Improved backup restoration and imported-chapter deletion.
+- Improved reading statistics and bulk tracker requests.
+- Fixed preference choices and browser chapter actions.
+- Added link copying and browser-source metadata actions.
+- Enabled community similar-title suggestions by default.
