@@ -15,13 +15,12 @@ class LocalMangaUtil(
 
     suspend fun deleteChapters(ids: Set<Long>) {
         val file = manga.url.toUri().toFile()
-        if (org.koitharu.kotatsu.local.data.hasEpubExtension(file.name)) {
-            throw java.io.IOException("EPUB chapters cannot be removed individually; the original book is preserved")
+        if (org.koitharu.kotatsu.local.data.hasEpubExtension(file.name) || org.koitharu.kotatsu.local.data.hasPdfExtension(file.name)) {
+            throw java.io.IOException("Book chapters cannot be removed individually; the original book is preserved")
         }
         if (file.isDirectory) {
             LocalMangaDirOutput(file, manga).use { output ->
                 output.deleteChapters(ids)
-                output.finish()
             }
         } else {
             LocalMangaZipOutput.filterChapters(file, manga, ids)

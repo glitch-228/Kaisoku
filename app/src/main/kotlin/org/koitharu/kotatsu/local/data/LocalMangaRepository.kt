@@ -220,12 +220,12 @@ class LocalMangaRepository @Inject constructor(
 
     suspend fun getOutputDir(manga: Manga, fallback: File?): File? {
         val defaultDir = fallback?.takeIfWriteable() ?: storageManager.getDefaultWriteableDir()
-        if (defaultDir != null && LocalMangaOutput.get(defaultDir, manga) != null) {
+        if (defaultDir != null && LocalMangaOutput.hasExisting(defaultDir, manga)) {
             return defaultDir
         }
         return storageManager.getWriteableDirs()
             .firstOrNull {
-                LocalMangaOutput.get(it, manga) != null
+                LocalMangaOutput.hasExisting(it, manga)
             } ?: defaultDir
     }
 

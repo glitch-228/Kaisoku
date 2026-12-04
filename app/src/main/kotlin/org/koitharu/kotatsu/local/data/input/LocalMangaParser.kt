@@ -19,6 +19,7 @@ import org.koitharu.kotatsu.local.data.NovelChapterArchive
 import org.jetbrains.annotations.Blocking
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.isSameEntryAs
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.util.AlphanumComparator
 import org.koitharu.kotatsu.core.util.MimeTypes
 import org.koitharu.kotatsu.core.util.ext.URI_SCHEME_ZIP
@@ -31,6 +32,7 @@ import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.toFileNameSafe
 import org.koitharu.kotatsu.core.util.ext.toListSorted
 import org.koitharu.kotatsu.local.data.MangaIndex
+import org.koitharu.kotatsu.local.data.hasPdfExtension
 import org.koitharu.kotatsu.local.data.hasZipExtension
 import org.koitharu.kotatsu.local.data.isZipArchive
 import org.koitharu.kotatsu.local.data.output.LocalMangaOutput.Companion.ENTRY_NAME_INDEX
@@ -65,11 +67,13 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
     private val rootFile: File = File(uri.schemeSpecificPart)
 
     suspend fun getManga(withDetails: Boolean): LocalManga = runInterruptible(Dispatchers.IO) {
+        if (hasPdfExtension(rootFile.name)) return@runInterruptible LocalPdfParser(rootFile).getManga(withDetails)
         if (hasEpubExtension(rootFile.name)) return@runInterruptible LocalEpubParser(rootFile).getManga(withDetails)
         val protected = rootFile.isZipArchive && ArchiveAccess.repository.isSensitive(rootFile)
         if (protected && withDetails && !ArchiveAccess.sessions.isUnlocked(rootFile)) throw ArchiveAccessException.Locked()
         (uri.resolveFsAndPath()).use { (fileSystem, rootPath) ->
             val index = if (protected && !ArchiveAccess.sessions.isUnlocked(rootFile)) null
+                else if (rootFile.isDirectory) MangaIndex.read(File(rootFile, ENTRY_NAME_INDEX))
                 else MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
             val mangaInfo = index?.getMangaInfo()?.let { info ->
                 info.copy(chapters = info.chapters?.let { chapters ->
@@ -77,6 +81,21 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
                 })
             }
             if (mangaInfo != null) {
+                val knownChapters = mangaInfo.chapters.orEmpty()
+                val importedChapters = if (withDetails && mangaInfo.isLocal && rootFile.isDirectory) {
+                    val discovered = discoverChapters(fileSystem, rootPath)
+                    val available = discovered.mapTo(HashSet()) { it.url.toUri().fragment.orEmpty().ifEmpty { "." } }
+                    val paths = knownChapters.mapTo(HashSet()) { it.url.toUri().fragment.orEmpty().ifEmpty { "." } }
+                    val ids = knownChapters.mapTo(HashSet()) { it.id }
+                    val additional = discovered.filter {
+                        it.url.toUri().fragment.orEmpty().ifEmpty { "." } !in paths
+                    }.map { chapter ->
+                        var key = "imported:${chapter.url}"
+                        while (!ids.add(key.longHashCode())) key += ":new"
+                        chapter.copy(id = key.longHashCode())
+                    }
+                    knownChapters.filter { it.url.toUri().fragment.orEmpty().ifEmpty { "." } in available } + additional
+                } else knownChapters
                 val coverEntry: Path? = index.getCoverEntry()?.let { rootPath / it }?.takeIf {
                     fileSystem.exists(it)
                 }
@@ -89,8 +108,9 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
                     } ?: fileSystem.findFirstImageUri(rootPath)?.toString(),
                     largeCoverUrl = null,
                     chapters = if (withDetails) {
-                        mangaInfo.chapters?.mapNotNull { c ->
+                        importedChapters.mapNotNull { c ->
                             val path = index.getChapterFileName(c.id)?.toPath()
+                                ?: if (mangaInfo.isLocal) c.url.toUri().fragment.orEmpty().toPath() else null
                             if (path != null && !fileSystem.exists(rootPath / path)) {
                                 null
                             } else {
@@ -116,33 +136,7 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
                     source = LocalMangaSource,
                     coverUrl = fileSystem.findFirstImageUri(rootPath)?.toString(),
                     chapters = if (withDetails) {
-                        val chapters = fileSystem.listRecursively(rootPath)
-                            .mapNotNullTo(HashSet()) { path ->
-                                when {
-                                    !fileSystem.isRegularFile(path) -> null
-                                    path.isImage() -> path.parent
-                                    hasZipExtension(path.name) -> path
-                                    else -> null
-                                }
-                            }.sortedWith(compareBy(AlphanumComparator()) { x -> x.toString() })
-                        chapters.mapIndexed { i, p ->
-                            val s = if (p.root == rootPath.root) {
-                                p.relativeTo(rootPath).toString()
-                            } else {
-                                p
-                            }.toString().removePrefix(Path.DIRECTORY_SEPARATOR)
-                            MangaChapter(
-                                id = "$i$s".longHashCode(),
-                                title = p.userFriendlyName(),
-                                number = 0f,
-                                volume = 0,
-                                source = LocalMangaSource,
-                                uploadDate = 0L,
-                                url = uri.child(p.relativeTo(rootPath), resolve = false).toString(),
-                                scanlator = null,
-                                branch = null,
-                            )
-                        }
+                        discoverChapters(fileSystem, rootPath)
                     } else {
                         null
                     },
@@ -159,8 +153,38 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
         }
     }
 
+    private fun discoverChapters(fileSystem: FileSystem, rootPath: Path): List<MangaChapter> {
+        val chapters = fileSystem.listRecursively(rootPath)
+            .mapNotNullTo(HashSet()) { path ->
+                when {
+                    !fileSystem.isRegularFile(path) -> null
+                    path.isImage() -> path.parent
+                    hasZipExtension(path.name) || hasPdfExtension(path.name) -> path
+                    else -> null
+                }
+            }.sortedWith(compareBy(AlphanumComparator()) { x -> x.toString() })
+        return chapters.mapIndexed { i, p ->
+            val s = if (p.root == rootPath.root) {
+                p.relativeTo(rootPath).toString()
+            } else {
+                p
+            }.toString().removePrefix(Path.DIRECTORY_SEPARATOR)
+            MangaChapter(
+                id = "$i$s".longHashCode(),
+                title = p.userFriendlyName(),
+                number = 0f,
+                volume = 0,
+                source = LocalMangaSource,
+                uploadDate = 0L,
+                url = uri.child(p.relativeTo(rootPath), resolve = false).toString(),
+                scanlator = null,
+                branch = null,
+            )
+        }
+    }
+
     suspend fun getMangaInfo(): Manga? = runInterruptible(Dispatchers.IO) {
-        if (hasEpubExtension(rootFile.name)) return@runInterruptible null
+        if (hasEpubExtension(rootFile.name) || hasPdfExtension(rootFile.name)) return@runInterruptible null
         if (rootFile.isZipArchive && ArchiveAccess.repository.isSensitive(rootFile)) return@runInterruptible null
         uri.resolveFsAndPath().use { (fileSystem, rootPath) ->
             val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
@@ -213,13 +237,14 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
     }
 
     suspend fun getPages(chapter: MangaChapter): List<MangaPage> = runInterruptible(Dispatchers.IO) {
+        if (hasPdfExtension(rootFile.name)) return@runInterruptible LocalPdfParser(rootFile).getPages(chapter)
         val chapterUri = chapter.url.toUri().resolve()
         val isWholeArchive = chapterUri.isFileUri() && chapterUri.toFile().isZipArchive
         chapterUri.resolveFsAndPath().use { (fileSystem, rootPath) ->
             val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
             val entries = fileSystem.listRecursively(rootPath)
                 .filter { fileSystem.isRegularFile(it) }
-            if (index != null) {
+            if (index != null && index.getMangaInfo()?.isLocal != true) {
                 val pattern = index.getChapterNamesPattern(chapter)
                 // index.json and ComicInfo.xml live next to the pages in an imported chapter
                 entries.filter { x -> x.isImage() && x.name.substringBefore('.').matches(pattern) }
@@ -314,7 +339,7 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
         private val REGEX_PARENT_PATH_PREFIX = Regex("^(/\\.\\.)+")
 
         @Blocking
-        fun getOrNull(file: File): LocalMangaParser? = if ((file.isDirectory || file.isZipArchive) && file.canRead()) {
+        fun getOrNull(file: File): LocalMangaParser? = if ((file.isDirectory || file.isZipArchive || hasPdfExtension(file.name) || hasEpubExtension(file.name)) && file.canRead()) {
             LocalMangaParser(file)
         } else {
             null

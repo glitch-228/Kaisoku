@@ -37,6 +37,15 @@ class MangaIndex(source: String?) {
 
 	fun setMangaInfo(manga: Manga) {
 		require(!manga.isLocal) { "Local manga information cannot be stored" }
+		storeMangaInfo(manga)
+	}
+
+	internal fun setImportedMangaInfo(manga: Manga) {
+		require(manga.isLocal)
+		storeMangaInfo(manga)
+	}
+
+	private fun storeMangaInfo(manga: Manga) {
 		json.put(KEY_ID, manga.id)
 		json.put(KEY_TITLE, manga.title)
 		json.put(KEY_TITLE_ALT, manga.altTitle) // for backward compatibility
@@ -120,6 +129,16 @@ class MangaIndex(source: String?) {
 		}
 	}
 
+    internal fun markChapterDeletion(id: Long) {
+        val pending = json.optJSONArray("pending_deletions") ?: JSONArray().also { json.put("pending_deletions", it) }
+        if ((0 until pending.length()).none { pending.getLong(it) == id }) pending.put(id)
+    }
+
+    internal fun finishChapterDeletion(id: Long) {
+        val pending = json.optJSONArray("pending_deletions") ?: return
+        json.put("pending_deletions", JSONArray((0 until pending.length()).map { pending.getLong(it) }.filter { it != id }))
+    }
+
 	fun removeChapter(id: Long): Boolean {
 		return json.has(KEY_CHAPTERS) && json.getJSONObject(KEY_CHAPTERS).remove(id.toString()) != null
 	}
@@ -160,11 +179,13 @@ class MangaIndex(source: String?) {
 	fun clear() {
 		val keys = json.keys()
 		while (keys.hasNext()) {
-			json.remove(keys.next())
+			keys.next()
+			keys.remove()
 		}
 	}
 
 	fun setFrom(other: MangaIndex) {
+		if (other === this) return
 		clear()
 		other.json.keys().forEach { key ->
 			json.putOpt(key, other.json.opt(key))
@@ -253,6 +274,10 @@ class MangaIndex(source: String?) {
 
 		@Blocking
 		@WorkerThread
-		fun read(file: File): MangaIndex? = read(FileSystem.SYSTEM, file.toOkioPath())
+		fun read(file: File): MangaIndex? {
+            // Recover an interrupted atomic index write before parsing any identities.
+            if (File(file.path + ".bak").exists()) android.util.AtomicFile(file).openRead().close()
+            return read(FileSystem.SYSTEM, file.toOkioPath())
+        }
 	}
 }
