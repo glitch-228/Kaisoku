@@ -32,6 +32,13 @@ object BitmapDecoderCompat {
 	private const val MIME_HEADER_SIZE = 32
 	private const val AVIF_HEADER_SIZE = 64
 
+	fun isJxl(source: BufferedSource): Boolean {
+		val peek = source.peek()
+		peek.request(12)
+		val header = peek.readByteArray(minOf(12L, peek.buffer.size))
+		return ReaderImageHeader.detect(header, header.size) == ReaderImageHeader.Format.JXL
+	}
+
 	/**
 	 * Whether [source] starts with an AVIF `ftyp` box, without consuming it. Sites serve AVIF under JPEG or WebP
 	 * names and types, and HEIC shares the container, so only the brands tell them apart.
@@ -50,6 +57,7 @@ object BitmapDecoderCompat {
 
 	@Blocking
 	fun decode(file: File): Bitmap = when (val format = if (isAvif(file)) FORMAT_AVIF else probeMimeType(file)?.subtype) {
+		"jxl" -> file.inputStream().use { JxlDecoder.read(it).use { image -> image.takeBitmap() } }
 		FORMAT_AVIF -> file.source().buffer().use { decodeAvif(it.readByteBuffer()) }
 		else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
@@ -60,6 +68,24 @@ object BitmapDecoderCompat {
 
 	@Blocking
 	fun decode(stream: InputStream, type: MimeType?, isMutable: Boolean = false): Bitmap {
+		val input = if (stream.markSupported()) stream else stream.buffered()
+		input.mark(64)
+		val header = ByteArray(12)
+		var size = 0
+		while (size < header.size) {
+			val count = input.read(header, size, header.size - size)
+			if (count < 0) break
+			if (count == 0) throw IOException("Image stream made no progress")
+			size += count
+		}
+		input.reset()
+		if (ReaderImageHeader.detect(header, size) == ReaderImageHeader.Format.JXL) {
+			return JxlDecoder.read(input).use { it.takeBitmap() }
+		}
+		return decodePlatform(input, type, isMutable)
+	}
+
+	private fun decodePlatform(stream: InputStream, type: MimeType?, isMutable: Boolean): Bitmap {
 		val format = type?.subtype
 		if (format == FORMAT_AVIF) {
 			return decodeAvif(stream.toByteBuffer())
@@ -97,6 +123,7 @@ object BitmapDecoderCompat {
 
 	@Blocking
 	fun probeMimeType(file: File): MimeType? {
+		if (runCatchingCancellable { file.source().buffer().use { isJxl(it) } }.getOrDefault(false)) return MimeTypes.JXL
 		return detectBitmapType(file) ?: if (isAvif(file)) MimeTypes.AVIF else MimeTypes.probeMimeType(file)
 	}
 
@@ -133,6 +160,9 @@ object BitmapDecoderCompat {
 		bitmap ?: throw ImageDecodeException(null, format)
 
 	private fun detectBitmapType(bytes: ByteArray): MimeType? {
+		if (ReaderImageHeader.detect(bytes, minOf(bytes.size, AVIF_HEADER_SIZE)) == ReaderImageHeader.Format.JXL) {
+			return MimeTypes.JXL
+		}
 		if (ReaderImageHeader.detect(bytes, minOf(bytes.size, AVIF_HEADER_SIZE)) == ReaderImageHeader.Format.AVIF) {
 			return MimeTypes.AVIF
 		}

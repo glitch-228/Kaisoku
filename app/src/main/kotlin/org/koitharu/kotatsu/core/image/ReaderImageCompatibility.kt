@@ -88,13 +88,17 @@ internal object ReaderImageCompatibility {
         uri: Uri,
         bitmapConfig: Bitmap.Config,
         tryBitmapFactory: Boolean,
-    ): ReaderCompatibilityBitmap = ReaderDecodeResources.withAllocationPermit {
+    ): ReaderCompatibilityBitmap {
         val input = ReaderImageInput(context, uri)
-        when (input.format()) {
+        val format = input.format()
+        if (format == ReaderImageHeader.Format.JXL) {
+            return input.read { JxlDecoder.read(it, context.isLowRamDevice()) }
+        }
+        return ReaderDecodeResources.withAllocationPermit { when (format) {
             ReaderImageHeader.Format.AVIF -> decodeAvif(context, input)
             ReaderImageHeader.Format.JPEG -> decodeJpeg(context, input, bitmapConfig, tryBitmapFactory)
-            null -> throw IOException("No reader compatibility decoder for this image")
-        }
+            else -> throw IOException("No reader compatibility decoder for this image")
+        } }
     }
 
     fun tile(source: Bitmap, rect: Rect, sampleSize: Int, config: Bitmap.Config): Bitmap =

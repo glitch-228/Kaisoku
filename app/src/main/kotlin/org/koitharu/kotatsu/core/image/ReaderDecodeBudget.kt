@@ -9,6 +9,9 @@ internal class ReaderDecodeBudget(val capacity: Long) {
 
     private var used = 0L
 
+    val available: Long
+        @Synchronized get() = capacity - used
+
     @Synchronized
     fun reserve(bytes: Long): Closeable {
         if (bytes <= 0L || bytes > capacity - used) {
