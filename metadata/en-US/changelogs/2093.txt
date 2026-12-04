@@ -1,0 +1,3 @@
+Update built-in sources and website compatibility without reinstalling.
+Automatically update installed extensions from their selected repositories.
+Restart Kaisoku after a source update to apply it.
