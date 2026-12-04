@@ -257,17 +257,18 @@ class ReaderSettingsFragment :
         )
     }
 
-    private fun showHiddenPages() {
-        val pages = hiddenPages.all()
-        val context = requireContext()
+    private fun showHiddenPages() = cacheScope.launch {
+        val pages = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { hiddenPages.all() }
+        val context = context ?: return@launch
         if (pages.isEmpty()) {
             android.widget.Toast.makeText(context, R.string.hidden_pages_none, android.widget.Toast.LENGTH_SHORT).show()
-            return
+            return@launch
         }
         val format = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
         val labels = pages.map { page ->
             val title = page.label.ifBlank { getString(R.string.hidden_page_placeholder) }
-            "$title \u00b7 ${format.format(java.util.Date(page.addedAt))}"
+            "$title \u00b7 ${format.format(java.util.Date(page.addedAt))}" +
+                if (page.fingerprint == null) " \u00b7 ${getString(R.string.hidden_pages_exact_only)}" else ""
         }.toTypedArray()
         val selected = BooleanArray(pages.size)
         com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
@@ -275,7 +276,15 @@ class ReaderSettingsFragment :
             .setMultiChoiceItems(labels, selected) { _, index, checked -> selected[index] = checked }
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.hidden_pages_show_again) { _, _ ->
-                hiddenPages.remove(pages.filterIndexed { index, _ -> selected[index] }.map { it.hash })
+                cacheScope.launch {
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            hiddenPages.remove(pages.filterIndexed { index, _ -> selected[index] }.map { it.hash })
+                        }
+                    } catch (e: java.io.IOException) {
+                        exceptionResolver.showErrorDetails(e)
+                    }
+                }
             }
             .show()
     }
