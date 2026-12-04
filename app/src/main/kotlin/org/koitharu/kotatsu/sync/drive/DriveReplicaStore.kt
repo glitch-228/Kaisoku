@@ -48,6 +48,7 @@ class DriveReplicaStore @Inject constructor(
         requestedSections: Set<BackupSection>,
         remote: List<DriveReplica>,
         legacy: List<Legacy>,
+        checkCurrent: (() -> Unit)? = null,
     ): DriveReplica {
         currentCoroutineContext().ensureActive()
         val sections = requestedSections.filterNotTo(hashSetOf()) { it.isExtended }
@@ -57,7 +58,8 @@ class DriveReplicaStore @Inject constructor(
         return withContext(NonCancellable) {
         val mergedReplica = database.withTransaction {
         val db = database.openHelper.writableDatabase
-        if (context.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE)
+        checkCurrent?.invoke()
+        if (checkCurrent == null && context.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE)
                 .getString(SyncBackendSettings.KEY_BACKEND, null) != SyncBackend.GOOGLE_DRIVE.name) {
             throw kotlinx.coroutines.CancellationException("Google Drive synchronization was disabled")
         }
@@ -163,10 +165,12 @@ class DriveReplicaStore @Inject constructor(
         } finally {
             db.execSQL("UPDATE ${DriveReplicaJournal.STATE} SET muted=0 WHERE id=1")
         }
+        checkCurrent?.invoke()
         val priorVersions = remote.flatMap { it.legacyVersions.entries }.associate { it.toPair() }
         DriveReplica(device = device, sections = selected, records = selectedRecords,
             legacyVersions = priorVersions + legacy.associate { it.fileId to it.fileVersion })
         }
+        checkCurrent?.invoke()
         metadataRefreshSettings.copyMergedTitleFlags(mergedMangaIds)
         mergedReplica
         }

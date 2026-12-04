@@ -14,7 +14,7 @@ class DatabasePrePopulateCallback(private val resources: Resources, private val 
 
     override fun onOpen(db: SupportSQLiteDatabase) {
         DriveReplicaJournal.install(db, context?.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE)
-            ?.getString(SyncBackendSettings.KEY_BACKEND, null) == SyncBackend.GOOGLE_DRIVE.name)
+            ?.getString(SyncBackendSettings.KEY_BACKEND, null) == SyncBackend.GOOGLE_DRIVE.name || context?.getSharedPreferences("encrypted_vault_sync", Context.MODE_PRIVATE)?.getBoolean("enabled", false) == true)
     }
 
 	override fun onCreate(db: SupportSQLiteDatabase) {

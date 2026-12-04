@@ -58,7 +58,7 @@ class SyncBackendSettings @Inject constructor(
                 val db = database.get().openHelper.writableDatabase
                 synchronized(recordingLock) {
                     db.execSQL("UPDATE ${DriveReplicaJournal.STATE} SET enabled=? WHERE id=1",
-                        arrayOf(if (prefs.getString(KEY_BACKEND, null) == SyncBackend.GOOGLE_DRIVE.name) 1 else 0))
+                        arrayOf(if (prefs.getString(KEY_BACKEND, null) == SyncBackend.GOOGLE_DRIVE.name || context.getSharedPreferences("encrypted_vault_sync", Context.MODE_PRIVATE).getBoolean("enabled", false)) 1 else 0))
                 }
             }
         }

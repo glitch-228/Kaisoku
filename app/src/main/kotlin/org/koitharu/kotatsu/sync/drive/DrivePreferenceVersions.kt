@@ -31,7 +31,7 @@ class DrivePreferenceVersions @Inject constructor(@ApplicationContext private va
                 if (section in muted) return@synchronized
                 val before = originals[section].orEmpty()
                 val after = changed.all
-                if (backend.getString(SyncBackendSettings.KEY_BACKEND, null) != SyncBackend.GOOGLE_DRIVE.name) {
+                if (backend.getString(SyncBackendSettings.KEY_BACKEND, null) != SyncBackend.GOOGLE_DRIVE.name && !context.getSharedPreferences("encrypted_vault_sync", Context.MODE_PRIVATE).getBoolean("enabled", false)) {
                     originals[section] = after
                     return@synchronized
                 }

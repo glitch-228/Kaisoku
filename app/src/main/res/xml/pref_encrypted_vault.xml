@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <Preference android:key="vault_connect" android:title="@string/vault_connect" android:summary="@string/vault_description" />
+    <Preference android:key="vault_sync" android:title="@string/sync_now" />
+    <MultiSelectListPreference android:key="vault_content" android:title="@string/sync_content" android:persistent="false" android:entries="@array/drive_content_sections" android:entryValues="@array/drive_content_section_values" />
+    <SwitchPreferenceCompat android:key="vault_automatic" android:title="@string/vault_automatic" android:persistent="false" />
+    <SwitchPreferenceCompat android:key="vault_wifi" android:title="@string/wifi_only" android:persistent="false" />
+    <Preference android:key="vault_snapshot" android:title="@string/vault_export" />
+    <Preference android:key="vault_restore" android:title="@string/vault_restore" />
+    <Preference android:key="vault_recovery" android:title="@string/vault_recovery" />
+    <Preference android:key="vault_rotate" android:title="@string/vault_rotate" />
+    <Preference android:key="vault_disconnect" android:title="@string/disconnect" />
+</PreferenceScreen>

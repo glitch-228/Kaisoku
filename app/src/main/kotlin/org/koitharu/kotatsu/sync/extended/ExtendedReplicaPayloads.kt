@@ -53,6 +53,37 @@ class ExtendedReplicaPayloads @Inject constructor(
     fun validateSuccessor(namespace: String, predecessor: ByteArray, candidate: ByteArray) =
         ExtendedReplicaSuccession.validate(namespace, predecessor, candidate)
 
+    /** Preflight an entire incoming vault before its first library mutation. */
+    suspend fun validate(namespace: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        require(namespace in namespaces) { "Unsupported extended namespace" }
+        val text = BoundedJson.validateObject(bytes, MAX_BYTES)
+        currentCoroutineContext().ensureActive()
+        when (namespace) {
+            CHAPTERS -> json.decodeFromString<ChapterReadEnvelope>(text).validate()
+            FOREIGN -> json.decodeFromString<ForeignImportEnvelope>(text).validate()
+            METADATA -> metadata.validateTransfer(bytes)
+            LIBRARIES -> require(libraries.previewTransfer(text).conflicts.isEmpty()) {
+                "Conflicting remote-library connection or acquisition identity"
+            }
+            LINKS -> {
+                val value = json.decodeFromString<ExtendedTrackerLinks>(text)
+                require(value.version == 1 && value.categoryIdentities.size <= 2_000) { "Invalid tracker replica" }
+                value.links.validate()
+                val mappings = value.categories?.let(CategoryStatusCodec::decodeTransfer).orEmpty()
+                val required = mappings.flatMap { it.mappings }.map { it.categoryId to it.categoryCreatedAt }.toSet()
+                val identities = value.categoryIdentities.associateBy { it.id to it.createdAt }
+                require(identities.size == value.categoryIdentities.size && required == identities.keys &&
+                    identities.values.all { it.id > 0 && it.createdAt >= 0 &&
+                        (it.uid == null || it.uid.isNotBlank() && it.uid.length <= 256) }) {
+                    "Invalid tracker category identity witnesses"
+                }
+                require(value.categories?.let { categories.previewTransfer(it).conflicts.isEmpty() } != false) {
+                    "Conflicting tracker category mapping revision"
+                }
+            }
+        }
+    }
+
     suspend fun export(namespace: String, checkCurrent: () -> Unit = {}): ByteArray = withContext(Dispatchers.IO) {
         require(namespace in namespaces) { "Unsupported extended namespace" }
         checkCurrent()

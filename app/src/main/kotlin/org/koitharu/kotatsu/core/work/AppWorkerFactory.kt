@@ -48,6 +48,8 @@ import javax.inject.Singleton
 
 @Singleton
 class AppWorkerFactory @Inject constructor(
+    private val vaultSync: Provider<org.koitharu.kotatsu.sync.vault.VaultSyncRepository>,
+    private val nativeParserUpdates: Provider<org.koitharu.kotatsu.core.parser.updates.NativeParserUpdates>,
     @MangaHttpClient private val okHttp: Provider<OkHttpClient>,
     @PageCache private val cache: Provider<LocalStorageCache>,
     private val localMangaRepository: Provider<LocalMangaRepository>,
@@ -96,6 +98,10 @@ class AppWorkerFactory @Inject constructor(
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
+        org.koitharu.kotatsu.sync.vault.VaultSyncWorker::class.java.name ->
+            org.koitharu.kotatsu.sync.vault.VaultSyncWorker(appContext, workerParameters, vaultSync.get())
+        org.koitharu.kotatsu.core.parser.updates.NativeParserUpdateWorker::class.java.name ->
+            org.koitharu.kotatsu.core.parser.updates.NativeParserUpdateWorker(appContext, workerParameters, nativeParserUpdates.get())
         org.koitharu.kotatsu.community.work.CommunityReplyWorker::class.java.name ->
             org.koitharu.kotatsu.community.work.CommunityReplyWorker(appContext, workerParameters, community.get())
         DownloadWorker::class.java.name -> DownloadWorker(

@@ -18,6 +18,7 @@ import javax.inject.Singleton
 @Singleton
 class WorkScheduleManager @Inject constructor(
     private val settings: AppSettings,
+    private val vaultScheduler: org.koitharu.kotatsu.sync.vault.VaultSyncWorker.Scheduler,
     private val suggestionScheduler: SuggestionsWorker.Scheduler,
     private val trackerScheduler: TrackWorker.Scheduler,
     private val trackerUnstuckMigrationProvider: Provider<TrackerUnstuckMigrationUseCase>,
@@ -57,6 +58,7 @@ class WorkScheduleManager @Inject constructor(
             updateWorkerImpl(trackerScheduler, settings.isTrackerEnabled, true) // always force due to adaptive interval
             updateWorkerImpl(suggestionScheduler, settings.isSuggestionsEnabled, false)
             updateWorkerImpl(communityReplyScheduler, settings.isCommunityReplyChecksEnabled, false)
+            vaultScheduler.schedule()
             val driveEnabled = syncBackendSettings.backend == SyncBackend.GOOGLE_DRIVE
             updateWorkerImpl(googleDriveScheduler, driveEnabled, driveEnabled)
             if (driveEnabled && syncBackendSettings.isSyncOnStart) googleDriveScheduler.startNow()

@@ -335,6 +335,8 @@ dependencies {
 	// Mihon extensions may use OkHttp's zstd response-body support. Keep the optional
 	// module in the host APK because extension OkHttp classes are delegated to this classloader.
 	implementation libs.okhttp.zstd
+	// Argon2id for the optional self-hosted encrypted vault; no native dependency.
+	implementation "org.bouncycastle:bcprov-jdk18on:1.83"
 	implementation libs.okio
 	implementation libs.kotlinx.serialization.json
 	implementation libs.kotlinx.serialization.json.okio

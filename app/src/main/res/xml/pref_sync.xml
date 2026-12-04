@@ -39,6 +39,10 @@
             android:title="@string/logout" />
     </PreferenceCategory>
 
+    <Preference android:key="encrypted_vault_settings"
+        android:fragment="org.koitharu.kotatsu.sync.vault.VaultSettingsFragment"
+        android:title="@string/vault_title" />
+
     <PreferenceCategory
         android:key="sync_drive_category"
         android:title="@string/google_drive">

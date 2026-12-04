@@ -9,6 +9,8 @@
 			path="_local_index.xml" />
 		<exclude domain="database" />
 		<exclude domain="sharedpref" path="_source_switch_prompt_snoozes.xml" />
+		<exclude domain="sharedpref" path="browser_clearance_agents.xml" />
+		<exclude domain="sharedpref" path="encrypted_vault_sync.xml" />
         <exclude domain="sharedpref" path="_community_reply_state.xml" />
 		<exclude domain="device_database" />
 		<exclude domain="external" />
@@ -22,6 +24,8 @@
 			path="_local_index.xml" />
 		<exclude domain="database" />
 		<exclude domain="sharedpref" path="_source_switch_prompt_snoozes.xml" />
+		<exclude domain="sharedpref" path="browser_clearance_agents.xml" />
+		<exclude domain="sharedpref" path="encrypted_vault_sync.xml" />
         <exclude domain="sharedpref" path="_community_reply_state.xml" />
 		<exclude domain="device_database" />
 	</device-transfer>

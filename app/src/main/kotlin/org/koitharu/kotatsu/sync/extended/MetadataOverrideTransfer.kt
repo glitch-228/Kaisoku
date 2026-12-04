@@ -113,6 +113,21 @@ class MetadataOverrideTransfer @Inject constructor(
     private val clock = ChapterReadRepository(db)
     private val journal = MetadataOverrideJournal(db)
 
+    /** Validate embedded assets without staging files or changing any title. */
+    suspend fun validateTransfer(bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val value = MetadataOverrideCodec.decode(bytes)
+        for (field in value.fields) {
+            currentCoroutineContext().ensureActive()
+            field.coverData?.let { encoded ->
+                val image = Base64.getDecoder().decode(encoded)
+                try {
+                    require(coverHash(image) == field.coverSha256) { "Embedded metadata cover checksum mismatch" }
+                    validateCover(image)
+                } finally { image.fill(0) }
+            }
+        }
+    }
+
     suspend fun export(checkCurrent: () -> Unit = {}, includeCovers: Boolean = true): ByteArray = withContext(Dispatchers.IO) {
         val rows = db.withTransaction {
             checkCurrent()
