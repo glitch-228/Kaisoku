@@ -13,7 +13,7 @@ import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.network.cookies.MutableCookieJar
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.parser.PluginMangaRepository
 import org.koitharu.kotatsu.core.prefs.SourceSettings
 import org.koitharu.kotatsu.core.ui.BaseViewModel
@@ -47,7 +47,7 @@ class SourceSettingsViewModel @Inject constructor(
 	init {
 		when (repository) {
             is org.koitharu.kotatsu.core.parser.novel.BaseNovelRepository -> browserUrl.value = repository.source.defaultUrl
-			is ParserMangaRepository -> {
+			is NativeSourceRepository -> {
 				browserUrl.value = "https://${repository.domain}"
 				repository.getConfig().subscribe(this)
 				loadUsername(repository.getAuthProvider())
@@ -62,7 +62,7 @@ class SourceSettingsViewModel @Inject constructor(
 
 	override fun onCleared() {
 		when (repository) {
-			is ParserMangaRepository -> {
+			is NativeSourceRepository -> {
 				repository.getConfig().unsubscribe(this)
 			}
 			is PluginMangaRepository -> {
@@ -78,7 +78,10 @@ class SourceSettingsViewModel @Inject constructor(
 				repository.invalidateCache()
 			}
 		}
-		if (repository is ParserMangaRepository) {
+        if (repository is NativeSourceRepository && key != SourceSettings.KEY_SLOWDOWN && key != SourceSettings.KEY_SORT_ORDER) {
+            repository.invalidateSourceCache()
+        }
+		if (repository is NativeSourceRepository) {
 			if (key == SourceSettings.KEY_DOMAIN) {
 				browserUrl.value = "https://${repository.domain}"
 			}
@@ -94,14 +97,14 @@ class SourceSettingsViewModel @Inject constructor(
 			return
 		}
 		when (repository) {
-			is ParserMangaRepository -> loadUsername(repository.getAuthProvider())
+			is NativeSourceRepository -> loadUsername(repository.getAuthProvider())
 			is PluginMangaRepository -> loadUsername(repository.getAuthProvider())
 		}
 	}
 
 	fun clearCookies() {
 		val domain = when (repository) {
-			is ParserMangaRepository -> repository.domain
+			is NativeSourceRepository -> repository.domain
 			is PluginMangaRepository -> repository.domain
             is org.koitharu.kotatsu.core.parser.novel.BaseNovelRepository -> repository.source.domain
 			else -> return
@@ -114,7 +117,7 @@ class SourceSettingsViewModel @Inject constructor(
 			cookieJar.removeCookies(url, null)
 			onActionDone.call(ReversibleAction(R.string.cookies_cleared, null))
 			when (repository) {
-				is ParserMangaRepository -> loadUsername(repository.getAuthProvider())
+				is NativeSourceRepository -> loadUsername(repository.getAuthProvider())
 				is PluginMangaRepository -> loadUsername(repository.getAuthProvider())
 			}
 		}

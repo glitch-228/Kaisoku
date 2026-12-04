@@ -6,6 +6,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import org.koitharu.kotatsu.core.parser.updates.nativeParserDiagnostic as orgDiagnostic
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -30,35 +32,44 @@ class UpdatePluginsProvider @Inject constructor(
 	@ApplicationContext private val context: Context,
 	@BaseHttpClient private val okHttpClient: OkHttpClient,
 	private val mihonRepoRepository: MihonExtensionRepoRepository,
+    private val origins: org.koitharu.kotatsu.core.parser.updates.ExtensionUpdateOrigins,
+    private val novelUpdates: org.koitharu.kotatsu.core.parser.updates.LnReaderAutomaticUpdates,
 ) {
 	private val mutex = Mutex()
 	private val prefs by lazy {
 		context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 	}
 
-	suspend fun runAutoUpdate(settings: AppSettings) {
-		if (!settings.isAutoPluginsEnabled || !mutex.tryLock()) return
+	suspend fun runAutoUpdate(settings: AppSettings, force: Boolean = false): List<String> {
+        val reports = ArrayList<String>()
+		if (!settings.isAutoPluginsEnabled || !mutex.tryLock()) return emptyList()
 		try {
 			withContext(Dispatchers.IO) {
 				val now = System.currentTimeMillis()
-				if (now - settings.lastAutoPlugins < COOLDOWN) return@withContext
+				if (now - settings.lastAutoPlugins < (if (force) 60_000L else COOLDOWN)) return@withContext
 				settings.lastAutoPlugins = now
 				val installed = DynamicParserManager.getInstalledPlugins(context).toSet()
 				if (installed.isNotEmpty()) {
 					val meta = readAndCleanDto(installed)
+                    val unknown = installed.count { it !in meta }
+                    if (unknown > 0) reports += "$unknown JAR plugins need an update repository selected in Manage plugins"
 					if (meta.isNotEmpty()) {
 						val pluginsDir = PluginFileLoader.pluginsDir(context)
+                        // Bound metadata/download work; publication remains serialized by AtomicCodeFile.
+                        val permits = kotlinx.coroutines.sync.Semaphore(2)
 						val results = installed.map { jarName ->
-							async {
-								val info = meta[jarName] ?: return@async null
-								val release = requestRelease(info.repository, jarName) ?: return@async null
-								if (release.tag == info.tag) return@async null
-								if (replacePlugin(release.downloadUrl, File(pluginsDir, jarName))) {
+							async { permits.withPermit {
+								val info = meta[jarName] ?: return@withPermit null
+								val release = requestRelease(info.repository, jarName) ?: return@withPermit null
+								if (release.tag == info.tag) return@withPermit null
+								if (replacePlugin(release.downloadUrl, File(pluginsDir, jarName)) {
+                                    settings.isAutoPluginsEnabled && readDto()[jarName] == info
+                                }) {
 									jarName to RemoteReleaseDto(repository = info.repository, tag = release.tag)
 								} else {
 									null
 								}
-							}
+                            } }
 						}.awaitAll().filterNotNull()
 						if (results.isNotEmpty()) {
 							results.forEach { (name, dto) -> meta[name] = dto }
@@ -67,11 +78,13 @@ class UpdatePluginsProvider @Inject constructor(
 						}
 					}
 				}
-				updateInstalledMihonExtensions(settings.useAndroidInstalledExtensions)
+                if (settings.isAutoPluginsEnabled) reports += updateInstalledMihonExtensions(settings)
+                if (settings.isAutoPluginsEnabled) reports += novelUpdates.refresh(settings)
 			}
 		} finally {
 			mutex.unlock()
 		}
+        return reports
 	}
 
 	/**
@@ -79,24 +92,41 @@ class UpdatePluginsProvider @Inject constructor(
 	 * its index and install any entry whose version is newer than what is already on the device.
 	 * Repos and individual extensions that fail are skipped rather than aborting the run.
 	 */
-	private suspend fun updateInstalledMihonExtensions(includeAndroidInstalled: Boolean) {
-		if (!mihonRepoRepository.getRepos().any()) {
-			return
-		}
-		mihonRepoRepository.getRepos().forEach { repo ->
-			runCatchingCancellable {
-				mihonRepoRepository.getExtensions(repo.baseUrl)
-			}.getOrNull().orEmpty()
-				.filter { it.isInstalledExternally || it.isInstalledPrivately }
-				.filter { it.isInstalledPrivately || includeAndroidInstalled }
-				.filter { it.hasUpdate }
-				.forEach { descriptor ->
-					runCatchingCancellable {
-						mihonRepoRepository.installExtension(descriptor.extension)
-					}
-				}
-		}
-	}
+    private suspend fun updateInstalledMihonExtensions(settings: AppSettings): List<String> {
+        val reports = ArrayList<String>()
+        val seen = HashSet<String>()
+        for (repo in mihonRepoRepository.getRepos()) {
+            if (!settings.isAutoPluginsEnabled) break
+            val descriptors = runCatchingCancellable { mihonRepoRepository.getExtensions(repo.baseUrl) }.getOrElse {
+                reports += "${repo.name}: ${it.stackTraceToString().orgDiagnostic()}"
+                emptyList()
+            }
+            for (descriptor in descriptors) {
+                if (!settings.isAutoPluginsEnabled) break
+                if (!descriptor.isInstalledPrivately && !(descriptor.isInstalledExternally && settings.useAndroidInstalledExtensions)) continue
+                val id = descriptor.extension.pkgName
+                val origin = origins.get("mihon", id)
+                if (origins.isDisabled("mihon", id)) continue
+                if (origin == null) {
+                    if (seen.add(id)) reports += "${descriptor.extension.name}: choose an update repository in source settings"
+                    continue
+                }
+                if (!descriptor.hasUpdate || origin != repo.baseUrl) continue
+                val previous = mihonRepoRepository.installedVersionCode(id)
+                runCatchingCancellable {
+                    val result = mihonRepoRepository.installExtension(descriptor.extension) {
+                        settings.isAutoPluginsEnabled && origins.get("mihon", id) == origin &&
+                            mihonRepoRepository.findRepo(origin) != null && mihonRepoRepository.installedVersionCode(id) == previous
+                    }
+                    check(result == org.koitharu.kotatsu.core.parser.mihon.repo.MihonPrivateExtensionStore.InstallResult.Success) {
+                        "Extension installation failed: $result"
+                    }
+                    reports += "${descriptor.extension.name}: updated"
+                }.onFailure { reports += "${descriptor.extension.name}: ${it.stackTraceToString().orgDiagnostic()}" }
+            }
+        }
+        return reports
+    }
 
 	suspend fun installPlugin(release: ExternalPluginDto, fileName: String): Boolean =
 		withContext(Dispatchers.Default) {
@@ -123,7 +153,7 @@ class UpdatePluginsProvider @Inject constructor(
 	suspend fun requestRelease(repository: String, jarName: String): ExternalPluginDto? {
 		val tag = requestTag(repository) ?: return null
 		val assets = requestPlugins(repository, tag)
-		return assets.firstOrNull { it.fileName.equals(jarName, ignoreCase = true) } ?: assets.singleOrNull()
+		return assets.firstOrNull { it.fileName.equals(jarName, ignoreCase = true) }
 	}
 
 	suspend fun requestPlugins(repository: String, tag: String): List<ExternalPluginDto> {
@@ -212,12 +242,12 @@ class UpdatePluginsProvider @Inject constructor(
 		return null
 	}
 
-	suspend fun replacePlugin(url: String, dest: File): Boolean {
+	suspend fun replacePlugin(url: String, dest: File, canCommit: () -> Boolean = { true }): Boolean {
 		return runCatchingCancellable {
 			val request = Request.Builder().get().url(url).build()
 			okHttpClient.newCall(request).await().use { response ->
 				if (!response.isSuccessful) throw IOException()
-				PluginFileLoader.copyFromStream(dest, response.body.byteStream())
+				PluginFileLoader.copyFromStream(dest, response.body.byteStream(), canCommit)
 			}
 		}.isSuccess
 	}
@@ -301,7 +331,7 @@ class UpdatePluginsProvider @Inject constructor(
 		private const val PREFS_KEY = "github_meta"
 		private const val KEY_REPOSITORY = "repository"
 		private const val KEY_TAG = "tag"
-		private const val COOLDOWN = 600000L // 10m
+		private const val COOLDOWN = 6L * 60 * 60 * 1000 // shared source-update cadence
 		val REPOSITORY_REGEX = Regex("""^\s*([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?\s*$""")
 		val GITHUB_URL_REGEX = Regex(
 			"""(?i)^\s*(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/.*)?\s*$""",

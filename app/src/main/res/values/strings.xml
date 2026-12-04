@@ -1517,7 +1517,7 @@
     <string name="tracker_stale_channel_description">At most once a week, when manga that usually update regularly have had no new chapter for 4 weeks</string>
     <string name="native_parsers_title">Built-in source updates · Beta</string>
     <string name="native_parsers_enable">Update built-in sources automatically</string>
-    <string name="native_parsers_summary">Signed source fixes from trusted repositories. Updates apply after restarting Kaisoku.</string>
+    <string name="native_parsers_summary">Keep built-in sources and website compatibility up to date. Restart Kaisoku to apply downloaded updates. Enable new sources in the Sources catalog.</string>
     <string name="native_parsers_android">Source updates require Android 8 or later. Built-in sources remain available.</string>
     <string name="native_parsers_add">Add repository by link</string>
     <string name="native_parsers_check">Check for source updates</string>

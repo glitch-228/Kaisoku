@@ -29,7 +29,7 @@ import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.parser.EmptyMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.parser.PluginMangaRepository
 import org.koitharu.kotatsu.core.parser.external.ExternalMangaRepository
 import org.koitharu.kotatsu.core.parser.mihon.MihonMangaRepository
@@ -68,7 +68,7 @@ class FaviconFetcher(
 		}
 
 		return when (val repo = mangaRepositoryFactory.create(mangaSource)) {
-			is ParserMangaRepository -> fetchParserFavicon(repo)
+			is NativeSourceRepository -> fetchParserFavicon(repo)
 			is PluginMangaRepository -> fetchPluginParserFavicon(repo)
 			is ExternalMangaRepository -> fetchPluginIcon(repo)
 			is MihonMangaRepository -> fetchMihonIcon(repo)
@@ -86,7 +86,7 @@ class FaviconFetcher(
 		}
 	}
 
-	private suspend fun fetchParserFavicon(repository: ParserMangaRepository): FetchResult {
+	private suspend fun fetchParserFavicon(repository: NativeSourceRepository): FetchResult {
 		return fetchParserFavicons(repository.source.name) {
 			repository.getFavicons()
 		}

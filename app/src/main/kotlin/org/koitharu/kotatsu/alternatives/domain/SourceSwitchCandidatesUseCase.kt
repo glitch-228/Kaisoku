@@ -16,7 +16,7 @@ import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.unwrap
 import org.koitharu.kotatsu.core.parser.hasChapterText
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.parser.PluginMangaRepository
 import org.koitharu.kotatsu.core.parser.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.core.parser.mihon.MihonMangaSource
@@ -68,7 +68,7 @@ class SourceSwitchCandidatesUseCase @Inject constructor(
 		val hosts = LinkedHashSet<String>()
 		runCatchingCancellable {
 			when (repository) {
-				is ParserMangaRepository -> {
+				is NativeSourceRepository -> {
 					hosts += repository.domain
 					hosts += repository.domains
 				}

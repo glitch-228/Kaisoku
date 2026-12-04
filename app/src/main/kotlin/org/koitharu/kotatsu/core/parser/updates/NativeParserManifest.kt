@@ -11,6 +11,8 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor
+import org.koitharu.kotatsu.parsers.model.ContentType
 
 /** A repository is a publisher trust decision. URLs alone never authorize executable code. */
 internal data class NativeParserRepository(
@@ -20,29 +22,39 @@ internal data class NativeParserRepository(
     val manifestUrl: String,
     val publicKey: String,
     val enabled: Boolean = true,
+    val format: Int = 1,
+    val kind: String = "sources",
 ) {
     fun key(): PublicKey = NativeParserManifest.readKey(publicKey)
     val fingerprint: String get() = nativeParserSha256(key().encoded)
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title)
         .put("descriptor", descriptorUrl).put("manifest", manifestUrl).put("key", publicKey).put("enabled", enabled)
+        .put("format", format).put("kind", kind)
 
     companion object {
         fun descriptor(bytes: ByteArray, url: String): NativeParserRepository {
             require(bytes.size <= 64 * 1024) { "Parser repository descriptor is too large" }
             val json = JSONObject(bytes.toString(Charsets.UTF_8))
-            require(json.opt("format") == 1) { "Unsupported parser repository format" }
+            val rawFormat = json.opt("format") ?: 1
+            require(rawFormat is Int || rawFormat is Long) { "Repository format must be an integer" }
+            val format = (rawFormat as Number).toInt()
+            require(rawFormat.toLong() in 1..2) { "Unsupported parser repository format" }
+            val kind = json.optString("kind", "sources")
+            require(kind == "sources" || (format == 2 && kind == "protection")) { "Invalid module kind" }
             val id = json.getString("id")
             require(id.matches(Regex("[a-z0-9][a-z0-9._-]{2,63}"))) { "Invalid parser repository identity" }
             val title = json.getString("title").trim()
             require(title.length in 1..100) { "Invalid parser repository title" }
             checkedParserUrl(url)
             val manifest = checkedParserUrl(json.getString("manifest")).toString()
-            return NativeParserRepository(id, title, url, manifest, json.getString("key")).also { it.key() }
+            return NativeParserRepository(id, title, url, manifest, json.getString("key"), format = format, kind = kind)
+                .also { it.key(); OfficialSourceFeed.requirePermitted(it) }
         }
 
         fun stored(json: JSONObject): NativeParserRepository = descriptor(
-            JSONObject().put("format", 1).put("id", json.getString("id")).put("title", json.getString("title"))
+            JSONObject().put("format", json.optInt("format", 1)).put("kind", json.optString("kind", "sources"))
+                .put("id", json.getString("id")).put("title", json.getString("title"))
                 .put("manifest", json.getString("manifest")).put("key", json.getString("key"))
                 .toString().toByteArray(), json.getString("descriptor"),
         ).copy(enabled = json.optBoolean("enabled", true))
@@ -59,11 +71,14 @@ internal data class NativeParserManifest(
     val sources: Set<String>,
     val dex: List<Dex>,
     val payloadSha256: String,
+    val format: Int = 1,
+    val kind: String = "sources",
+    val catalogue: List<SourceDescriptor> = emptyList(),
 ) {
     data class Dex(val name: String, val size: Long, val sha256: String)
 
     companion object {
-        const val MAX_MANIFEST_BYTES = 512 * 1024
+        const val MAX_MANIFEST_BYTES = 2 * 1024 * 1024
         const val MAX_ARCHIVE_BYTES = 16L * 1024 * 1024
         const val MAX_DEX_BYTES = 32L * 1024 * 1024
 
@@ -74,7 +89,8 @@ internal data class NativeParserManifest(
             knownSources: Set<String>,
         ): NativeParserManifest {
             try {
-                require(envelope.size <= MAX_MANIFEST_BYTES) { "Parser manifest is too large" }
+                OfficialSourceFeed.requirePermitted(repository)
+                require(envelope.size <= (if (repository.format == 1) 512 * 1024 else MAX_MANIFEST_BYTES)) { "Parser manifest is too large" }
                 val wrapper = JSONObject(envelope.toString(Charsets.UTF_8))
                 val payload = Base64.getDecoder().decode(wrapper.getString("payload"))
                 val signature = Base64.getDecoder().decode(wrapper.getString("signature"))
@@ -84,7 +100,9 @@ internal data class NativeParserManifest(
                 verifier.update(payload)
                 require(verifier.verify(signature)) { "Parser manifest signature does not match the trusted publisher" }
                 val json = JSONObject(payload.toString(Charsets.UTF_8))
-                require(json.opt("format") == 1) { "Unsupported parser bundle format" }
+                require(json.opt("format") == repository.format) { "Unsupported parser bundle format" }
+                val kind = json.optString("kind", "sources")
+                require(kind == repository.kind) { "Module kind changed" }
                 require(json.getString("repository") == repository.id) { "Parser repository identity changed" }
                 require(json.getString("contract") == contract) { "Parser update requires a matching Kaisoku APK" }
                 val version = positiveInteger(json, "version", Long.MAX_VALUE)
@@ -92,12 +110,47 @@ internal data class NativeParserManifest(
                 val archive = checkedParserUrl(json.getString("archive")).toString()
                 val hash = checkedHash(json.getString("sha256"))
                 val sourceArray = json.getJSONArray("sources")
-                require(sourceArray.length() in 1..knownSources.size) { "Invalid parser source count" }
+                val minimum = if (repository.format == 2 && kind == "protection") 0 else 1
+                require(sourceArray.length() in minimum..(if (repository.format == 1) knownSources.size else 10_000)) {
+                    "Invalid parser source count"
+                }
                 val sources = LinkedHashSet<String>()
                 repeat(sourceArray.length()) {
                     val source = sourceArray.getString(it)
-                    require(source in knownSources && sources.add(source)) { "Unknown or repeated parser source: $source" }
+                    require((if (repository.format == 1) source in knownSources else validModuleSourceId(source)) &&
+                        sources.add(source)) { "Unknown or repeated parser source: $source" }
                 }
+                if (repository.format == 2 && kind == "sources") {
+                    // SourceSettings keeps legacy short names. A genuinely new ID must not reuse
+                    // another native source's configuration namespace or inherit its credentials.
+                    val settingsOwners = HashMap<String, String>()
+                    val existing = org.koitharu.kotatsu.parsers.model.MangaParserSource.entries.map { it.name } +
+                        org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.entries.map { it.name }
+                    for (id in existing + sources) {
+                        val previous = settingsOwners.putIfAbsent(id.substringAfter(':'), id)
+                        require(previous == null || previous == id) { "Source configuration identity conflicts with $previous" }
+                    }
+                }
+                val catalogue = if (repository.format == 2 && kind == "sources") {
+                    val array = json.getJSONArray("catalogue")
+                    require(array.length() == sources.size) { "Module source catalogue differs from coverage" }
+                    val seen = HashSet<String>()
+                    List(array.length()) { index ->
+                        val item = array.getJSONObject(index)
+                        val id = item.getString("id")
+                        require(id in sources && seen.add(id)) { "Repeated or unexpected catalogue identity" }
+                        val title = item.getString("title").also { require(it.length in 1..200) }
+                        val locale = item.getString("locale").also { require(it.length <= 32) }
+                        val domains = item.getJSONArray("domains")
+                        require(domains.length() <= 32)
+                        SourceDescriptor(id, title, locale, ContentType.valueOf(item.getString("contentType")),
+                            List(domains.length()) { domains.getString(it).also { domain ->
+                                require(domain.length in 1..253 && domain.none { it.isWhitespace() || it in "/@:#?" })
+                            } }, item.getBoolean("isBroken"), item.getBoolean("isTextNovel"),
+                            org.koitharu.kotatsu.parsers.modules.api.SourceAudienceV2.valueOf(item.getString("audience")))
+                    }
+                } else emptyList()
+                require(kind != "protection" || (sources.isEmpty() && repository.format == 2))
                 val files = json.getJSONArray("dex")
                 require(files.length() in 1..8) { "Invalid parser dex count" }
                 var total = 0L
@@ -110,7 +163,8 @@ internal data class NativeParserManifest(
                     require(total <= MAX_DEX_BYTES) { "Parser dex exceeds the unpacked-byte limit" }
                     Dex(expectedName, bytes, checkedHash(file.getString("sha256")))
                 }
-                return NativeParserManifest(repository.id, contract, version, archive, size, hash, sources, dex, nativeParserSha256(payload))
+                return NativeParserManifest(repository.id, contract, version, archive, size, hash, sources, dex,
+                    nativeParserSha256(payload), repository.format, kind, catalogue)
             } catch (error: IOException) {
                 throw error
             } catch (error: Exception) {
@@ -136,6 +190,11 @@ internal data class NativeParserManifest(
         }
     }
 }
+
+private val RESERVED_MODULE_IDS = setOf("LOCAL", "UNKNOWN", "TEST")
+private val MODULE_ID = Regex("(?:[A-Z][A-Z0-9_]*|native-novel:[A-Z][A-Z0-9_]*)")
+internal fun validModuleSourceId(value: String): Boolean = value.length <= 160 &&
+    value !in RESERVED_MODULE_IDS && MODULE_ID.matches(value)
 
 internal fun checkedParserUrl(value: String): HttpUrl = value.toHttpUrl().also {
     require(value.length <= 4096 && it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.fragment == null) {

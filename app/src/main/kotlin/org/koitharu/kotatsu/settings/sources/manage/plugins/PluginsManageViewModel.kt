@@ -79,13 +79,15 @@ class PluginsManageViewModel @Inject constructor(
 		}
 	}
 
-	/** Runs the regular plugin auto-update (if enabled) and refreshes the list when it finishes. */
-	fun runAutoUpdate() {
-		launchJob(Dispatchers.Default) {
-			updatePluginsProvider.runAutoUpdate(settings)
-			refresh()
-		}
-	}
+    fun setUpdateOrigin(item: PluginManageItem.Plugin, input: String) {
+        launchLoadingJob(Dispatchers.IO) {
+            val repository = updatePluginsProvider.normalizeRepository(input)
+                ?: throw IllegalArgumentException("Enter a GitHub repository URL or owner/name")
+            check(isInstalled(item.jarName)) { "Plugin was removed" }
+            saveGithubMeta(item.jarName, repository, item.installedTag ?: "selected")
+            refresh()
+        }
+    }
 
 	fun toggleSelection(jarName: String) {
 		val current = selection.value
@@ -392,7 +394,7 @@ class PluginsManageViewModel @Inject constructor(
 		UpdatePluginsProvider.findJarAssets(assets)
 
 	private fun pickAsset(assets: List<ExternalPluginDto>, jarName: String): ExternalPluginDto? =
-		assets.firstOrNull { it.fileName.equals(jarName, ignoreCase = true) } ?: assets.singleOrNull()
+		assets.firstOrNull { it.fileName.equals(jarName, ignoreCase = true) }
 
 	private fun readAndCleanupMeta(installedFiles: Set<String>): MutableMap<String, GithubMeta> {
 		val meta = readMeta()

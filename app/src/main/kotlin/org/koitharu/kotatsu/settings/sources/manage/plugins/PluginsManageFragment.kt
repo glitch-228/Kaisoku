@@ -114,7 +114,6 @@ class PluginsManageFragment :
 		super.onResume()
 		activity?.setTitle(R.string.manage_plugins)
 		viewModel.refresh()
-		viewModel.runAutoUpdate()
 	}
 
 	override fun onDestroyView() {
@@ -131,6 +130,7 @@ class PluginsManageFragment :
 		}
 		val actions = buildList<Pair<Int, () -> Unit>> {
 			add(R.string.rename to { onRenameClick(item) })
+            add(R.string.source_update_origin to { onOriginClick(item) })
 			if (item.hasUpdate) add(R.string.update to { onUpdateClick(item) })
 			add(R.string.delete to { onDeleteClick(item) })
 		}
@@ -140,6 +140,21 @@ class PluginsManageFragment :
 			setNegativeButton(android.R.string.cancel, null)
 		}.show()
 	}
+
+    private fun onOriginClick(item: PluginManageItem.Plugin) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val input = askText(R.string.source_update_origin, item.repository.orEmpty(), R.string.source_update_origin_choose)
+                ?.trim() ?: return@launch
+            buildAlertDialog(requireContext()) {
+                setTitle(R.string.source_update_origin)
+                setMessage(getString(R.string.source_update_origin_consent) + "\n\n" + input)
+                setNegativeButton(android.R.string.cancel, null)
+                setPositiveButton(android.R.string.ok) { _, _ ->
+                    if (viewBinding != null) viewModel.setUpdateOrigin(item, input)
+                }
+            }.show()
+        }
+    }
 
 	private fun onItemLongClick(item: PluginManageItem.Plugin) {
 		viewModel.toggleSelection(item.jarName)

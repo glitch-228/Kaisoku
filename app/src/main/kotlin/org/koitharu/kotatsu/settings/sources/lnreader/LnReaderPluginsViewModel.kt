@@ -40,6 +40,7 @@ class LnReaderPluginsViewModel @Inject constructor(
 	private val lnReaderSourceManager: LnReaderSourceManager,
 	private val mangaSourcesRepository: MangaSourcesRepository,
 	private val db: MangaDatabase,
+    private val origins: org.koitharu.kotatsu.core.parser.updates.ExtensionUpdateOrigins,
 	savedStateHandle: SavedStateHandle,
 ) : BaseViewModel() {
 
@@ -125,6 +126,7 @@ class LnReaderPluginsViewModel @Inject constructor(
 		installer = LNReaderPluginInstaller { jsContent, metadata ->
 			lnReaderSourceManager.install(jsContent, metadata)
 		},
+        onInstalled = { plugin -> plugin.repositoryUrl?.let { origins.bind("lnreader", plugin.id, it) } },
 	)
 
 	private suspend fun loadContent(query: String?): List<ListModel> {

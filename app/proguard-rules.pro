@@ -147,6 +147,15 @@
 -keeppackagenames kotlinx.coroutines.**
 -dontwarn kotlinx.coroutines.**
 
+# Downloaded V2 modules link against this parent-owned SDK after release optimization.
+# Preserve external DEX entry-point strings even if bundled copies are optimized away.
+-keepnames class org.koitharu.kotatsu.parsers.modules.impl.NativeSourceModuleV2
+-keepnames class org.koitharu.kotatsu.parsers.modules.impl.BundledProtectionModuleV2
+-keepnames class org.koitharu.kotatsu.parsers.MangaParserFactoryKt
+-keep class org.koitharu.kotatsu.parsers.modules.api.** { *; }
+-keep interface org.koitharu.kotatsu.parsers.modules.api.** { *; }
+-keep class org.koitharu.kotatsu.parsers.NativeModuleApiV2 { *; }
+
 # kaisoku-parsers public API.
 # Plugin parsers (and reflection-discovered built-in parsers) call into the parsers
 # public API through abstract/interface types. R8 has no static view of those calls
@@ -165,6 +174,7 @@
 -keep public class org.koitharu.kotatsu.parsers.core.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.model.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.config.** { public protected *; }
+-keep public class org.koitharu.kotatsu.parsers.bitmap.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.network.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.exception.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.webview.** { public protected *; }

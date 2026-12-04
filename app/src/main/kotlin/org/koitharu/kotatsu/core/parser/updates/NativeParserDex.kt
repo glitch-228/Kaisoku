@@ -13,7 +13,29 @@ internal object NativeParserDex {
         name.startsWith(PREFIX + "site.") || name.startsWith(PREFIX + "core.") ||
         (name.startsWith(PREFIX + "util.") && !name.startsWith(PREFIX + "util.LinkResolver"))
 
-    fun check(bytes: ByteArray): Set<String> {
+    const val SOURCE_MODULE = PREFIX + "modules.impl.NativeSourceModuleV2"
+    const val PROTECTION_MODULE = PREFIX + "modules.impl.BundledProtectionModuleV2"
+    private val privateApi = listOf("MangaParser", "MangaLoaderContext", "MangaParserAuthProvider",
+        "model.MangaParserSource", "util.LinkResolver")
+
+    fun entryPoint(format: Int, kind: String): String = when {
+        format == 1 -> FACTORY
+        kind == "sources" -> SOURCE_MODULE
+        kind == "protection" -> PROTECTION_MODULE
+        else -> error("Unknown module role")
+    }
+
+    fun owns(name: String, format: Int, kind: String): Boolean = when {
+        format == 1 -> owns(name)
+        kind == "protection" -> name == PROTECTION_MODULE || name.startsWith(PROTECTION_MODULE + "$" )
+        kind == "sources" -> name.startsWith("org.koitharu.kotatsu.site.") ||
+            name == "org.koitharu.kotatsu.core.parser.CSSBackground" || name.startsWith("org.koitharu.kotatsu.core.parser.CSSBackground$") ||
+            owns(name) || privateApi.any { name == PREFIX + it || name.startsWith(PREFIX + it + "$" ) } ||
+            name == SOURCE_MODULE || name.startsWith(SOURCE_MODULE + "$" ) || name.startsWith(PREFIX + "modules.impl.novel.")
+        else -> false
+    }
+
+    fun check(bytes: ByteArray, format: Int = 1, kind: String = "sources"): Set<String> {
         try {
             require(bytes.size >= 112 && bytes.size <= NativeParserManifest.MAX_DEX_BYTES)
             require(String(bytes, 0, 4, Charsets.US_ASCII) == "dex\n") { "Parser file is not dex code" }
@@ -52,7 +74,7 @@ internal object NativeParserDex {
                 val descriptor = String(bytes, start, end - start, Charsets.UTF_8)
                 require(descriptor.startsWith("L") && descriptor.endsWith(";"))
                 val name = descriptor.substring(1, descriptor.length - 1).replace('/', '.')
-                require(owns(name) && result.add(name)) { "Parser bundle defines a repeated or host-owned class: $name" }
+                require(owns(name, format, kind) && result.add(name)) { "Parser bundle defines a repeated or host-owned class: $name" }
             }
             return result
         } catch (error: Exception) {

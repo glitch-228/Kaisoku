@@ -7,7 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.parsers.config.ConfigKey
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.mapToArray
@@ -21,7 +21,7 @@ class ImageServerDelegate(
 ) {
 
 	private val repositoryLazy = suspendLazy {
-		mangaRepositoryFactory.create(checkNotNull(mangaSource)) as ParserMangaRepository
+		mangaRepositoryFactory.create(checkNotNull(mangaSource)) as NativeSourceRepository
 	}
 
 	suspend fun isAvailable() = withContext(Dispatchers.Default) {
@@ -79,7 +79,7 @@ class ImageServerDelegate(
 			}
 		}
 		if (changed) {
-			repository.invalidateCache()
+			repository.invalidateSourceCache()
 		}
 		return changed
 	}

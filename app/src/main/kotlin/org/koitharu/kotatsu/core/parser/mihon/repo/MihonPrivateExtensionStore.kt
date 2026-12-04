@@ -79,6 +79,7 @@ class MihonPrivateExtensionStore @Inject constructor(
 		return MihonExtensionPackageUtil.selectPreferred(sharedPkg, privatePkg)
 	}
 
+    @Synchronized
 	fun uninstall(pkgName: String): Boolean {
 		val target = File(extensionDir, "$pkgName.$FILE_EXTENSION")
 		val removed = target.delete()
@@ -88,9 +89,11 @@ class MihonPrivateExtensionStore @Inject constructor(
 		return removed
 	}
 
+    @Synchronized
 	fun installDownloadedExtension(
 		file: File,
 		extension: MihonAvailableExtension,
+        canCommit: () -> Boolean = { true },
 	): InstallResult {
 		val packageInfo = MihonExtensionPackageUtil.getPackageArchiveInfoOrNull(pm, file)
 			?: return InstallResult.InvalidPackage
@@ -119,13 +122,13 @@ class MihonPrivateExtensionStore @Inject constructor(
 		}
 		val target = File(extensionDir, "${packageInfo.packageName}.$FILE_EXTENSION")
 		return runCatching {
-			target.delete()
-			file.copyTo(target, overwrite = true)
-			check(target.setReadOnly()) { "Could not mark the installed extension APK read-only" }
-			val installedInfo = MihonExtensionPackageUtil.getPackageArchiveInfoOrNull(pm, target)
-			check(installedInfo != null && MihonExtensionPackageUtil.isMihonExtension(installedInfo)) {
-				"Android could not recognize the installed extension APK: ${target.name}"
-			}
+            org.koitharu.kotatsu.core.util.AtomicCodeFile.replace(target, file.inputStream(), 64L * 1024 * 1024) { staged ->
+                val stagedInfo = MihonExtensionPackageUtil.getPackageArchiveInfoOrNull(pm, staged)
+                check(stagedInfo != null && stagedInfo.packageName == extension.pkgName &&
+                    MihonExtensionPackageUtil.isMihonExtension(stagedInfo)) { "Android could not recognize the staged extension APK" }
+                check(MihonExtensionPackageUtil.getSignatures(stagedInfo) == signatures) { "Staged extension signature changed" }
+                check(canCommit()) { "Extension update was disabled or changed" }
+            }
 			notifyChanged()
 		}.fold(
 			onSuccess = { InstallResult.Success },

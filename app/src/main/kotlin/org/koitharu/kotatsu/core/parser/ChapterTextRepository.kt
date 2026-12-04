@@ -14,8 +14,10 @@ interface ChapterTextRepository {
     suspend fun getImageHeaders(): Map<String, String> = emptyMap()
 }
 
-fun MangaSource.hasChapterText(): Boolean = when (val source = unwrap()) {
+fun MangaSource.hasChapterText(): Boolean = org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(unwrap().name)
+    ?.isTextNovel ?: when (val source = unwrap()) {
     is LnReaderMangaSource, is UnresolvedLnReaderSource, is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> true
+    is org.koitharu.kotatsu.core.model.ModuleMangaSource -> source.descriptor.isTextNovel
     is MihonMangaSource -> source.resolved().let { it.isCatalogue && it.isNovelSource }
     else -> false
 }

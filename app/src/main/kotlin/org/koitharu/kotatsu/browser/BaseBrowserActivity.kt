@@ -16,7 +16,7 @@ import org.koitharu.kotatsu.core.network.CommonHeaders
 import org.koitharu.kotatsu.core.network.proxy.ProxyProvider
 import org.koitharu.kotatsu.core.network.webview.adblock.AdBlock
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.util.ext.configureForParser
 import org.koitharu.kotatsu.core.util.ext.consumeAll
@@ -54,7 +54,7 @@ abstract class BaseBrowserActivity : BaseActivity<ActivityBrowserBinding>(), Bro
 		onBackPressedDispatcher.addCallback(onBackPressedCallback)
 
 		val mangaSource = MangaSource(intent?.getStringExtra(AppRouter.KEY_SOURCE))
-		val repository = mangaRepositoryFactory.create(mangaSource) as? ParserMangaRepository
+		val repository = mangaRepositoryFactory.create(mangaSource) as? NativeSourceRepository
 		val userAgent = intent?.getStringExtra(AppRouter.KEY_USER_AGENT)?.nullIfEmpty()
 			?: repository?.let { repo -> intent?.dataString?.toHttpUrlOrNull()?.let { url ->
 				clearanceAgents.agent(mangaSource, url, repo.clearanceConfiguration())
@@ -68,7 +68,7 @@ abstract class BaseBrowserActivity : BaseActivity<ActivityBrowserBinding>(), Bro
 	protected abstract fun onCreate2(
 		savedInstanceState: Bundle?,
 		source: MangaSource,
-		repository: ParserMangaRepository?
+		repository: NativeSourceRepository?
 	)
 
 	override fun onApplyWindowInsets(

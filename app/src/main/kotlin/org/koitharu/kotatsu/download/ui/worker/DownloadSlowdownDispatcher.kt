@@ -6,7 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.DownloadControlValues
 import org.koitharu.kotatsu.parsers.model.MangaSource
@@ -21,7 +21,7 @@ class DownloadSlowdownDispatcher @Inject constructor(
 	private val nextRequestAt = MutableObjectLongMap<MangaSource>()
 
 	suspend fun delay(source: MangaSource) {
-		val repo = mangaRepositoryFactory.create(source) as? ParserMangaRepository
+		val repo = mangaRepositoryFactory.create(source) as? NativeSourceRepository
 		val interval = DownloadControlValues.effectiveRequestInterval(
 			globalInterval = settings.downloadRequestInterval,
 			sourceSlowdownEnabled = repo?.isSlowdownEnabled() == true,

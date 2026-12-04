@@ -22,6 +22,7 @@ class MihonExtensionRepoRepository @Inject constructor(
 	private val privateExtensionStore: MihonPrivateExtensionStore,
 	private val settings: org.koitharu.kotatsu.core.prefs.AppSettings,
 	@MangaHttpClient private val httpClient: OkHttpClient,
+    private val origins: org.koitharu.kotatsu.core.parser.updates.ExtensionUpdateOrigins,
 ) {
 
 	private val pm
@@ -75,27 +76,35 @@ class MihonExtensionRepoRepository @Inject constructor(
 		}
 	}
 
-	suspend fun installExtension(extension: MihonAvailableExtension): MihonPrivateExtensionStore.InstallResult {
+	suspend fun installExtension(extension: MihonAvailableExtension, canCommit: () -> Boolean = { true }): MihonPrivateExtensionStore.InstallResult {
 		val tempFile = File.createTempFile("mihon-ext-", ".apk", context.cacheDir)
 		return try {
-			httpClient.newCall(
+            org.koitharu.kotatsu.core.parser.updates.NativeParserTransport.strictClient(httpClient).newCall(
 				Request.Builder()
 					.url(repoService.getApkUrl(extension))
 					.build(),
 			).awaitSuccess().use { response ->
 				response.body.byteStream().use { input ->
 					tempFile.outputStream().use { output ->
-						input.copyTo(output)
+	                        org.koitharu.kotatsu.core.parser.updates.NativeParserTransport.copyBounded(input, 64L * 1024 * 1024) { bytes, count ->
+                            output.write(bytes, 0, count)
+                        }
 					}
 				}
 			}
-			privateExtensionStore.installDownloadedExtension(tempFile, extension)
+            privateExtensionStore.installDownloadedExtension(tempFile, extension, canCommit).also { result ->
+                if (result == MihonPrivateExtensionStore.InstallResult.Success) origins.bind("mihon", extension.pkgName, extension.repo.baseUrl)
+            }
 		} finally {
 			tempFile.delete()
 		}
 	}
 
-	fun uninstallExtension(pkgName: String): Boolean = privateExtensionStore.uninstall(pkgName)
+	fun uninstallExtension(pkgName: String): Boolean = privateExtensionStore.uninstall(pkgName).also { removed ->
+        if (removed) origins.remove("mihon", pkgName)
+    }
+
+    fun installedVersionCode(pkgName: String): Long? = getInstalledPackage(pkgName)?.packageInfo?.let(PackageInfoCompat::getLongVersionCode)
 
 	private fun getInstalledPackage(pkgName: String): MihonInstalledExtensionPackage? {
 		val privatePkg = privateExtensionStore.findInstalledPackage(pkgName)?.let {

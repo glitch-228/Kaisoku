@@ -32,8 +32,9 @@ import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.network.cookies.MutableCookieJar
-import org.koitharu.kotatsu.core.network.webview.CF_STATE_JS
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.network.webview.CF_STATE_ANUBIS
+import org.koitharu.kotatsu.core.network.webview.isChallengeClearanceCookie
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
@@ -80,10 +81,10 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	lateinit var captchaAutoResolveCoordinator: CaptchaAutoResolveCoordinator
 
 	private lateinit var cfClient: CloudFlareClient
-	private var clearanceRepository: ParserMangaRepository? = null
+	private var clearanceRepository: NativeSourceRepository? = null
 	private var clearanceConfiguration: String? = null
 
-	override fun onCreate2(savedInstanceState: Bundle?, source: MangaSource, repository: ParserMangaRepository?) {
+	override fun onCreate2(savedInstanceState: Bundle?, source: MangaSource, repository: NativeSourceRepository?) {
 		if (isHiddenAutoResolveActivity) {
 			isHiddenPresentation = true
 			// Keep the window focused and the WebView rendered. Turnstile treats a non-focused or
@@ -132,7 +133,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 					url.toHttpUrlOrNull()?.let {
 						clearRejectedClearance(it)
 						CookieManager.getInstance().flush()
-						Log.d(TAG, "Removed rejected cf_clearance before automatic challenge")
+						Log.d(TAG, "Removed rejected clearance before automatic challenge")
 					}
 				}
 				awaitChallengeViewport()
@@ -245,6 +246,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	}
 
 	private suspend fun runResolveLoop() {
+		val manualRevealAt = System.currentTimeMillis() + MANUAL_FALLBACK_DELAY_MS
 		val retryAt = System.currentTimeMillis() + if (autoRecreateCount < MAX_AUTO_RECREATE_COUNT) {
 			AUTO_RETRY_DELAY_MS
 		} else {
@@ -267,6 +269,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				}
 			}
 			val challengeState = probeChallengeState()
+            val mayRestart = org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.mayRestartPendingBrowser(challengeState)
 			if (challengeState != lastChallengeState) {
 				lastChallengeState = challengeState
 				Log.d(
@@ -285,7 +288,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				consecutivePasses = 0
 				val now = System.currentTimeMillis()
 				if (
-					clearanceUpdateObservedAt != 0L &&
+					clearanceUpdateObservedAt != 0L && mayRestart &&
 					now - clearanceUpdateObservedAt >= CLEARANCE_RECREATE_GRACE_MS
 				) {
 					requestAutoRecreate("clearance updated but challenge remained")
@@ -294,6 +297,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				if (
 					isAutoResolve &&
 					autoRecreateCount < MAX_AUTO_RECREATE_COUNT &&
+					mayRestart &&
 					now >= retryAt
 				) {
 					requestAutoRecreate("profile warm-up timeout")
@@ -301,9 +305,9 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				}
 				if (
 					isAutoResolve &&
-					autoRecreateCount >= MAX_AUTO_RECREATE_COUNT &&
 					isHiddenPresentation &&
-					now >= retryAt
+					((autoRecreateCount >= MAX_AUTO_RECREATE_COUNT && now >= retryAt) ||
+						(!mayRestart && now >= manualRevealAt))
 				) {
 					revealForManualCompletion()
 				}
@@ -340,7 +344,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	}
 
 	private suspend fun probeChallengeState(): String = suspendCancellableCoroutine { cont ->
-		viewBinding.webView.evaluateJavascript(CF_STATE_JS) { raw ->
+		viewBinding.webView.evaluateJavascript(org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.browserProbeScript()) { raw ->
 			if (cont.isActive) {
 				cont.resume(raw?.removeSurrounding("\"") ?: CF_STATE_WAIT)
 			}
@@ -357,13 +361,15 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 			val repository = clearanceRepository
 			val configuration = clearanceConfiguration
 			val target = intent?.dataString?.toHttpUrlOrNull()
-			if (repository != null && configuration != null && target != null &&
+			val current = viewBinding.webView.url?.toHttpUrlOrNull()
+			if (repository != null && configuration != null && target != null && current != null &&
 				configuration == repository.clearanceConfiguration() &&
-				viewBinding.webView.url?.toHttpUrlOrNull()?.host == target.host) {
-				cookieJar.loadForRequest(target).firstOrNull { it.name == CLEARANCE_COOKIE_NAME }?.let { cookie ->
-					clearanceAgents.remember(repository.source, target, configuration,
-						viewBinding.webView.settings.userAgentString, cookie.expiresAt)
-				}
+				current.scheme == target.scheme && current.host == target.host && current.port == target.port) {
+				cookieJar.loadForRequest(target).filter { isChallengeClearanceCookie(it.name) }
+					.minByOrNull { it.expiresAt }?.let { cookie ->
+						clearanceAgents.remember(repository.source, target, configuration,
+							viewBinding.webView.settings.userAgentString, cookie.expiresAt)
+					}
 			}
 			intent?.getStringExtra(AppRouter.KEY_SOURCE)?.let { source ->
 				runCatchingCancellable {
@@ -402,16 +408,18 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	}
 
 	private suspend fun clearRejectedClearance(url: HttpUrl) = runInterruptible(Dispatchers.Default) {
-		cookieJar.removeCookies(url) { cookie -> cookie.name == CLEARANCE_COOKIE_NAME }
+		cookieJar.removeCookies(url) { cookie -> isChallengeClearanceCookie(cookie.name) }
 	}
 
 	private suspend fun clearCfCookies(url: HttpUrl) = runInterruptible(Dispatchers.Default) {
-		cookieJar.removeCookies(url) { cookie -> CloudFlareHelper.isCloudFlareCookie(cookie.name) }
+		cookieJar.removeCookies(url) { cookie ->
+			CloudFlareHelper.isCloudFlareCookie(cookie.name) || isChallengeClearanceCookie(cookie.name)
+		}
 	}
 
-	private fun shouldUseInterception(source: MangaSource, repository: ParserMangaRepository?): Boolean {
+	private fun shouldUseInterception(source: MangaSource, repository: NativeSourceRepository?): Boolean {
 		Log.d(TAG, "shouldUseInterception called for source: ${source.name}")
-		if (repository !is ParserMangaRepository) return false
+		if (repository !is NativeSourceRepository) return false
 		val interceptKey = repository.getConfigKeys().filterIsInstance<ConfigKey.InterceptCloudflare>().firstOrNull()
 		return interceptKey?.defaultValue == true
 	}
@@ -435,7 +443,6 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		private const val CLEARANCE_RECREATE_GRACE_MS = 500L
 		private const val REQUIRED_STABLE_PASSES = 3
 		private const val MAX_AUTO_RECREATE_COUNT = 1
-		private const val CLEARANCE_COOKIE_NAME = "cf_clearance"
 		private const val HIDDEN_RECREATED_STABLE_PASSES = 1
 		private const val HIDDEN_RENDER_ALPHA = 0.01f
 		private const val CF_AUTO_SOLVE_DELAY_MS = 2_000L

@@ -519,10 +519,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         set(value) = prefs.edit { putBoolean(KEY_TRACKER_PROGRESS_REFRESH_DONE, value) }
 
     val isAutoPluginsEnabled: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_PLUGINS, false)
+        get() = prefs.getBoolean(KEY_AUTO_PLUGINS, true)
 
     var isNativeParserUpdatesEnabled: Boolean
-        get() = prefs.getBoolean(KEY_NATIVE_PARSER_UPDATES, false)
+        get() = prefs.getBoolean(KEY_NATIVE_PARSER_UPDATES, true)
         set(value) = prefs.edit { putBoolean(KEY_NATIVE_PARSER_UPDATES, value) }
 
     val isNativeParserUpdatesWifiOnly: Boolean

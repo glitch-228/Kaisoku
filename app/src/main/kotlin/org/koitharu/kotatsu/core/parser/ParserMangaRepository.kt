@@ -25,7 +25,7 @@ class ParserMangaRepository(
 	private val mirrorSwitcher: MirrorSwitcher,
 	cache: MemoryContentCache,
 	private val appSettings: AppSettings,
-) : CachingMangaRepository(cache), Interceptor, MirrorableRepository {
+) : CachingMangaRepository(cache), NativeSourceRepository {
 
 	private val filterOptionsLazy = suspendLazy(Dispatchers.Default) {
 		withMirrors {
@@ -83,7 +83,7 @@ class ParserMangaRepository(
 
 	override suspend fun getFilterOptions(): MangaListFilterOptions = filterOptionsLazy.get()
 
-	suspend fun getFavicons(): Favicons = withMirrors {
+	suspend override fun getFavicons(): Favicons = withMirrors {
 		parser.getFavicons()
 	}
 
@@ -107,23 +107,23 @@ class ParserMangaRepository(
 		parser.getDetails(manga)
 	}
 
-	fun getAuthProvider(): MangaParserAuthProvider? = parser.authorizationProvider
+	override fun getAuthProvider(): MangaParserAuthProvider? = parser.authorizationProvider
 
-	fun getRequestHeaders() = parser.getRequestHeaders()
+	override fun getRequestHeaders() = parser.getRequestHeaders()
 
-	fun getConfigKeys(): List<ConfigKey<*>> = ArrayList<ConfigKey<*>>().also {
+	override fun getConfigKeys(): List<ConfigKey<*>> = ArrayList<ConfigKey<*>>().also {
 		parser.onCreateConfig(it)
 	}
 
-	fun getAvailableMirrors(): List<String> {
+	override fun getAvailableMirrors(): List<String> {
 		return parser.configKeyDomain.presetValues.toList()
 	}
 
-	fun isSlowdownEnabled(): Boolean {
+	override fun isSlowdownEnabled(): Boolean {
 		return getConfig().isSlowdownEnabled
 	}
 
-	fun getConfig() = parser.config as SourceSettings
+	override fun getConfig() = parser.config as SourceSettings
 
 	private suspend fun <T : Any> withMirrors(block: suspend () -> T): T = mirrorSwitcher.withMirrors(this, block)
 }

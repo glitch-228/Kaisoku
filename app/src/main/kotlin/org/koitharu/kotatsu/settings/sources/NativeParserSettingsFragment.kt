@@ -41,10 +41,10 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
             key = AppSettings.KEY_NATIVE_PARSER_UPDATES
             setTitle(R.string.native_parsers_enable)
             setSummary(if (Build.VERSION.SDK_INT >= 26) R.string.native_parsers_summary else R.string.native_parsers_android)
-            setDefaultValue(false)
+            setDefaultValue(true)
             isEnabled = Build.VERSION.SDK_INT >= 26
             setOnPreferenceChangeListener { _, value ->
-                check.isEnabled = value == true
+                check.isEnabled = value == true || settings.isAutoPluginsEnabled
                 true
             }
         })
@@ -52,7 +52,7 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
             key = AppSettings.KEY_NATIVE_PARSER_WIFI
             setTitle(R.string.wifi_only)
             setDefaultValue(true)
-            isEnabled = Build.VERSION.SDK_INT >= 26
+            isEnabled = Build.VERSION.SDK_INT >= 26 || settings.isAutoPluginsEnabled
         })
         preferenceScreen.addPreference(Preference(context).apply {
             setTitle(R.string.native_parsers_add)
@@ -62,7 +62,7 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
         check = Preference(context).apply {
             setTitle(R.string.native_parsers_check)
             setSummary(R.string.native_parsers_check_summary)
-            isEnabled = Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled
+            isEnabled = (Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled) || settings.isAutoPluginsEnabled
             setOnPreferenceClickListener { updates.checkNow(); true }
         }
         preferenceScreen.addPreference(check)
@@ -87,7 +87,7 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
             setOnPreferenceClickListener {
                 settings.isNativeParserUpdatesEnabled = false
                 findPreference<SwitchPreferenceCompat>(AppSettings.KEY_NATIVE_PARSER_UPDATES)?.isChecked = false
-                check.isEnabled = false
+                check.isEnabled = settings.isAutoPluginsEnabled
                 true
             }
         })

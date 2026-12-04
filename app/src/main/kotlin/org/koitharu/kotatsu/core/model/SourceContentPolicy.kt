@@ -39,8 +39,12 @@ fun MangaSource.contentClass(): SourceContentClass {
     NsfwSourceOverrides.peek(source.name)?.let {
         return if (it) SourceContentClass.ADULT else SourceContentClass.SAFE
     }
+    org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(source.name)?.let {
+        return SourceContentClass.valueOf(it.audience.name)
+    }
     return when (source) {
         is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> if (source == org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.KATNOVELS) SourceContentClass.ADULT else SourceContentClass.MIXED
+        is ModuleMangaSource -> SourceContentClass.valueOf(source.descriptor.audience.name)
         is MihonMangaSource -> source.resolved().contentClass
         is RemoteLibrarySource -> when (source.resolved().content) {
             RemoteLibraryContent.SAFE -> SourceContentClass.SAFE

@@ -25,36 +25,17 @@ object PluginFileLoader {
 
 	@WorkerThread
 	@Throws(IOException::class)
-	fun copyFromStream(destJar: File, input: InputStream) {
-		val dir = destJar.parentFile ?: throw IOException("Missing plugin directory")
-		dir.mkdirs()
-		val partial = File(dir, destJar.name + PARTIAL_SUFFIX)
-		try {
-			if (partial.exists() && !partial.delete()) {
-				throw IOException("Cannot replace partial plugin file")
-			}
-			input.use { stream ->
-				partial.outputStream().use { out ->
-					stream.copyTo(out)
-					out.flush()
-				}
-			}
-			if (destJar.exists()) {
-				destJar.setWritable(true, true)
-				if (!destJar.delete()) {
-					throw IOException("Cannot replace plugin")
-				}
-			}
-			if (!partial.renameTo(destJar)) {
-				partial.copyTo(destJar, overwrite = true)
-				if (!partial.delete()) {
-					throw IOException("Cannot clean partial plugin file")
-				}
-			}
-			destJar.setReadOnly()
-		} catch (t: Throwable) {
-			partial.delete()
-			throw t
-		}
+	fun copyFromStream(destJar: File, input: InputStream) = copyFromStream(destJar, input) { true }
+
+    internal fun copyFromStream(destJar: File, input: InputStream, canCommit: () -> Boolean) {
+        org.koitharu.kotatsu.core.util.AtomicCodeFile.replace(destJar, input, 64L * 1024 * 1024) {
+            java.util.zip.ZipFile(it).use { zip ->
+                require(zip.entries().asSequence().any { entry -> !entry.isDirectory && entry.name.matches(Regex("classes(?:[2-9][0-9]*)?\\.dex")) }) {
+                    "Plugin archive contains no Android executable code"
+                }
+            }
+            check(canCommit()) { "Plugin update was disabled or its origin changed" }
+        }
+
 	}
 }

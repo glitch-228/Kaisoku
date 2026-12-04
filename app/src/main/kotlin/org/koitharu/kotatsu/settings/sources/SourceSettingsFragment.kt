@@ -16,7 +16,7 @@ import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.parser.EmptyMangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.SourceSettings
 import org.koitharu.kotatsu.core.ui.BasePreferenceFragment
@@ -30,6 +30,10 @@ import org.koitharu.kotatsu.settings.sources.mihon.MihonPreferencesFragment
 
 @AndroidEntryPoint
 class SourceSettingsFragment : BasePreferenceFragment(0), Preference.OnPreferenceChangeListener {
+
+    @javax.inject.Inject lateinit var updateOrigins: org.koitharu.kotatsu.core.parser.updates.ExtensionUpdateOrigins
+    @javax.inject.Inject lateinit var novelRepositories: org.koitharu.kotatsu.settings.sources.lnreader.LnReaderPluginReposRepository
+    @javax.inject.Inject lateinit var mangaRepositories: org.koitharu.kotatsu.core.parser.mihon.repo.MihonExtensionRepoRepository
 
     private val viewModel: SourceSettingsViewModel by viewModels()
 
@@ -63,6 +67,7 @@ class SourceSettingsFragment : BasePreferenceFragment(0), Preference.OnPreferenc
                 isPersistent = false
             })
         }
+        extensionOriginPreference(viewModel.source, updateOrigins, novelRepositories, mangaRepositories)?.let(preferenceScreen::addPreference)
         val sourceSettings = SourceSettings(requireContext(), viewModel.source)
         preferenceScreen.addPreference(SwitchPreferenceCompat(requireContext()).apply {
             key = SourceSettings.KEY_REVERSE_READING_ORDER
@@ -82,7 +87,7 @@ class SourceSettingsFragment : BasePreferenceFragment(0), Preference.OnPreferenc
             onPreferenceChangeListener = this@SourceSettingsFragment
         }
         findPreference<Preference>(KEY_AUTH)?.run {
-            val authProvider = (viewModel.repository as? ParserMangaRepository)?.getAuthProvider()
+            val authProvider = (viewModel.repository as? NativeSourceRepository)?.getAuthProvider()
             isVisible = authProvider != null
         }
         findPreference<Preference>(SourceSettings.KEY_SLOWDOWN)?.isVisible = isValidSource

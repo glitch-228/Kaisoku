@@ -26,7 +26,10 @@ internal class NativeParserTransport(private val client: OkHttpClient) {
             override fun onResponse(call: Call, response: Response) {
                 try {
                     val value = response.use {
-                        if (!it.request.url.isHttps || !it.isSuccessful) throw IOException("Parser repository returned HTTP ${it.code}")
+                        if (!it.request.url.isHttps) throw IOException("Source update redirected outside HTTPS")
+                        if (it.code == 429 || it.code == 503) throw SourceUpdateBackoff(it.code,
+                            sourceRetryAfterMillis(it.header("Retry-After"), System.currentTimeMillis()))
+                        if (!it.isSuccessful) throw IOException("Source repository returned HTTP ${it.code}")
                         val body = it.body
                         if (body.contentLength() > limit) throw IOException("Parser response exceeds its byte limit")
                         body.byteStream().use(consume)
@@ -56,4 +59,17 @@ internal class NativeParserTransport(private val client: OkHttpClient) {
             }
         }
     }
+}
+
+internal class SourceUpdateBackoff(val code: Int, val retryMillis: Long) : IOException("Source repository returned HTTP $code; retry later")
+
+internal fun sourceRetryAfterMillis(value: String?, now: Long): Long {
+    val delay = value?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.let { minOf(it, 86400L) * 1000 }
+        ?: runCatching {
+            val text = value ?: return@runCatching null
+            val position = java.text.ParsePosition(0)
+            val format = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US).apply { isLenient = false }
+            format.parse(text, position)?.takeIf { position.index == text.length }?.time?.minus(now)
+        }.getOrNull()
+    return (delay ?: 15L * 60 * 1000).coerceIn(60_000, 24L * 60 * 60 * 1000)
 }

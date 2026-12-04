@@ -32,6 +32,8 @@ class LnReaderPluginReposRepository @Inject constructor(
 
 	fun observeRepos(): Flow<List<LnReaderPluginRepo>> = reposSubject.asStateFlow()
 
+    fun snapshot(): List<LnReaderPluginRepo> = reposSubject.value
+
 	fun findRepo(url: String): LnReaderPluginRepo? = reposSubject.value.find { it.url == url }
 
 	suspend fun addRepo(url: String): AddRepoResult = withContext(Dispatchers.IO) {

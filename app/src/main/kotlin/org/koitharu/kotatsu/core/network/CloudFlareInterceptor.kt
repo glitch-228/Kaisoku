@@ -57,16 +57,11 @@ class CloudFlareInterceptor : Interceptor {
 				CloudFlareHelper.PROTECTION_NOT_DETECTED
 			}
 		}
-		return try {
-			CloudFlareHelper.checkResponseForProtection(response)
-		} catch (e: IllegalArgumentException) {
-			if (e.message?.contains("Bad position") == true) {
-				CloudFlareHelper.PROTECTION_NOT_DETECTED
-			} else {
-				e.printStackTraceDebug()
-				CloudFlareHelper.PROTECTION_NOT_DETECTED
-			}
-		}
+        return when (org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.inspect(response)) {
+            org.koitharu.kotatsu.parsers.modules.api.ProtectionState.CHALLENGE -> CloudFlareHelper.PROTECTION_CAPTCHA
+            org.koitharu.kotatsu.parsers.modules.api.ProtectionState.BLOCKED -> CloudFlareHelper.PROTECTION_BLOCKED
+            else -> CloudFlareHelper.PROTECTION_NOT_DETECTED
+        }
 	}
 
 	private fun Response.closeThrowing(error: IOException): Nothing {

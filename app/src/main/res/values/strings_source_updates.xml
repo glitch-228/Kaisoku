@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_update_origin">Update repository</string>
+    <string name="source_update_origin_choose">Choose a repository to enable automatic updates for this extension</string>
+    <string name="source_update_origin_consent">Updates from the selected repository can replace this extension’s code. Choose the repository you installed it from.</string>
+</resources>

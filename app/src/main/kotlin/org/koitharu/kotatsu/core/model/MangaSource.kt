@@ -111,11 +111,14 @@ fun MangaSource.isNsfw(): Boolean {
  * NSFW state declared by the source itself - its parser content type, or the NSFW flag of the
  * extension/plugin providing it. Ignores any manual override.
  */
-fun MangaSource.intrinsicIsNsfw(): Boolean = when (val source = unwrap()) {
+fun MangaSource.intrinsicIsNsfw(): Boolean = org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(unwrap().name)?.let {
+    it.audience != org.koitharu.kotatsu.parsers.modules.api.SourceAudienceV2.SAFE
+} ?: when (val source = unwrap()) {
     is MangaParserSource -> source.contentType == ContentType.HENTAI
     is PluginMangaSource -> source.contentType == ContentType.HENTAI
     is MihonMangaSource -> source.resolved().isNsfwSource
     is ExternalMangaSource -> source.isNsfwSource
+    is ModuleMangaSource -> source.descriptor.audience != org.koitharu.kotatsu.parsers.modules.api.SourceAudienceV2.SAFE
     is NativeNovelSource -> true // Mixed catalogues are restricted by the legacy adult-content control.
     is RemoteLibrarySource -> source.resolved().content != RemoteLibraryContent.SAFE
     else -> false
@@ -149,12 +152,14 @@ tailrec fun MangaSource.unwrap(): MangaSource = if (this is MangaSourceInfo) {
     this
 }
 
-fun MangaSource.getLocale(): Locale? = when (val source = unwrap()) {
+fun MangaSource.getLocale(): Locale? = org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(unwrap().name)
+    ?.locale?.toLocaleOrNull() ?: when (val source = unwrap()) {
     is MangaParserSource -> source.locale.toLocaleOrNull()
     is PluginMangaSource -> source.locale.toLocaleOrNull()
     is MihonMangaSource -> source.resolved().locale?.toLocaleOrNull()
     is LnReaderMangaSource -> source.lang?.toLocaleOrNull()
     is NativeNovelSource -> source.locale.toLocaleOrNull()
+    is ModuleMangaSource -> source.descriptor.locale.toLocaleOrNull()
     else -> null
 }
 
@@ -180,6 +185,9 @@ fun MangaSource.identityName(): String = when (val name = unwrap().name) {
 }
 
 fun MangaSource.getSummary(context: Context): String? = when (val source = unwrap()) {
+    is ModuleMangaSource -> context.getString(R.string.source_summary_pattern,
+        context.getString(source.descriptor.contentType.titleResId),
+        source.descriptor.locale.toLocaleOrNull()?.getDisplayName(context).orEmpty())
     is LnReaderMangaSource -> source.site?.toUri()?.host
     is NativeNovelSource -> context.getString(R.string.source_summary_pattern, context.getString(R.string.content_type_novel), source.locale.toLocale().getDisplayName(context))
 
@@ -216,8 +224,10 @@ fun MangaSource.getSummary(context: Context): String? = when (val source = unwra
     else -> null
 }
 
-fun MangaSource.getTitle(context: Context): String = when (val source = unwrap()) {
+fun MangaSource.getTitle(context: Context): String = org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(unwrap().name)
+    ?.title ?: when (val source = unwrap()) {
     is MangaParserSource -> source.title
+    is ModuleMangaSource -> source.descriptor.title
     is LnReaderMangaSource -> source.displayName
     is NativeNovelSource -> source.title
     is UnresolvedLnReaderSource -> source.pluginId

@@ -4,7 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.HttpUrl
 import org.json.JSONObject
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.parsers.config.ConfigKey
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import java.security.MessageDigest
@@ -54,14 +54,14 @@ class ClearanceUserAgentStore @Inject constructor(@ApplicationContext context: C
     private fun validAgent(value: String) = value.length in 1..2048 && value.all { it.code in 32..126 }
 }
 
-internal fun ParserMangaRepository.clearanceConfiguration(): String = buildString {
+internal fun NativeSourceRepository.clearanceConfiguration(): String = buildString {
     append(getRequestHeaders()[org.koitharu.kotatsu.core.network.CommonHeaders.USER_AGENT].orEmpty())
     for (key in getConfigKeys().filterIsInstance<ConfigKey.UserAgent>().sortedBy { it.key }) {
         append('\u0000'); append(key.key); append('='); append(getConfig()[key])
     }
 }
 
-internal fun ParserMangaRepository.hasExplicitUserAgent(): Boolean = getConfigKeys()
+internal fun NativeSourceRepository.hasExplicitUserAgent(): Boolean = getConfigKeys()
     .filterIsInstance<ConfigKey.UserAgent>().any { key ->
         getConfig().getUserInput(key.key)?.let { it.isNotBlank() && it != key.defaultValue } == true
     }

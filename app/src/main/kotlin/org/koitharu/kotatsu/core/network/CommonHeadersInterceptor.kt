@@ -12,7 +12,7 @@ import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.model.PluginMangaSource
 import org.koitharu.kotatsu.core.parser.MangaLoaderContextImpl
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.parser.PluginMangaRepository
 import org.koitharu.kotatsu.core.parser.mihon.MihonMangaSource
 import org.koitharu.kotatsu.core.parser.mihon.MihonSourceRegistry
@@ -40,7 +40,9 @@ class CommonHeadersInterceptor @Inject constructor(
 			?: request.headers[CommonHeaders.MANGA_SOURCE]?.let { MangaSource(it) }
 		val repository = when (source) {
 			is MangaParserSource,
-			is PluginMangaSource -> mangaRepositoryFactoryLazy.get().create(source)
+			is PluginMangaSource,
+            is org.koitharu.kotatsu.core.model.ModuleMangaSource,
+            is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> mangaRepositoryFactoryLazy.get().create(source)
 			else -> {
 				if (BuildConfig.DEBUG && source == null) {
 					IllegalArgumentException("Request without source tag: ${request.url}")
@@ -52,7 +54,7 @@ class CommonHeadersInterceptor @Inject constructor(
 		val headersBuilder = request.headers.newBuilder()
 			.removeAll(CommonHeaders.MANGA_SOURCE)
 		when (repository) {
-			is ParserMangaRepository -> repository.getRequestHeaders()
+			is NativeSourceRepository -> repository.getRequestHeaders()
 			is PluginMangaRepository -> repository.getRequestHeaders()
 			else -> null
 		}?.let {
@@ -63,7 +65,7 @@ class CommonHeadersInterceptor @Inject constructor(
 				headersBuilder.mergeWith(it, replaceExisting = false)
 			}
 		}
-		if (repository is ParserMangaRepository && source != null) {
+		if (repository is NativeSourceRepository && source != null) {
 			clearanceAgents.agent(source, request.url, repository.clearanceConfiguration())?.let {
 				headersBuilder.trySet(CommonHeaders.USER_AGENT, it)
 			}
@@ -72,7 +74,7 @@ class CommonHeadersInterceptor @Inject constructor(
 			headersBuilder[CommonHeaders.USER_AGENT] = mangaLoaderContextLazy.get().getDefaultUserAgent()
 		}
 		val parserDomain = when (repository) {
-			is ParserMangaRepository -> repository.domain
+			is NativeSourceRepository -> repository.domain
 			is PluginMangaRepository -> repository.domain
 			else -> null
 		}
@@ -84,7 +86,9 @@ class CommonHeadersInterceptor @Inject constructor(
 				headersBuilder.trySet(CommonHeaders.REFERER, it)
 			}
 		}
-		val newRequest = request.newBuilder().headers(headersBuilder.build()).build()
+		val headers = if (source != null) org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.headers(
+            source.name, request.url.toString(), headersBuilder.build()) else headersBuilder.build()
+        val newRequest = request.newBuilder().headers(headers).build()
 		return (repository as? Interceptor)?.interceptSafe(ProxyChain(chain, newRequest)) ?: chain.proceed(newRequest)
 	}
 

@@ -22,6 +22,7 @@ import org.json.JSONObject
 class LNReaderRepository(
 	private val httpClient: OkHttpClient,
 	private val installer: LNReaderPluginInstaller,
+    private val onInstalled: (LNReaderPluginInfo) -> Unit = {},
 ) {
 
 	companion object {
@@ -43,63 +44,31 @@ class LNReaderRepository(
 	/**
 	 * Fetch and parse the plugin index from a repository URL.
 	 */
-	suspend fun fetchPluginIndex(repoUrl: String): Result<List<LNReaderPluginInfo>> =
-		withContext(Dispatchers.IO) {
-			try {
-				val request = Request.Builder().url(repoUrl).build()
-				httpClient.newCall(request).execute().use { response ->
-					if (!response.isSuccessful) {
-						return@withContext Result.failure(
-							RuntimeException("HTTP ${response.code}: ${response.message}")
-						)
-					}
-					val body = response.body?.string()
-						?: return@withContext Result.failure(RuntimeException("Empty response"))
+    private val transport = org.koitharu.kotatsu.core.parser.updates.NativeParserTransport(
+        org.koitharu.kotatsu.core.parser.updates.NativeParserTransport.strictClient(httpClient))
 
-					val plugins = parsePluginIndex(body)
-					LnLog.d(TAG, "Fetched ${plugins.size} plugins from $repoUrl")
-					Result.success(plugins)
-				}
-			} catch (e: Exception) {
-				LnLog.e(TAG, "Failed to fetch plugin index from $repoUrl", e)
-				Result.failure(e)
-			}
-		}
+    suspend fun fetchPluginIndex(repoUrl: String): Result<List<LNReaderPluginInfo>> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = transport.bytes(org.koitharu.kotatsu.core.parser.updates.checkedParserUrl(repoUrl), 6 * 1024 * 1024)
+            val plugins = parsePluginIndex(bytes.toString(Charsets.UTF_8)).map { it.copy(repositoryUrl = repoUrl) }
+            require(plugins.map { it.id }.distinct().size == plugins.size) { "Repository repeats a novel source identity" }
+            Result.success(plugins)
+        } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+        catch (error: Exception) { Result.failure(error) }
+    }
 
-	/**
-	 * Download a plugin's JS bundle from its URL and install it as a novel source.
-	 */
-	suspend fun installPlugin(plugin: LNReaderPluginInfo): Result<Long> =
-		withContext(Dispatchers.IO) {
-			try {
-				val request = Request.Builder().url(plugin.url).build()
-				httpClient.newCall(request).execute().use { response ->
-					if (!response.isSuccessful) {
-						return@withContext Result.failure(
-							RuntimeException("HTTP ${response.code}: ${response.message}")
-						)
-					}
-					val jsContent = response.body?.string()
-						?: return@withContext Result.failure(RuntimeException("Empty JS bundle"))
-
-					LnLog.d(TAG, "Downloaded plugin ${plugin.id} (${jsContent.length} bytes)")
-					installer.install(
-						jsContent = jsContent,
-						metadataOverride = LNReaderPluginMetadata(
-							id = plugin.id,
-							name = plugin.name,
-							site = plugin.site,
-							version = plugin.version,
-							lang = plugin.lang,
-							icon = plugin.iconUrl,
-						),
-					)
-				}
-			} catch (e: Exception) {
-				LnLog.e(TAG, "Failed to install plugin ${plugin.id}", e)
-				Result.failure(e)
-			}
-		}
+    suspend fun installPlugin(plugin: LNReaderPluginInfo): Result<Long> = withContext(Dispatchers.IO) {
+        try {
+            val bytes = transport.bytes(org.koitharu.kotatsu.core.parser.updates.checkedParserUrl(plugin.url), 8 * 1024 * 1024)
+            val code = bytes.toString(Charsets.UTF_8)
+            require(LNReaderPluginMetadata.extractFromCode(code, plugin.id) != null) { "Downloaded novel plugin is not JavaScript" }
+            val result = installer.install(code, LNReaderPluginMetadata(plugin.id, plugin.name, plugin.site,
+                plugin.version, plugin.lang, plugin.iconUrl))
+            if (result.isSuccess) onInstalled(plugin)
+            result
+        } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+        catch (error: Exception) { Result.failure(error) }
+    }
 
 	private fun parsePluginIndex(json: String): List<LNReaderPluginInfo> {
 		val array = JSONArray(json)
@@ -143,6 +112,7 @@ data class LNReaderPluginInfo(
 	val version: String,
 	val url: String,
 	val iconUrl: String,
+    val repositoryUrl: String? = null,
 )
 
 /**

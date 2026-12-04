@@ -19,7 +19,7 @@ import org.koitharu.kotatsu.core.network.CommonHeaders
 import org.koitharu.kotatsu.core.network.cookies.MutableCookieJar
 import org.koitharu.kotatsu.core.network.proxy.ProxyProvider
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.util.ext.configureForParser
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.sanitizeHeaderValue
@@ -209,7 +209,7 @@ class WebViewExecutor @Inject constructor(
     }
 
 	private fun MangaSource.getUserAgent(url: String): String? {
-		val repository = mangaRepositoryFactoryProvider.get().create(this) as? ParserMangaRepository
+		val repository = mangaRepositoryFactoryProvider.get().create(this) as? NativeSourceRepository
 		return repository?.let { repo -> url.toHttpUrlOrNull()?.let {
 			clearanceAgents.agent(this, it, repo.clearanceConfiguration())
 		} ?: repo.getRequestHeaders()[CommonHeaders.USER_AGENT] }

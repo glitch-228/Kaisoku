@@ -11,7 +11,7 @@ import org.koitharu.kotatsu.core.model.identityName
 import org.koitharu.kotatsu.core.model.unwrap
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.util.ext.toLocale
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -154,7 +154,7 @@ class AlternativesUseCase @Inject constructor(
 	fun isWebViewSource(source: MangaSource): Boolean = synchronized(webViewSources) {
 		webViewSources.getOrPut(source.name) {
 			val repository = mangaRepositoryFactory.create(source)
-			((repository as? ParserMangaRepository)
+			((repository as? NativeSourceRepository)
 				?.getConfigKeys()
 				?.filterIsInstance<ConfigKey.DisableUpdateChecking>()
 				?.any { it.defaultValue }

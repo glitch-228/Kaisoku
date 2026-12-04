@@ -242,11 +242,14 @@ interface MangaRepository {
             val source = resolveRepositorySource(manga.source.unwrap())
             if (source == LocalMangaSource || isDisabledAdapter(source)) return false
             return when (source) {
-                is MangaParserSource -> source.isBroken || create(source) is EmptyMangaRepository
-                is PluginMangaSource -> source.isBroken || !isInstalledPlugin(source) || create(source) is EmptyMangaRepository
-                else -> create(source) is EmptyMangaRepository
+                is MangaParserSource -> source.isBroken || isUnavailable(create(source))
+                is PluginMangaSource -> source.isBroken || !isInstalledPlugin(source) || isUnavailable(create(source))
+                else -> isUnavailable(create(source))
             }
         }
+
+        private fun isUnavailable(repository: MangaRepository): Boolean = repository is EmptyMangaRepository ||
+            (repository is org.koitharu.kotatsu.core.parser.updates.NativeSourceDispatcher && repository.isUnavailable)
 
         private fun attachEvidence(repository: MangaRepository) {
             val guard: suspend (Manga) -> Manga? = { seed ->
@@ -292,7 +295,29 @@ interface MangaRepository {
             else -> false
         }
 
-        private fun createRepository(source: MangaSource): MangaRepository? = when (source) {
+        private val moduleHost by lazy { org.koitharu.kotatsu.core.parser.updates.ModuleHostServices(loaderContext) }
+
+        private fun createRepository(source: MangaSource): MangaRepository? {
+            if (source is MangaParserSource || source is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource ||
+                source is org.koitharu.kotatsu.core.model.ModuleMangaSource) {
+                return org.koitharu.kotatsu.core.parser.updates.NativeSourceDispatcher(source, SourceSettings(context, source), contentCache,
+                    fallback = { createLegacyRepository(source) ?: EmptyMangaRepository(source) },
+                    updated = { createModuleRepository(source) })
+            }
+            return createLegacyRepository(source)
+        }
+
+        private fun createModuleRepository(source: MangaSource): MangaRepository? {
+            val bundle = org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.selected(source.name) ?: return null
+            return try {
+                org.koitharu.kotatsu.core.parser.updates.ModuleMangaRepository(source, bundle,
+                    bundle.client(source.name, moduleHost), contentCache, appSettings, mirrorSwitcher, loaderContext.httpClient)
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (error: Exception) { org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.quarantine(bundle, error); null }
+            catch (error: LinkageError) { org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.quarantine(bundle, error); null }
+        }
+
+        private fun createLegacyRepository(source: MangaSource): MangaRepository? = when (source) {
             // Constructing a built-in parser can still throw (a malformed source, a removed symbol, or
             // an unavailable source picked up from an old backup). Contain it so the source degrades to
             // an empty one instead of taking down the whole app.

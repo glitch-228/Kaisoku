@@ -99,6 +99,12 @@ abstract class CachingMangaRepository(
 		cache.clear(source)
 	}
 
+    /** A process-bound native dispatcher owns the shared cache/evidence hooks exactly once. */
+    internal suspend fun loadSourceDetails(manga: Manga): Manga = getDetailsImpl(manga)
+    internal suspend fun loadSourcePages(manga: Manga?, chapter: MangaChapter): List<MangaPage> =
+        if (manga == null) getPagesImpl(chapter) else getPagesImpl(manga, chapter)
+    internal suspend fun loadSourceRelated(manga: Manga): List<Manga> = getRelatedMangaImpl(manga)
+
 	protected abstract suspend fun getDetailsImpl(manga: Manga): Manga
 
 	protected abstract suspend fun getRelatedMangaImpl(seed: Manga): List<Manga>

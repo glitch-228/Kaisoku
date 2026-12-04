@@ -47,7 +47,7 @@
         android:title="@string/manage_plugins" />
 
     <SwitchPreferenceCompat
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="auto_plugins"
         android:summary="@string/auto_update_plugins_summary"
         android:title="@string/auto_update_plugins" />

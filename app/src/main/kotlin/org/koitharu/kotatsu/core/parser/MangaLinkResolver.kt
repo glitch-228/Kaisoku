@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.core.parser
 
 import android.net.Uri
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import coil3.request.CachePolicy
 import dagger.Reusable
 import org.koitharu.kotatsu.core.model.MangaSource
@@ -53,6 +54,16 @@ class MangaLinkResolver @Inject constructor(
 		dataRepository.findMangaByPublicUrl(uri)?.let {
 			return it
 		}
+        org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.awaitReady()
+        val host = org.koitharu.kotatsu.core.parser.updates.ModuleHostServices(context)
+        val link = uri.toHttpUrl()
+        for (bundle in org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.sourceBundles()) {
+            runCatchingCancellable {
+                org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.operation(bundle) {
+                    bundle.sources?.resolveLink(link, host)?.also { require(it.source.name in bundle.manifest.sources) }
+                }
+            }.getOrNull()?.let { return it }
+        }
 		return context.newLinkResolver(uri).getManga()
 	}
 

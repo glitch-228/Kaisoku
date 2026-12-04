@@ -15,6 +15,7 @@ import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.parsers.NativeParserApi
+import org.koitharu.kotatsu.parsers.NativeModuleApiV2
 import org.koitharu.kotatsu.parsers.model.MangaParserSource
 import java.io.File
 import java.io.IOException
@@ -29,10 +30,11 @@ class NativeParserUpdates @Inject constructor(
     private val settings: AppSettings,
     private val workManager: WorkManager,
     @BaseHttpClient private val baseClient: Provider<OkHttpClient>,
+    private val extensions: Provider<org.koitharu.kotatsu.settings.sources.manage.plugins.UpdatePluginsProvider>,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
     private val mutex = Mutex()
     private val store by lazy { NativeParserStore(File(context.codeCacheDir, "native-parsers"),
-        File(context.noBackupFilesDir, "native-parser-trust.json"), NativeParserRuntime::isMapped) }
+        File(context.noBackupFilesDir, "native-parser-trust.json"), { NativeParserRuntime.isMapped(it) || NativeModuleRuntime.isMapped(it) }) }
     private val knownSources by lazy { MangaParserSource.entries.mapTo(HashSet()) { it.name } }
     private val reportValue = MutableStateFlow("")
     val report = reportValue.asStateFlow()
@@ -41,64 +43,102 @@ class NativeParserUpdates @Inject constructor(
     private val transport by lazy { NativeParserTransport(NativeParserTransport.strictClient(baseClient.get())) }
 
     fun initialize() {
-        if (initialized || Build.VERSION.SDK_INT < 26) return
+        if (initialized) return
         initialized = true
         settings.subscribe(this)
         launchSafely {
             mutex.withLock {
-                if (settings.isNativeParserUpdatesEnabled) bootstrap()
-                else NativeParserRuntime.activate(emptyList(), { _, _ -> }, { })
+                if (Build.VERSION.SDK_INT < 26) {
+                    NativeParserRuntime.activate(emptyList(), { _, _ -> }, { })
+                    NativeModuleRuntime.activate(emptyList(), { _, _ -> }, { })
+                } else if (settings.isNativeParserUpdatesEnabled) bootstrap()
+                else {
+                    try { loadCatalogueOnly() } finally {
+                        NativeParserRuntime.activate(emptyList(), { _, _ -> }, { })
+                        NativeModuleRuntime.activate(emptyList(), { _, _ -> }, { })
+                    }
+                }
             }
             reschedule()
         }
     }
 
+    private fun contract(repository: NativeParserRepository): String =
+        if (repository.format == 1) NativeParserApi.CONTRACT else NativeModuleApiV2.CONTRACT
+
+    private val contracts get() = setOf(NativeParserApi.CONTRACT, NativeModuleApiV2.CONTRACT)
+
+    private fun ensureOfficialRepositories() {
+        val known = store.repositories().mapTo(HashSet()) { it.id }
+        for (repository in OfficialSourceFeed.repositories) if (repository.id !in known) store.trust(repository)
+    }
+
+    private fun loadCatalogueOnly(): List<org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor> {
+        ensureOfficialRepositories()
+        val catalogue = LinkedHashMap<String, org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor>()
+        for (repository in store.repositories().filter { it.enabled && it.format == 2 && it.kind == "sources" }) {
+            try { store.catalogue(repository, contract(repository)).forEach { catalogue.putIfAbsent(it.id, it) } }
+            catch (error: Exception) { reportFailure(error) }
+        }
+        return catalogue.values.toList().also(NativeModuleCatalogue::publish)
+    }
+
     private suspend fun bootstrap() {
-        val bundles = ArrayList<NativeParserRuntime.Loaded>()
+        val legacy = ArrayList<NativeParserRuntime.Loaded>()
+        val modules = ArrayList<NativeModuleRuntime.Loaded>()
         val failures = ArrayList<String>()
         try {
-            store.prune(NativeParserApi.CONTRACT)
+            val cached = loadCatalogueOnly()
+            store.prune(contracts)
             for (repository in store.repositories().filter { it.enabled }) {
-                try {
-                    val (manifest, files) = store.installed(repository, NativeParserApi.CONTRACT) ?: continue
-                    if (!store.pendingAttempt(repository, NativeParserApi.CONTRACT, manifest.version)) {
-                        failures += "${repository.title}: update disabled after repeated interrupted starts"
-                        continue
-                    }
-                    val bundle = try {
-                        NativeParserRuntime.Loaded(repository, manifest, files, context.classLoader)
-                    } catch (error: Exception) {
-                        store.rejected(repository, manifest.contract, manifest.version)
-                        throw error
+                val api = contract(repository)
+                // A failed latest generation can retry the previous healthy one, never an arbitrary older download.
+                for (attempt in 0..1) {
+                    val installed = try { store.installed(repository, api) }
+                    catch (error: Exception) { failures += "${repository.title}: ${error.message}"; break }
+                    val (manifest, files) = installed ?: break
+                    if (!store.pendingAttempt(repository, api, manifest.version)) continue
+                    try {
+                        if (manifest.format == 1) legacy += NativeParserRuntime.Loaded(repository, manifest, files, context.classLoader)
+                        else modules += NativeModuleRuntime.Loaded(repository, manifest, files, context.classLoader)
+                        break
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) {
+                        store.rejected(repository, api, manifest.version)
+                        failures += "${repository.title}: ${error.message}"
                     } catch (error: LinkageError) {
-                        store.rejected(repository, manifest.contract, manifest.version)
-                        throw IOException("Downloaded parser cannot link to this APK", error)
+                        store.rejected(repository, api, manifest.version)
+                        failures += "${repository.title}: downloaded module cannot link to this APK"
                     }
-                    bundles += bundle
-                } catch (error: CancellationException) { throw error }
-                catch (error: Exception) { failures += "${repository.title}: ${error.message}" }
-            }
-            val activated = NativeParserRuntime.activate(bundles,
-                reject = { bundle, error ->
-                    launchSafely {
-                        store.rejected(bundle.repository, bundle.manifest.contract, bundle.manifest.version)
-                        publish("${bundle.repository.title}: ${error.stackTraceToString().nativeParserDiagnostic()}")
-                    }
-                }, fatal = { bundle -> store.rejected(bundle.repository, bundle.manifest.contract, bundle.manifest.version) },
-            )
-            if (activated && bundles.isNotEmpty()) {
-                launchSafely {
-                    delay(30_000)
-                    for (bundle in bundles) store.healthy(bundle.repository, bundle.manifest.contract)
                 }
-            } else if (!activated) {
-                // Losing the startup race never executed these parsers; it is not a failed start.
-                for (bundle in bundles) store.healthy(bundle.repository, bundle.manifest.contract)
+            }
+            val legacyActive = NativeParserRuntime.activate(legacy,
+                reject = { bundle, error -> reject(bundle.repository, bundle.manifest, error) },
+                fatal = { bundle -> store.rejected(bundle.repository, bundle.manifest.contract, bundle.manifest.version) })
+            val modulesActive = NativeModuleRuntime.activate(modules,
+                reject = { bundle, error -> reject(bundle.repository, bundle.manifest, error) },
+                onFatal = { bundle -> store.rejected(bundle.repository, bundle.manifest.contract, bundle.manifest.version) })
+            val active = NativeModuleRuntime.catalogue()
+            NativeModuleCatalogue.publish((active + cached).distinctBy { it.id })
+            launchSafely {
+                delay(30_000)
+                if (legacyActive) legacy.forEach { store.healthy(it.repository, it.manifest.contract) }
+                if (modulesActive) modules.forEach { store.healthy(it.repository, it.manifest.contract) }
             }
             if (failures.isNotEmpty()) publish(failures.joinToString("\n"))
-            else reportValue.value = if (!activated && bundles.isNotEmpty()) "Parser updates are ready; restart Kaisoku to use them" else store.report()
-        } catch (error: CancellationException) { throw error }
-        catch (error: Exception) { reportValue.value = error.stackTraceToString().nativeParserDiagnostic().take(32 * 1024) }
+            else reportValue.value = if ((!legacyActive && legacy.isNotEmpty()) || (!modulesActive && modules.isNotEmpty()))
+                "Source updates are ready; restart Kaisoku to use them" else store.report()
+        } finally {
+            // Corrupt local state cannot leave every native browsing operation waiting forever.
+            NativeModuleRuntime.activate(emptyList(), { _, _ -> }, { })
+        }
+    }
+
+    private fun reject(repository: NativeParserRepository, manifest: NativeParserManifest, error: Throwable) {
+        launchSafely {
+            store.rejected(repository, manifest.contract, manifest.version)
+            publish("${repository.title}: ${error.stackTraceToString().nativeParserDiagnostic()}")
+        }
     }
 
     internal suspend fun repositories(): List<NativeParserRepository> = withContext(Dispatchers.IO) {
@@ -108,7 +148,7 @@ class NativeParserUpdates @Inject constructor(
     internal suspend fun preview(url: String): Pair<NativeParserRepository, NativeParserManifest> = withContext(Dispatchers.IO) {
         val repository = NativeParserRepository.descriptor(transport.bytes(checkedParserUrl(url), 64 * 1024), url)
         val envelope = transport.bytes(checkedParserUrl(repository.manifestUrl), NativeParserManifest.MAX_MANIFEST_BYTES)
-        repository to NativeParserManifest.read(envelope, repository, NativeParserApi.CONTRACT, knownSources)
+        repository to NativeParserManifest.read(envelope, repository, contract(repository), knownSources)
     }
 
     internal suspend fun trust(repository: NativeParserRepository) = withContext(Dispatchers.IO) {
@@ -117,8 +157,9 @@ class NativeParserUpdates @Inject constructor(
     }
 
     internal suspend fun remove(repository: NativeParserRepository) = withContext(Dispatchers.IO) {
-        store.remove(repository.id)
-        store.prune(NativeParserApi.CONTRACT)
+        if (repository.id in OfficialSourceFeed.repositories.map { it.id }) store.trust(repository.copy(enabled = false))
+        else store.remove(repository.id)
+        store.prune(contracts)
         reschedule()
     }
 
@@ -128,26 +169,32 @@ class NativeParserUpdates @Inject constructor(
     }
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
-        if (key == null || key == AppSettings.KEY_NATIVE_PARSER_UPDATES || key == AppSettings.KEY_NATIVE_PARSER_WIFI) {
-            launchSafely { reschedule() }
+        if (key == null || key == AppSettings.KEY_NATIVE_PARSER_UPDATES || key == AppSettings.KEY_NATIVE_PARSER_WIFI || key == AppSettings.KEY_AUTO_PLUGINS) {
+            launchSafely {
+                workManager.cancelUniqueWork(NOW)
+                workManager.cancelUniqueWork(WORK)
+                reschedule()
+            }
         }
     }
 
     suspend fun reschedule() {
-        if (Build.VERSION.SDK_INT < 26) return
-        if (!settings.isNativeParserUpdatesEnabled || store.repositories().none { it.enabled }) {
+        val nativeEnabled = Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled && store.repositories().any { it.enabled }
+        if (!nativeEnabled && !settings.isAutoPluginsEnabled) {
             workManager.cancelUniqueWork(WORK)
             workManager.cancelUniqueWork(NOW)
             return
         }
         val constraints = constraints()
+        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints).build())
         workManager.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<NativeParserUpdateWorker>(6, TimeUnit.HOURS)
                 .setInitialDelay(6, TimeUnit.HOURS).setConstraints(constraints).build())
     }
 
     fun checkNow() {
-        if (Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) return
+        if ((Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) && !settings.isAutoPluginsEnabled) return
         workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints())
                 .setInputData(workDataOf("force" to true)).build())
@@ -157,18 +204,24 @@ class NativeParserUpdates @Inject constructor(
         .setRequiredNetworkType(if (settings.isNativeParserUpdatesWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
 
     suspend fun refresh(force: Boolean): Unit = withContext(Dispatchers.IO) {
-        if (Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) return@withContext
+        if ((Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) && !settings.isAutoPluginsEnabled) return@withContext
         mutex.withLock {
             val results = ArrayList<String>()
             try { withTimeout(5 * 60_000L) {
-                for (repository in store.repositories().filter { it.enabled }) {
+                if (settings.isAutoPluginsEnabled) {
+                    try { results += extensions.get().runAutoUpdate(settings, force) }
+                    catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { results += "Extensions: ${error.stackTraceToString().nativeParserDiagnostic().take(4000)}" }
+                }
+                val repositories = if (Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled) store.repositories() else emptyList()
+                for (repository in repositories.filter { it.enabled }) {
                     if (!settings.isNativeParserUpdatesEnabled) break
                     if (!store.beginCheck(repository, System.currentTimeMillis(), force)) continue
                     try {
                         val envelope = transport.bytes(checkedParserUrl(repository.manifestUrl), NativeParserManifest.MAX_MANIFEST_BYTES)
-                        val manifest = NativeParserManifest.read(envelope, repository, NativeParserApi.CONTRACT, knownSources)
+                        val manifest = NativeParserManifest.read(envelope, repository, contract(repository), knownSources)
                         store.validateCandidate(repository, manifest)
-                        val current = try { store.installed(repository, NativeParserApi.CONTRACT) } catch (_: Exception) { null }
+                        val current = try { store.installed(repository, contract(repository)) } catch (_: Exception) { null }
                         if (current?.first?.version == manifest.version && current.first.payloadSha256 == manifest.payloadSha256) {
                             results += "${repository.title}: up to date"
                             continue
@@ -184,6 +237,10 @@ class NativeParserUpdates @Inject constructor(
                             results += "${repository.title}: update ready; restart Kaisoku to use it"
                         } finally { temporary.delete() }
                     } catch (error: CancellationException) { throw error }
+                    catch (error: SourceUpdateBackoff) {
+                        store.defer(repository, System.currentTimeMillis(), error.retryMillis)
+                        results += "${repository.title}: ${error.message}"
+                    }
                     catch (error: Exception) { results += "${repository.title}: ${error.stackTraceToString().nativeParserDiagnostic().take(4000)}" }
                 }
             } } catch (_: TimeoutCancellationException) {
@@ -191,7 +248,7 @@ class NativeParserUpdates @Inject constructor(
                 results += "Repository checks reached their time limit; completed updates were retained"
             }
             if (results.isNotEmpty()) publish(results.joinToString("\n\n"))
-            store.prune(NativeParserApi.CONTRACT)
+            if (Build.VERSION.SDK_INT >= 26) store.prune(contracts)
         }
     }
 
@@ -208,7 +265,7 @@ class NativeParserUpdates @Inject constructor(
 
     private fun publish(message: String) {
         val safe = message.nativeParserDiagnostic().take(32 * 1024)
-        store.recordReport(safe)
+        if (Build.VERSION.SDK_INT >= 26) store.recordReport(safe)
         reportValue.value = safe
     }
 

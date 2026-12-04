@@ -86,7 +86,6 @@ import org.koitharu.kotatsu.main.ui.owners.ListCheckpointOwner
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.remotelist.ui.MangaSearchMenuProvider
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionItemCallback
-import org.koitharu.kotatsu.settings.sources.manage.plugins.UpdatePluginsProvider
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionListenerImpl
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionMenuProvider
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionViewModel
@@ -110,8 +109,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
     private var barBlur: BarBlur? = null
     private var barBlurStatusZone = 0f
 
-    @Inject
-    lateinit var updatePluginsProvider: UpdatePluginsProvider
 
     private val viewModel by viewModels<MainViewModel>()
     private val searchSuggestionViewModel by viewModels<SearchSuggestionViewModel>()
@@ -212,9 +209,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
     override fun onResume() {
         super.onResume()
         maybeShowKeepAndroidOpenNotice()
-        lifecycleScope.launch(Dispatchers.Default) {
-            updatePluginsProvider.runAutoUpdate(settings)
-        }
     }
 
     private fun maybeShowKeepAndroidOpenNotice() {

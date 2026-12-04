@@ -27,6 +27,38 @@ class NativeParserStoreTest {
         return manifest
     }
 
+    @Test fun signedV2CatalogueSurvivesCodeEvictionAndPrunesSupersededMetadata() {
+        val repository = repo.copy(format = 2)
+        val store = store()
+        store.trust(repository)
+        val dex = NativeParserFixture.dex(NativeParserDex.SOURCE_MODULE)
+        for (version in 1L..8L) {
+            val archive = folder.newFile("module-$version.zip")
+            ZipOutputStream(archive.outputStream()).use { it.putNextEntry(ZipEntry("classes.dex")); it.write(dex); it.closeEntry() }
+            val descriptor = org.json.JSONObject().put("id", "UNSHIPPED_SOURCE").put("title", "Catalogue $version")
+                .put("locale", "en").put("contentType", "MANGA").put("domains", org.json.JSONArray())
+                .put("isBroken", false).put("isTextNovel", false).put("audience", "SAFE")
+            val payload = NativeParserFixture.payload(version, archive.readBytes(), dex).put("format", 2).put("kind", "sources")
+                .put("sources", org.json.JSONArray(listOf("UNSHIPPED_SOURCE")))
+                .put("catalogue", org.json.JSONArray().put(descriptor))
+            val envelope = NativeParserFixture.envelope(payload)
+            val manifest = NativeParserManifest.read(envelope, repository, "test-api", emptySet())
+            store.install(repository, manifest, envelope, archive)
+            if (version == 1L) {
+                assertTrue(store.pendingAttempt(repository, "test-api", version))
+                store.healthy(repository, "test-api")
+            }
+            store.prune("test-api")
+        }
+        val catalogueRoot = File(folder.root, "private/native-source-catalogue")
+        assertEquals(2, catalogueRoot.walkTopDown().count { it.isFile })
+        File(folder.root, "code").deleteRecursively()
+        assertNull(store().installed(repository, "test-api"))
+        val recovered = store().catalogue(repository, "test-api").single()
+        assertEquals("UNSHIPPED_SOURCE", recovered.id)
+        assertEquals("Catalogue 8", recovered.title)
+    }
+
     @Test fun signedInstallSurvivesRecreationAndDetectsPrivateCacheDamage() {
         val store = store(); store.trust(repo); install(store)
         val restored = store().installed(repo, "test-api")!!
@@ -138,4 +170,29 @@ class NativeParserStoreTest {
         store.install(repo, manifest, envelope, archive)
         assertEquals(manifest, store().installed(repo, "test-api")!!.first)
     }
+    @Test fun quarantinedLatestReturnsOnlyPreviouslyHealthyCodeWithoutLoweringReplayState() {
+        val store = store(); store.trust(repo)
+        install(store, 1)
+        assertTrue(store.pendingAttempt(repo, "test-api", 1))
+        store.healthy(repo, "test-api")
+        install(store, 2)
+        store.rejected(repo, "test-api", 2)
+        assertEquals(1L, store().installed(repo, "test-api")!!.first.version)
+        store.prune(setOf("test-api", "second-contract"))
+        assertEquals(1L, store().installed(repo, "test-api")!!.first.version)
+        assertThrows(IllegalArgumentException::class.java) { install(store, 1) }
+        install(store, 3)
+        assertEquals(3L, store().installed(repo, "test-api")!!.first.version)
+    }
+
+    @Test fun untestedIntermediateVersionsNeverDisplaceTheLastHealthyFallback() {
+        val store = store(); store.trust(repo)
+        install(store, 1); store.pendingAttempt(repo, "test-api", 1); store.healthy(repo, "test-api")
+        install(store, 2); install(store, 3)
+        store.rejected(repo, "test-api", 3)
+        assertEquals(1L, store().installed(repo, "test-api")!!.first.version)
+        store.rejected(repo, "test-api", 1)
+        assertNull(store().installed(repo, "test-api"))
+    }
+
 }

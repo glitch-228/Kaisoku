@@ -26,6 +26,7 @@ internal class NativeParserStore(
 
     @Synchronized
     fun trust(repository: NativeParserRepository) {
+        OfficialSourceFeed.requirePermitted(repository)
         val all = repositories().toMutableList()
         val index = all.indexOfFirst { it.id == repository.id }
         if (index >= 0) {
@@ -88,12 +89,12 @@ internal class NativeParserStore(
                         output.fd.sync()
                     }
                     require(copied == dex.size && digest.digest().toHex() == dex.sha256) { "Parser dex content hash mismatch" }
-                    for (name in NativeParserDex.check(target.readBytes())) {
+                    for (name in NativeParserDex.check(target.readBytes(), manifest.format, manifest.kind)) {
                         require(definitions.add(name)) { "Parser class is defined in more than one dex: $name" }
                     }
                     if (!target.setReadOnly()) throw IOException("Cannot protect downloaded parser code")
                 }
-                require(NativeParserDex.FACTORY in definitions) { "Parser bundle has no native factory" }
+                require(NativeParserDex.entryPoint(manifest.format, manifest.kind) in definitions) { "Parser bundle has no native factory" }
             }
             FileOutputStream(File(staging, "manifest.json")).use { it.write(envelope); it.fd.sync() }
             // Versions already mapped by this process are never overwritten or removed.
@@ -112,8 +113,17 @@ internal class NativeParserStore(
             }
             val updated = copyState()
             val receipts = updated.optJSONObject("receipts") ?: JSONObject().also { updated.put("receipts", it) }
-            receipts.put(key(repository, manifest.contract), JSONObject(previous.toString())
+            val next = JSONObject(previous.toString())
+            val healthy = previous.optLong("healthy", 0)
+            if (healthy > 0 && healthy != manifest.version && !isRejected(repository, manifest.contract, healthy)) {
+                next.put("previousHealthy", healthy).put("previousPayloadSha256", previous.optString("healthyPayloadSha256"))
+            }
+            receipts.put(key(repository, manifest.contract), next
                 .put("highest", manifest.version).put("sha256", manifest.sha256).put("payloadSha256", manifest.payloadSha256).put("installed", manifest.version))
+            if (manifest.format == 2 && manifest.kind == "sources") {
+                val metadata = catalogueFile(repository, manifest.contract, manifest.version)
+                atomicWrite(metadata, envelope)
+            }
             save(updated)
         } finally {
             staging.deleteRecursively()
@@ -137,9 +147,23 @@ internal class NativeParserStore(
     @Synchronized
     fun installed(repository: NativeParserRepository, contract: String): Pair<NativeParserManifest, List<File>>? {
         checkTrusted(repository)
-        val version = receipt(repository, contract).optLong("installed", 0)
-        if (version <= 0 || isRejected(repository, contract, version)) return null
-        return readInstalled(repository, contract, version)
+        val committed = receipt(repository, contract)
+        val current = committed.optLong("installed", 0)
+        val previous = committed.optLong("previousHealthy", 0)
+        if (current > 0 && !isRejected(repository, contract, current)) {
+            try {
+                readInstalled(repository, contract, current)?.let { return it }
+            } catch (error: IOException) {
+                if (previous <= 0) throw error
+                rejected(repository, contract, current)
+            } catch (error: IllegalArgumentException) {
+                if (previous <= 0) throw error
+                rejected(repository, contract, current)
+            }
+        }
+        return if (previous > 0 && !isRejected(repository, contract, previous)) {
+            readInstalled(repository, contract, previous)
+        } else null
     }
 
     @Synchronized
@@ -173,7 +197,18 @@ internal class NativeParserStore(
     @Synchronized
     fun healthy(repository: NativeParserRepository, contract: String) {
         val updated = copyState()
-        updated.optJSONObject("attempts")?.remove(key(repository, contract))
+        val token = key(repository, contract)
+        val attempts = updated.optJSONObject("attempts")
+        val version = attempts?.optJSONObject(token)?.optLong("version", 0) ?: 0
+        attempts?.remove(token)
+        if (version > 0 && !isRejected(repository, contract, version)) {
+            val receipts = updated.optJSONObject("receipts") ?: JSONObject().also { updated.put("receipts", it) }
+            val committed = JSONObject(receipt(repository, contract).toString())
+            if (version == committed.optLong("installed", 0)) {
+                committed.put("healthy", version).put("healthyPayloadSha256", committed.optString("payloadSha256"))
+                receipts.put(token, committed)
+            }
+        }
         save(updated)
     }
 
@@ -181,6 +216,8 @@ internal class NativeParserStore(
     fun beginCheck(repository: NativeParserRepository, now: Long, force: Boolean): Boolean {
         val token = "${repository.id}:${repository.fingerprint}"
         val checks = state().optJSONObject("checks") ?: JSONObject()
+        val deferred = state().optJSONObject("deferred")?.optLong(token, 0) ?: 0
+        if (deferred - now in 1..(24L * 60 * 60 * 1000)) return false
         val previous = checks.optLong(token, -1)
         val elapsed = now - previous
         val delay = if (force) 60_000L else 6L * 60 * 60 * 1000
@@ -193,6 +230,14 @@ internal class NativeParserStore(
     }
 
     @Synchronized
+    fun defer(repository: NativeParserRepository, now: Long, delay: Long) {
+        val updated = copyState()
+        val entries = updated.optJSONObject("deferred") ?: JSONObject().also { updated.put("deferred", it) }
+        entries.put("${repository.id}:${repository.fingerprint}", now + delay.coerceIn(60_000, 24L * 60 * 60 * 1000))
+        save(updated)
+    }
+
+    @Synchronized
     fun recordReport(message: String) { save(copyState().put("report", message.take(32 * 1024))) }
 
     @Synchronized
@@ -200,11 +245,26 @@ internal class NativeParserStore(
 
     /** Only app-owned version directories; a live classloader's files are retained until process exit. */
     @Synchronized
-    fun prune(contract: String) {
-        val keep = repositories().mapNotNull { repository ->
-            val version = receipt(repository, contract).optLong("installed", 0)
-            if (version > 0) directory(repository, contract, version).canonicalFile else null
-        }.toSet()
+    fun prune(contract: String) = prune(setOf(contract))
+
+    @Synchronized
+    fun prune(contracts: Set<String>) {
+        val keep = repositories().flatMap { repository -> contracts.flatMap { contract ->
+            val committed = receipt(repository, contract)
+            listOf(committed.optLong("installed", 0), committed.optLong("previousHealthy", 0))
+                .filter { it > 0 }.map { directory(repository, contract, it).canonicalFile }
+        } }.toSet()
+        val metadataKeep = repositories().flatMap { repository -> contracts.flatMap { contract ->
+            val receipt = receipt(repository, contract)
+            listOf(receipt.optLong("highest", 0), receipt.optLong("installed", 0), receipt.optLong("previousHealthy", 0))
+                .filter { it > 0 }.map { catalogueFile(repository, contract, it).canonicalFile }
+        } }.toSet()
+        File(stateFile.parentFile, "native-source-catalogue").listFiles()
+            ?.filter { it.isDirectory && it.name.matches(Regex("[0-9a-f]{64}")) }?.forEach { repository ->
+                repository.listFiles()?.filter { it.name.matches(Regex("v[0-9]+\\.json(\\.tmp)?")) }?.forEach { file ->
+                    if (file.canonicalFile !in metadataKeep) file.delete()
+                }
+            }
         codeRoot.listFiles()?.filter { it.isDirectory && it.name.matches(Regex("[0-9a-f]{64}")) }?.forEach { repo ->
             repo.listFiles()?.filter { it.name.matches(Regex("v[0-9]+(\\.staging)?")) }?.forEach { version ->
                 if (version.canonicalFile !in keep && !isMapped(version)) version.deleteRecursively()
@@ -223,6 +283,9 @@ internal class NativeParserStore(
         val committed = receipt(repository, contract)
         if (committed.optLong("installed") == version) {
             require(committed.optString("payloadSha256") == manifest.payloadSha256) { "Cached parser metadata differs from its committed version" }
+        } else {
+            require(committed.optLong("previousHealthy") == version &&
+                committed.optString("previousPayloadSha256") == manifest.payloadSha256) { "Previous parser metadata differs" }
         }
         val files = manifest.dex.map { dex ->
             File(dir, dex.name).also { file ->
@@ -231,6 +294,31 @@ internal class NativeParserStore(
             }
         }
         return manifest to files
+    }
+
+    @Synchronized
+    fun catalogue(repository: NativeParserRepository, contract: String): List<org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor> {
+        checkTrusted(repository)
+        val file = catalogueFile(repository, contract, receipt(repository, contract).optLong("highest", 0))
+        if (!file.isFile) return emptyList()
+        require(file.length() <= NativeParserManifest.MAX_MANIFEST_BYTES)
+        val manifest = NativeParserManifest.read(file.readBytes(), repository, contract, emptySet())
+        val committed = receipt(repository, contract)
+        require(manifest.version == committed.optLong("highest") && manifest.payloadSha256 == committed.optString("payloadSha256"))
+        return manifest.catalogue
+    }
+
+    private fun catalogueFile(repository: NativeParserRepository, contract: String, version: Long): File =
+        File(stateFile.parentFile, "native-source-catalogue/${key(repository, contract)}/v$version.json")
+
+    private fun atomicWrite(file: File, bytes: ByteArray) {
+        val parent = requireNotNull(file.parentFile)
+        if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create private module metadata directory")
+        val temporary = File(parent, file.name + ".tmp")
+        try {
+            FileOutputStream(temporary).use { it.write(bytes); it.fd.sync() }
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally { temporary.delete() }
     }
 
     private fun isRejected(repository: NativeParserRepository, contract: String, version: Long): Boolean {
@@ -242,6 +330,7 @@ internal class NativeParserStore(
         state().optJSONObject("receipts")?.optJSONObject(key(repository, contract)) ?: JSONObject()
 
     private fun checkTrusted(repository: NativeParserRepository) {
+        OfficialSourceFeed.requirePermitted(repository)
         require(repositories().any { it.id == repository.id && it.fingerprint == repository.fingerprint }) {
             "Parser repository is no longer trusted"
         }
@@ -265,7 +354,8 @@ internal class NativeParserStore(
     private fun copyState() = JSONObject(state().toString())
 
     private fun saveRepositories(repositories: List<NativeParserRepository>) {
-        save(copyState().put("repositories", JSONArray(repositories.map { it.toJson() })))
+        val updated = copyState().put("repositories", JSONArray(repositories.map { it.toJson() }))
+        save(updated)
     }
 
     private fun save(updated: JSONObject) {

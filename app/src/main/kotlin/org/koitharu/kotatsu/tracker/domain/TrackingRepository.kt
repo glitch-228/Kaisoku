@@ -12,7 +12,7 @@ import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.db.entity.toMangaTags
 import org.koitharu.kotatsu.core.parser.MangaRepository
-import org.koitharu.kotatsu.core.parser.ParserMangaRepository
+import org.koitharu.kotatsu.core.parser.NativeSourceRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.mapItems
 import org.koitharu.kotatsu.core.util.ext.toInstantOrNull
@@ -128,7 +128,7 @@ class TrackingRepository @Inject constructor(
 
     private fun isUpdateCheckingDisabled(manga: Manga): Boolean {
         val repository = mangaRepositoryFactory.create(manga.source)
-        if (repository !is ParserMangaRepository) {
+        if (repository !is NativeSourceRepository) {
             return false // Non-parser sources (local, etc.) are not disabled
         }
 
