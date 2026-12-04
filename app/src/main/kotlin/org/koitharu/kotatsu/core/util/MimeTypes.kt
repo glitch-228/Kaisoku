@@ -17,19 +17,23 @@ object MimeTypes {
 	// The platform's table only knows AVIF on recent Android versions
 	private const val EXTENSION_AVIF = "avif"
 	val AVIF = MimeType("image/avif")
+	val JXL = MimeType("image/jxl")
 
 	fun getMimeTypeFromExtension(fileName: String): MimeType? {
+		if (getNormalizedExtension(fileName) == "jxl") return JXL
 		return CoilMimeTypeMap.getMimeTypeFromExtension(getNormalizedExtension(fileName) ?: return null)
 			?.toMimeTypeOrNull()
 	}
 
 	fun getMimeTypeFromUrl(url: String): MimeType? {
+		if (getNormalizedExtension(url.substringBefore('?').substringBefore('#')) == "jxl") return JXL
 		return CoilMimeTypeMap.getMimeTypeFromUrl(url)?.toMimeTypeOrNull()
 	}
 
 	fun getExtension(mimeType: MimeType?): String? {
 		if (mimeType == null) return null
 		if (mimeType == AVIF) return EXTENSION_AVIF
+		if (mimeType == JXL) return "jxl"
 		return MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType.toString())?.nullIfEmpty()
 	}
 

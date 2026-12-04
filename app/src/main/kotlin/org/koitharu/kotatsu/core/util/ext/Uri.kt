@@ -55,3 +55,5 @@ fun File.toUri(fragment: String?): Uri = toUri().run {
 		this
 	}
 }
+
+fun android.net.Uri.isPdfUri(): Boolean = scheme == "file+pdf"
