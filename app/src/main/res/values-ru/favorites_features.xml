@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_overview">Обзор категорий · Бета</string>
+    <string name="favorites_overview_summary">Открывает «Избранное» плитками категорий. Нажмите на плитку, чтобы увидеть тайтлы. Кнопка «Назад» вернёт к категориям.</string>
+    <string name="favorites_category_sort">Сортировка категорий избранного</string>
+    <string name="favorites_category_sort_ascending">Категории по возрастанию</string>
+    <string name="category_sort_created">Дата создания</string>
+    <string name="category_sort_count">Количество тайтлов</string>
+    <string name="list_long_press_delay">Задержка долгого нажатия в списках</string>
+    <string name="list_long_press_delay_summary">Влияет на выбор элементов и предпросмотр. Минимальная задержка определяется настройками специальных возможностей Android.</string>
+    <string name="favorites_filters">Фильтры избранного</string>
+    <string name="search_favorite_categories">Ссылки на категории в поиске</string>
+    <string name="search_favorite_categories_summary">Показывает в результатах поиска, в какие видимые категории избранного входит тайтл. Нажмите на название, чтобы открыть категорию.</string>
+    <string name="favorites_reorder">Изменить порядок тайтлов</string>
+    <string name="favorites_manual_order">Ручной порядок</string>
+    <string name="favorites_reorder_unfiltered">Меняйте порядок всех тайтлов в категории. Активные фильтры здесь не действуют.</string>
+    <string name="favorites_move_up">Переместить вверх</string>
+    <string name="favorites_move_down">Переместить вниз</string>
+    <string-array name="list_long_press_delays">
+        <item>@string/follow_system</item>
+        <item>750 мс</item>
+        <item>1000 мс</item>
+        <item>1500 мс</item>
+    </string-array>
+</resources>
