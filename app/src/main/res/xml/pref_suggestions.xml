@@ -5,14 +5,14 @@
 	android:title="@string/suggestions">
 
 	<SwitchPreferenceCompat
-		android:defaultValue="false"
+		android:defaultValue="true"
 		android:key="suggestions"
 		android:layout="@layout/preference_toggle_header"
 		android:title="@string/suggestions_enable" />
 
     <SwitchPreferenceCompat android:key="suggestions_legacy" android:defaultValue="false"
         android:title="@string/recommendations_legacy" android:summary="@string/recommendations_legacy_summary" />
-    <SwitchPreferenceCompat android:key="suggestions_title_only" android:defaultValue="false"
+    <SwitchPreferenceCompat android:key="suggestions_title_only" android:defaultValue="true"
         android:title="@string/recommendations_title_only" android:summary="@string/recommendations_title_only_summary" />
     <SeekBarPreference android:key="suggestions_diversity" android:defaultValue="50" android:max="100"
         android:title="@string/recommendations_diversity" app:min="0" app:showSeekBarValue="false" />
@@ -22,7 +22,7 @@
         android:title="@string/recommendations_threshold" app:min="1" app:showSeekBarValue="true" />
     <MultiSelectListPreference android:key="suggestions_languages" android:title="@string/recommendations_languages"
         android:summary="@string/recommendations_languages_summary" />
-    <SwitchPreferenceCompat android:key="suggestions_public" android:defaultValue="false"
+    <SwitchPreferenceCompat android:key="suggestions_public" android:defaultValue="true"
         android:title="@string/recommendations_public" android:summary="@string/recommendations_public_summary" />
     <Preference android:key="recommendations_clear_dismissals" android:persistent="false"
         android:title="@string/recommendations_clear_dismissals" />

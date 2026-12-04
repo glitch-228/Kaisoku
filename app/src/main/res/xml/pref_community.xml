@@ -26,7 +26,7 @@
         android:summary="@string/community_reply_checks_summary"
         android:title="@string/community_reply_checks" />
     <SwitchPreferenceCompat
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:dependency="community_enabled"
         android:key="community_similar"
 		android:summary="@string/community_similar_summary"

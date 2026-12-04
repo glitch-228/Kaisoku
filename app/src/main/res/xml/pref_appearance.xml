@@ -166,8 +166,10 @@
         <ListPreference
             android:key="fav_order"
             android:title="@string/default_favorites_sort"
-            android:dialogMessage="@string/default_favorites_sort_summary"
             app:useSimpleSummaryProvider="true" />
+
+        <Preference android:persistent="false" android:selectable="false"
+            android:summary="@string/default_favorites_sort_summary" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"

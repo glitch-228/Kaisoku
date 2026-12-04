@@ -31,3 +31,7 @@
 /releases/
 /.omc/
 /AGENTS.md
+
+# Python build helpers
+__pycache__/
+*.pyc

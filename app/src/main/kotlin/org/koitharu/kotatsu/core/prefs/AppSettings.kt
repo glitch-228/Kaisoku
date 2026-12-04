@@ -401,6 +401,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getFloatCompat(KEY_READER_DOUBLE_PAGES_SENSITIVITY, 0.5f, 0f, 1f)
         set(@FloatRange(0.0, 1.0) value) = prefs.edit { putFloat(KEY_READER_DOUBLE_PAGES_SENSITIVITY, value) }
 
+    val isSmartResumeEnabled: Boolean
+        get() = prefs.getBoolean("reader_smart_resume", false)
+
     val readerScreenOrientation: Int
         get() = prefs.getString(KEY_READER_ORIENTATION, null)?.toIntOrNull()
             ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -454,8 +457,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
             .takeIf { it in setOf(1f, 1.5f, 2f, 3f) } ?: 1.5f
         set(value) = prefs.edit { putFloat(KEY_UPSCALE_THRESHOLD, value) }
 
+    var readerUpscaleSmoothingPasses: Int
+        get() = prefs.getInt(KEY_UPSCALE_SMOOTHING, 0).coerceIn(0, 2)
+        set(value) = prefs.edit { putInt(KEY_UPSCALE_SMOOTHING, value.coerceIn(0, 2)) }
+
     val readerUpscaleConfig: org.koitharu.kotatsu.reader.domain.UpscaleConfig
-        get() = org.koitharu.kotatsu.reader.domain.UpscaleConfig(readerUpscaleStrength, readerUpscalePasses, readerUpscaleThreshold)
+        get() = org.koitharu.kotatsu.reader.domain.UpscaleConfig(readerUpscaleStrength, readerUpscalePasses, readerUpscaleThreshold, readerUpscaleSmoothingPasses)
 
     val isEInkFlashEnabled: Boolean
         get() = prefs.getBoolean(KEY_EINK_FLASH, false)
@@ -513,6 +520,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     val isAutoPluginsEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_PLUGINS, false)
+
+    var isNativeParserUpdatesEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NATIVE_PARSER_UPDATES, false)
+        set(value) = prefs.edit { putBoolean(KEY_NATIVE_PARSER_UPDATES, value) }
+
+    val isNativeParserUpdatesWifiOnly: Boolean
+        get() = prefs.getBoolean(KEY_NATIVE_PARSER_WIFI, true)
 
     var lastAutoPlugins: Long
         get() = prefs.getLong(KEY_LAST_AUTO_PLUGINS, 0L)
@@ -697,7 +711,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = isCommunityEnabled && prefs.getBoolean(KEY_COMMUNITY_REPLY_CHECKS, false)
 
     val isCommunitySimilarEnabled: Boolean
-        get() = isCommunityEnabled && prefs.getBoolean(KEY_COMMUNITY_SIMILAR, false)
+        get() = isCommunityEnabled && prefs.getBoolean(KEY_COMMUNITY_SIMILAR, true)
 
     fun isChaptersSortedByDate(mangaId: Long): Boolean = !isChaptersSortedByName(mangaId) &&
         prefs.getBoolean(KEY_SORT_CHAPTERS_BY_DATE + mangaId, isChapterDateSortDefault)
@@ -810,7 +824,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     }
 
     var isSuggestionsEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SUGGESTIONS, false)
+        get() = prefs.getBoolean(KEY_SUGGESTIONS, true)
         set(value) = prefs.edit { putBoolean(KEY_SUGGESTIONS, value) }
 
     val isSuggestionsWiFiOnly: Boolean
@@ -819,9 +833,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     val useLegacySuggestions: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_LEGACY, false)
     val useCombinedTrackerSearch: Boolean get() = prefs.getBoolean(KEY_COMBINED_TRACKER_SEARCH, false)
 
-    val useTitleOnlySuggestions: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_TITLE_ONLY, false)
+    val useTitleOnlySuggestions: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_TITLE_ONLY, true)
     val recommendationDiversity: Int get() = prefs.getInt(KEY_SUGGESTIONS_DIVERSITY, 50).coerceIn(0, 100)
-    val publicRecommendations: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_PUBLIC, false)
+    val publicRecommendations: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_PUBLIC, true)
     val recommendationLanguages: Set<String> get() = prefs.getStringSet(KEY_SUGGESTIONS_LANGUAGES, emptySet()).orEmpty()
     val recommendStartedTitles: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_STARTED, true)
     val recommendationReleaseThreshold: Int get() = prefs.getInt(KEY_SUGGESTIONS_THRESHOLD, 25).coerceIn(1, 100)
@@ -1228,13 +1242,17 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         maxValue: Float,
     ): Float {
         return try {
-            getFloat(key, defaultValue).coerceIn(minValue, maxValue)
+            val stored = getFloat(key, defaultValue)
+            if (stored.isFinite()) stored.coerceIn(minValue, maxValue) else {
+                edit { remove(key) }
+                defaultValue
+            }
         } catch (_: ClassCastException) {
             val migratedValue = when (val rawValue = all[key]) {
                 is Number -> rawValue.toFloat()
                 is String -> rawValue.toFloatOrNull()
                 else -> null
-            }?.coerceIn(minValue, maxValue) ?: defaultValue
+            }?.takeIf { it.isFinite() }?.coerceIn(minValue, maxValue) ?: defaultValue
             edit { putFloat(key, migratedValue) }
             migratedValue
         }
@@ -1327,6 +1345,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_TRACKER_UNSTUCK_MIGRATION_DONE = "tracker_unstuck_migration_done"
         const val KEY_TRACKER_PROGRESS_REFRESH_DONE = "tracker_progress_refresh_done"
         const val KEY_AUTO_PLUGINS = "auto_plugins"
+        const val KEY_NATIVE_PARSER_UPDATES = "native_parser_updates"
+        const val KEY_NATIVE_PARSER_WIFI = "native_parser_updates_wifi"
         const val KEY_USE_ANDROID_EXTENSIONS = "use_android_installed_extensions"
         const val KEY_SHOW_PLUGIN_APK_HANDLER = "show_plugin_apk_handler"
         const val KEY_LAST_AUTO_PLUGINS = "last_auto_plugins"
@@ -1412,6 +1432,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_UPSCALE_STRENGTH = "reader_upscale_strength"
         const val KEY_UPSCALE_PASSES = "reader_upscale_passes"
         const val KEY_UPSCALE_THRESHOLD = "reader_upscale_threshold"
+        const val KEY_UPSCALE_SMOOTHING = "reader_upscale_smoothing"
         const val KEY_READER_UPSCALE = "reader_upscale"
         const val KEY_EINK_FLASH = "eink_flash"
         const val KEY_EINK_FLASH_DURATION = "eink_flash_duration"
