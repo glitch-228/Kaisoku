@@ -54,6 +54,21 @@ class ReaderSettingsFragment :
         ReaderZoomMemory.normalizePreferences(PreferenceManager.getDefaultSharedPreferences(requireContext()))
         addPreferencesFromResource(R.xml.pref_reader)
         bindTranslateConfigPreferences()
+        findPreference<MultiSelectListPreference>(AppSettings.KEY_READER_BAR_ELEMENTS)?.run {
+            entries = arrayOf(
+                getString(R.string.reader_bar_scroll_progress),
+                getString(R.string.reader_bar_manga_progress),
+                getString(R.string.reader_bar_battery),
+                getString(R.string.reader_bar_clock),
+            )
+            entryValues = AppSettings.READER_BAR_ELEMENT_KEYS.toTypedArray()
+            values = settings.readerBarElements
+            summaryProvider = MultiSummaryProvider(R.string.none)
+            setOnPreferenceChangeListener { _, value ->
+                settings.readerBarElements = (value as Set<*>).filterIsInstance<String>().toSet()
+                true
+            }
+        }
         findPreference<Preference>(AppSettings.KEY_HIDDEN_PAGES_MANAGE)?.setOnPreferenceClickListener {
             showHiddenPages()
             true

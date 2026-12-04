@@ -275,6 +275,18 @@ class ReaderViewModel @Inject constructor(
         valueProducer = { isReaderMangaProgressVisible },
     )
 
+    val isReaderBatteryVisible = settings.observeAsStateFlow(
+        scope = viewModelScope + Dispatchers.Default,
+        key = AppSettings.KEY_READER_BAR_BATTERY,
+        valueProducer = { isReaderBatteryVisible },
+    )
+
+    val isReaderClockVisible = settings.observeAsStateFlow(
+        scope = viewModelScope + Dispatchers.Default,
+        key = AppSettings.KEY_READER_BAR_CLOCK,
+        valueProducer = { isReaderClockVisible },
+    )
+
     val isKeepScreenOnEnabled = settings.observeAsStateFlow(
         scope = viewModelScope + Dispatchers.Default,
         key = AppSettings.KEY_READER_SCREEN_ON,

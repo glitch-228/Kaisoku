@@ -400,6 +400,8 @@ class NovelReaderActivity :
         viewBinding.actionsView.isSliderEnabled = count > 1
         viewBinding.infoBar.isScrollProgressVisible = settings.isReaderScrollProgressVisible
         viewBinding.infoBar.isMangaProgressVisible = settings.isReaderMangaProgressVisible
+        viewBinding.infoBar.showBattery = settings.isReaderBatteryVisible
+        viewBinding.infoBar.showClock = settings.isReaderClockVisible
         viewBinding.infoBar.update(org.koitharu.kotatsu.reader.ui.pager.ReaderUiState(
             mangaName = viewModel.manga.value?.title,
             chapter = chapter, chapterIndex = index, chaptersTotal = viewModel.chapters.value.size,

@@ -410,6 +410,8 @@ class ReaderActivity :
         viewModel.isInfoBarEnabled.observe(this, ::onReaderBarChanged)
         viewModel.isScrollProgressVisible.observe(this) { viewBinding.infoBar.isScrollProgressVisible = it }
         viewModel.isMangaProgressVisible.observe(this) { viewBinding.infoBar.isMangaProgressVisible = it }
+        viewModel.isReaderBatteryVisible.observe(this) { viewBinding.infoBar.showBattery = it }
+        viewModel.isReaderClockVisible.observe(this) { viewBinding.infoBar.showClock = it }
         viewModel.isBookmarkAdded.observe(this, MenuInvalidator(this))
         viewModel.onAskNsfwIncognito.observeEvent(this) { askForIncognitoMode() }
         viewModel.onShowToast.observeEvent(this) { msgId ->
@@ -735,7 +737,7 @@ class ReaderActivity :
             viewBinding.appbarTop.isVisible = isUiVisible
             viewBinding.toolbarDocked?.isVisible = isUiVisible
             viewBinding.infoBar.isGone = isUiVisible || (!viewModel.isInfoBarEnabled.value)
-            viewBinding.infoBar.isTimeVisible = isFullscreen
+            viewBinding.infoBar.showSystemIndicators = isFullscreen
             updateScrollTimerButton()
             systemUiController.setSystemUiVisible(isUiVisible || !isFullscreen)
             viewBinding.root.requestApplyInsets()

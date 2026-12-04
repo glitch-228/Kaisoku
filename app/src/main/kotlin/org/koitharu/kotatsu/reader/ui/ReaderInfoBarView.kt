@@ -90,8 +90,22 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			invalidate()
 		}
 
-	var isTimeVisible: Boolean = true
+	var showSystemIndicators: Boolean = true
 		set(value) {
+			field = value
+			invalidate()
+		}
+
+	var showClock: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			invalidate()
+		}
+
+	var showBattery: Boolean = true
+		set(value) {
+			if (field == value) return
 			field = value
 			invalidate()
 		}
@@ -153,18 +167,18 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		} else {
 			canvas.drawTextOutline(text, (paddingLeft + insetLeft).toFloat(), paddingTop + insetTop + ty)
 		}
-		if (isTimeVisible) {
+		if (showSystemIndicators) {
 			paint.textAlign = Paint.Align.RIGHT
 			var endX = (width - paddingRight - insetRight).toFloat()
-			if (drawBackground) {
-				canvas.drawText(timeText, endX, paddingTop + insetTop + ty, paint)
-			} else {
-				canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
+			if (showClock) {
+				if (drawBackground) {
+					canvas.drawText(timeText, endX, paddingTop + insetTop + ty, paint)
+				} else {
+					canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
+				}
+				endX -= paint.measureText(timeText) + h * 0.6f
 			}
-			if (batteryText.isNotEmpty()) {
-				paint.getTextBounds(timeText, 0, timeText.length, textBounds)
-				endX -= textBounds.width()
-				endX -= h * 0.6f
+			if (showBattery && batteryText.isNotEmpty()) {
 				if (drawBackground) {
 					canvas.drawText(batteryText, endX, paddingTop + insetTop + ty, paint)
 				} else {
@@ -372,7 +386,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			}
 
 			timeText = timeFormat.format(LocalTime.now())
-			if (isTimeVisible) {
+			if (showSystemIndicators) {
 				invalidate()
 			}
 		}

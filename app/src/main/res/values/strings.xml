@@ -1170,6 +1170,9 @@
     <string name="reader_bar_scroll_progress">Page scroll percentage</string>
     <string name="reader_bar_scroll_progress_summary">Show how far you have scrolled within the current page.</string>
     <string name="reader_bar_manga_progress">Overall reading percentage</string>
+    <string name="reader_bar_elements">Reading info bar items</string>
+    <string name="reader_bar_battery">Battery charge</string>
+    <string name="reader_bar_clock">Clock</string>
     <string name="reader_bar_manga_progress_summary">Show your reading progress across the entire title.</string>
     <string name="reader_top_bar_opacity">Reader top bar opacity</string>
     <string name="reader_bottom_bar_opacity">Reader bottom bar opacity</string>

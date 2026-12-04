@@ -816,6 +816,9 @@
     <string name="reader_bar_scroll_progress">Процент прокрутки страницы</string>
     <string name="reader_bar_scroll_progress_summary">Показывать, какая часть текущей страницы уже прокручена.</string>
     <string name="reader_bar_manga_progress">Общий процент прочитанного</string>
+    <string name="reader_bar_elements">Элементы информационной панели в режиме чтения</string>
+    <string name="reader_bar_battery">Заряд батареи</string>
+    <string name="reader_bar_clock">Время</string>
     <string name="reader_bar_manga_progress_summary">Показывать прогресс чтения по всему произведению.</string>
     <string name="simple">Простой</string>
     <string name="reader_controls_in_bottom_bar">Элементы управления чтением на нижней панели</string>

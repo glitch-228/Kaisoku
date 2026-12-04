@@ -268,25 +268,17 @@
         android:title="@string/reader_info_bar"
         app:allowDividerAbove="true" />
 
+    <MultiSelectListPreference
+        android:dependency="reader_bar"
+        android:key="reader_bar_elements"
+        android:persistent="false"
+        android:title="@string/reader_bar_elements" />
+
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:dependency="reader_bar"
         android:key="reader_bar_transparent"
         android:title="@string/reader_info_bar_transparent" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:dependency="reader_bar"
-        android:key="reader_bar_scroll_progress"
-        android:title="@string/reader_bar_scroll_progress"
-        android:summary="@string/reader_bar_scroll_progress_summary" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:dependency="reader_bar"
-        android:key="reader_bar_manga_progress"
-        android:title="@string/reader_bar_manga_progress"
-        android:summary="@string/reader_bar_manga_progress_summary" />
 
     <org.koitharu.kotatsu.settings.ReaderPreviewSettingsPreference
         android:key="reader_bar_preview"
