@@ -11,7 +11,8 @@ internal const val CF_STATE_JS = """
 	(function(){
 		try {
 			var href = (document.location && document.location.href) || '';
-			if (href === '' || href === 'about:blank') return 'wait';
+			// Chromium error documents and local/data pages are not a successful source response.
+			if (!/^https?:\/\//i.test(href)) return 'wait';
 			if (document.readyState !== 'interactive' && document.readyState !== 'complete') return 'wait';
 			var t = (document.title || '').toLowerCase();
 			if (t.indexOf('attention required') !== -1 || t.indexOf('access denied') !== -1) return 'error';

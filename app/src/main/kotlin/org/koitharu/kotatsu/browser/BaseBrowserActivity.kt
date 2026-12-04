@@ -23,6 +23,9 @@ import org.koitharu.kotatsu.core.util.ext.consumeAll
 import org.koitharu.kotatsu.databinding.ActivityBrowserBinding
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.nullIfEmpty
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.koitharu.kotatsu.core.network.webview.ClearanceUserAgentStore
+import org.koitharu.kotatsu.core.network.webview.clearanceConfiguration
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -36,6 +39,8 @@ abstract class BaseBrowserActivity : BaseActivity<ActivityBrowserBinding>(), Bro
 
 	@Inject
 	lateinit var adBlock: AdBlock
+
+	@Inject lateinit var clearanceAgents: ClearanceUserAgentStore
 
 	private lateinit var onBackPressedCallback: WebViewBackPressedCallback
 
@@ -51,6 +56,9 @@ abstract class BaseBrowserActivity : BaseActivity<ActivityBrowserBinding>(), Bro
 		val mangaSource = MangaSource(intent?.getStringExtra(AppRouter.KEY_SOURCE))
 		val repository = mangaRepositoryFactory.create(mangaSource) as? ParserMangaRepository
 		val userAgent = intent?.getStringExtra(AppRouter.KEY_USER_AGENT)?.nullIfEmpty()
+			?: repository?.let { repo -> intent?.dataString?.toHttpUrlOrNull()?.let { url ->
+				clearanceAgents.agent(mangaSource, url, repo.clearanceConfiguration())
+			} }
 			?: repository?.getRequestHeaders()?.get(CommonHeaders.USER_AGENT)
 		viewBinding.webView.configureForParser(userAgent)
 

@@ -15,19 +15,21 @@ class CloudFlareInterceptor : Interceptor {
 	override fun intercept(chain: Interceptor.Chain): Response {
 		val request = chain.request()
 		val response = chain.proceed(request)
+		// Redirects and inner header interceptors may change the challenged host and user agent.
+		val challengedRequest = response.request
 		return when (detectProtection(response)) {
 			CloudFlareHelper.PROTECTION_BLOCKED -> response.closeThrowing(
 				CloudFlareBlockedException(
-					url = request.url.toString(),
-					source = request.tag(MangaSource::class.java),
+					url = challengedRequest.url.toString(),
+					source = request.tag(MangaSource::class.java) ?: challengedRequest.tag(MangaSource::class.java),
 				),
 			)
 
 			CloudFlareHelper.PROTECTION_CAPTCHA -> response.closeThrowing(
 				CloudFlareProtectedException(
-					url = request.url.toString(),
-					source = request.tag(MangaSource::class.java),
-					headers = request.headers,
+					url = challengedRequest.url.toString(),
+					source = request.tag(MangaSource::class.java) ?: challengedRequest.tag(MangaSource::class.java),
+					headers = challengedRequest.headers,
 				),
 			)
 

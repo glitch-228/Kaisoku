@@ -65,8 +65,11 @@ open class MihonMangaRepository(
 		get() = loadedSource.wrapper
 
 	private val mihonSource = requireNotNull(loadedSource.catalogueSource) { "Source has preferences only" }
-    private val mangaUpdates = MihonMangaUpdates(mihonSource, ::mapHostedFailure)
     private val discovery = MihonDiscovery(mihonSource)
+    private val mangaMemos = MihonMangaMemos { title ->
+        discovery.get(SortOrder.RELEVANCE, MangaListFilter(query = title)).mangas
+    }
+    private val mangaUpdates = MihonMangaUpdates(mihonSource, mangaMemos::restore, ::mapHostedFailure)
     private val chapterCache = MihonChapterCache()
 	private var mihonFilters = mihonSource.getFilterList()
 	private val defaultFilterState = mihonFilters.stateFingerprint()
@@ -233,6 +236,7 @@ open class MihonMangaRepository(
 	}
 
 	private fun SManga.toKaisokuManga(chapters: List<MangaChapter>? = null): Manga {
+		mangaMemos.remember(this)
 		val rawUrl = safeUrl()
 		val rawTitle = safeTitle()
 		val rawThumbnail = safeThumbnailUrl()

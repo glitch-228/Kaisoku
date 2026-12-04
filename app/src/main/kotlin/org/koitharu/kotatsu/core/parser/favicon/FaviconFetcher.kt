@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.core.parser.favicon
 
+import androidx.core.graphics.drawable.toBitmap as drawableToBitmap
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
@@ -152,7 +153,9 @@ class FaviconFetcher(
 			provider?.loadIcon(pm) ?: pm.getApplicationIcon(source.packageName)
 		}
 		return ImageFetchResult(
-			image = icon.nonAdaptive().asImage(),
+			image = icon.nonAdaptive().toFaviconBitmap(
+                maxOf(options.size.width.pxOrElse { FALLBACK_SIZE }, options.size.height.pxOrElse { FALLBACK_SIZE }),
+            ).asImage(),
 			isSampled = false,
 			dataSource = DataSource.DISK,
 		)
@@ -165,7 +168,9 @@ class FaviconFetcher(
 			runCatching { pm.getApplicationIcon(packageName) }.getOrNull()
 		} ?: throw NoSuchElementException("No icon for Mihon source $packageName")
 		return ImageFetchResult(
-			image = icon.nonAdaptive().asImage(),
+			image = icon.nonAdaptive().toFaviconBitmap(
+                maxOf(options.size.width.pxOrElse { FALLBACK_SIZE }, options.size.height.pxOrElse { FALLBACK_SIZE }),
+            ).asImage(),
 			isSampled = false,
 			dataSource = DataSource.DISK,
 		)
@@ -237,4 +242,16 @@ class FaviconFetcher(
 			}
 
 	}
+}
+
+/** Package icons may have no intrinsic size. Bound rasterization to the requested UI size. */
+internal fun Drawable.toFaviconBitmap(requestedSize: Int): android.graphics.Bitmap {
+    val size = requestedSize.coerceIn(1, 512)
+    val width = intrinsicWidth.takeIf { it > 0 } ?: size
+    val height = intrinsicHeight.takeIf { it > 0 } ?: size
+    val scale = minOf(1f, size.toFloat() / maxOf(width, height))
+    return drawableToBitmap(
+        maxOf(1, (width * scale).toInt()), maxOf(1, (height * scale).toInt()),
+        android.graphics.Bitmap.Config.ARGB_8888,
+    )
 }

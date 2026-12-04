@@ -13,6 +13,7 @@ import kotlin.coroutines.Continuation
 /** Uses custom 1.6 updates while retaining the older details/chapter fallback behavior. */
 internal class MihonMangaUpdates(
     private val source: Source,
+    private val prepareSeed: suspend (SManga) -> Unit = {},
     private val mapFailure: (Throwable) -> Throwable,
 ) {
 
@@ -27,8 +28,11 @@ internal class MihonMangaUpdates(
         when (owner) {
             Source::class.java, HttpSource::class.java -> false
             else -> {
+                // HttpSource already owns the default forwarder. An override below it is real,
+                // even when an extension's R8 merges it into a class with sparse Kotlin metadata.
+                if (HttpSource::class.java.isAssignableFrom(owner)) return@let true
                 // Kotlin's compatibility forwarders are ordinary JVM methods, but are not declared
-                // in the class's Kotlin metadata. Do not mistake them for a source implementation.
+                // in the class's Kotlin metadata. Retain this distinction for plain Source classes.
                 val metadata = owner.getAnnotation(Metadata::class.java)
                 metadata == null || "getMangaUpdate" in metadata.data2
             }
@@ -39,8 +43,10 @@ internal class MihonMangaUpdates(
 
     suspend fun metadata(seed: SManga): SManga = updateMutex.withLock(seed.url) {
         runCatchingCancellable {
-            if (usesCombinedUpdate) source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = false).manga
-            else source.getMangaDetails(seed)
+            if (usesCombinedUpdate) {
+                prepareSeed(seed)
+                source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            } else source.getMangaDetails(seed)
         }.getOrElse { throw mapFailure(it) }.also {
             it.fillMissingDetails(seed.url, seed.title, runCatching { seed.thumbnail_url }.getOrNull())
         }
@@ -54,6 +60,7 @@ internal class MihonMangaUpdates(
             // Details refreshes and page-cache misses can request the same title simultaneously.
             return updateMutex.withLock(seedUrl) {
                 runCatchingCancellable {
+                    prepareSeed(seed)
                     source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = true)
                 }.getOrElse { throw mapFailure(it) }.also { update ->
                     update.manga.fillMissingDetails(seedUrl, seedTitle, seedThumbnail)

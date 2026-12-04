@@ -26,12 +26,12 @@ import org.koitharu.kotatsu.core.util.ext.sanitizeHeaderValue
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.nullIfEmpty
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 import kotlin.ranges.contains
 
 @Singleton
@@ -40,6 +40,7 @@ class WebViewExecutor @Inject constructor(
 	private val proxyProvider: ProxyProvider,
 	private val cookieJar: MutableCookieJar,
 	private val mangaRepositoryFactoryProvider: Provider<MangaRepository.Factory>,
+	private val clearanceAgents: ClearanceUserAgentStore,
 ) {
 
 	private var webViewCached: WeakReference<WebView>? = null
@@ -67,15 +68,17 @@ class WebViewExecutor @Inject constructor(
 
             try {
                 if (baseUrl.isNullOrEmpty()) {
-                    return@withContext suspendCoroutine { cont ->
-                        webView.evaluateJavascript(script) { cont.resume(it.takeUnless { r -> r == "null" }) }
+                    return@withContext withTimeout(timeoutMs) {
+                        suspendCancellableCoroutine { cont ->
+                            webView.evaluateJavascript(script) { if (cont.isActive) cont.resume(it.takeUnless { r -> r == "null" }) }
+                        }
                     }
                 }
 
                 val baseUri = android.net.Uri.parse(baseUrl)
                 val originalHost = baseUri.host
 
-                suspendCoroutine { continuation ->
+                suspendCancellableCoroutine { continuation ->
                     var hasResumed = false
 
                     val resumeOnce: (String?) -> Unit = { result ->
@@ -84,10 +87,17 @@ class WebViewExecutor @Inject constructor(
                             handler.removeCallbacksAndMessages(null)
                             // Immediately stop further loading/polling
                             webView.stopLoading()
-                            continuation.resume(result)
+                            if (continuation.isActive) continuation.resume(result)
                         }
                     }
 
+                    continuation.invokeOnCancellation {
+                        handler.post {
+                            hasResumed = true
+                            handler.removeCallbacksAndMessages(null)
+                            runCatching { webView.stopLoading() }
+                        }
+                    }
                     val contentPoller = object : Runnable {
                         val startTime = System.currentTimeMillis()
                         override fun run() {
@@ -99,7 +109,6 @@ class WebViewExecutor @Inject constructor(
                                 if (hasResumed) return@evaluateJavascript
                                 val content = result?.takeUnless { it == "null" }
                                 if (!content.isNullOrBlank()) {
-                                    println("DEBUG: Content found via polling. Returning immediately.")
                                     resumeOnce(content)
                                 } else {
                                     handler.postDelayed(this, 1000)
@@ -112,22 +121,19 @@ class WebViewExecutor @Inject constructor(
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val url = request?.url ?: return false
                             val requestHost = url.host
-                            if (originalHost != null && requestHost != null && requestHost.contains(originalHost)) {
+                            if (originalHost != null && requestHost != null && (requestHost == originalHost || requestHost.endsWith(".$originalHost"))) {
                                 return false
                             }
-                            println("DEBUG: Blocked redirect to external domain: $url")
                             return true
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             if (hasResumed || url == "about:blank") return
-                            println("DEBUG: onPageFinished. Checking content...")
                             view?.evaluateJavascript(script) { result ->
                                 if (hasResumed) return@evaluateJavascript
                                 val content = result?.takeUnless { it == "null" }
                                 if (!content.isNullOrBlank()) {
-                                    println("DEBUG: Content found on pageFinished. Returning immediately.")
                                     resumeOnce(content)
                                 }
                             }
@@ -145,14 +151,13 @@ class WebViewExecutor @Inject constructor(
 
                     handler.postDelayed({
                         if (!hasResumed) {
-                            println("ERROR: Overall operation timed out.")
                             resumeOnce(null)
                         }
                     }, timeoutMs)
                 }
             } finally {
-                // If already resumed, stopLoading() was called; this is a safety call.
-                webView.stopLoading()
+                handler.removeCallbacksAndMessages(null)
+                destroyEvaluatedWebView(webView)
             }
         }
     }
@@ -162,7 +167,7 @@ class WebViewExecutor @Inject constructor(
 			withContext(Dispatchers.Main.immediate) {
 				val webView = obtainWebView()
 				try {
-					exception.source.getUserAgent()?.let {
+					exception.source.getUserAgent(exception.url)?.let {
 						webView.settings.userAgentString = it
 					}
 					withTimeout(timeout) {
@@ -176,7 +181,7 @@ class WebViewExecutor @Inject constructor(
 						}
 					}
 				} finally {
-					webView.reset()
+					destroyEvaluatedWebView(webView)
 				}
 			}
 		}.onFailure { e ->
@@ -191,9 +196,23 @@ class WebViewExecutor @Inject constructor(
         webViewCached = WeakReference(it)
     }
 
-	private fun MangaSource.getUserAgent(): String? {
+    @MainThread
+    private fun destroyEvaluatedWebView(webView: WebView) {
+        if (webViewCached?.get() === webView) webViewCached = null
+        runCatching { webView.stopLoading() }
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = null
+        runCatching { webView.onPause() }
+        runCatching { webView.loadUrl("about:blank") }
+        runCatching { webView.removeAllViews() }
+        runCatching { webView.destroy() }
+    }
+
+	private fun MangaSource.getUserAgent(url: String): String? {
 		val repository = mangaRepositoryFactoryProvider.get().create(this) as? ParserMangaRepository
-		return repository?.getRequestHeaders()?.get(CommonHeaders.USER_AGENT)
+		return repository?.let { repo -> url.toHttpUrlOrNull()?.let {
+			clearanceAgents.agent(this, it, repo.clearanceConfiguration())
+		} ?: repo.getRequestHeaders()[CommonHeaders.USER_AGENT] }
 	}
 
     @MainThread

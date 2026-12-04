@@ -21,6 +21,8 @@ import org.koitharu.kotatsu.parsers.model.MangaParserSource
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.mergeWith
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.core.network.webview.ClearanceUserAgentStore
+import org.koitharu.kotatsu.core.network.webview.clearanceConfiguration
 import java.net.IDN
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +31,7 @@ import javax.inject.Singleton
 class CommonHeadersInterceptor @Inject constructor(
 	private val mangaRepositoryFactoryLazy: Lazy<MangaRepository.Factory>,
 	private val mangaLoaderContextLazy: Lazy<MangaLoaderContextImpl>,
+	private val clearanceAgents: ClearanceUserAgentStore,
 ) : Interceptor {
 
 	override fun intercept(chain: Chain): Response {
@@ -58,6 +61,11 @@ class CommonHeadersInterceptor @Inject constructor(
 		if (source is MihonMangaSource) {
 			MihonSourceRegistry.getPageHeaders(source, request.url.toString())?.let {
 				headersBuilder.mergeWith(it, replaceExisting = false)
+			}
+		}
+		if (repository is ParserMangaRepository && source != null) {
+			clearanceAgents.agent(source, request.url, repository.clearanceConfiguration())?.let {
+				headersBuilder.trySet(CommonHeaders.USER_AGENT, it)
 			}
 		}
 		if (headersBuilder[CommonHeaders.USER_AGENT] == null) {

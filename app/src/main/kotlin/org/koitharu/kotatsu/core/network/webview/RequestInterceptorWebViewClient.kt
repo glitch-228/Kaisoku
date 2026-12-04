@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.core.network.webview
 
+import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -28,7 +30,7 @@ class RequestInterceptorWebViewClient(
     private val capturedRequests = Collections.synchronizedList(mutableListOf<InterceptedRequest>())
     private val mutex = Mutex()
     private val isCapturing = AtomicBoolean(true)
-    private val startTime = System.currentTimeMillis()
+    private val startTime = SystemClock.elapsedRealtime()
     private val scriptInjected = AtomicBoolean(false)
 
     @WorkerThread
@@ -57,14 +59,17 @@ class RequestInterceptorWebViewClient(
         return super.shouldOverrideUrlLoading(view, request)
     }
 
+    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+        scriptInjected.set(false)
+        super.onPageStarted(view, url, favicon)
+    }
+
     override fun onPageFinished(view: WebView, url: String) {
         super.onPageFinished(view, url)
         val script = config.pageScript
-        if (!script.isNullOrBlank() && scriptInjected.compareAndSet(false, true)) {
-            Log.d(TAG_VRF, "Injecting pageScript for URL: $url")
+        if (isCapturing.get() && !isTimeoutReached() && !script.isNullOrBlank() && scriptInjected.compareAndSet(false, true)) {
             view.evaluateJavascript(script, null)
         } else if (!script.isNullOrBlank()) {
-            Log.v(TAG_VRF, "PageScript already injected, skipping for URL: $url")
         }
     }
 
@@ -89,13 +94,13 @@ class RequestInterceptorWebViewClient(
 
             if (shouldCapture) {
                 val shouldComplete = synchronized(capturedRequests) {
+                    if (!isCapturing.get() || capturedRequests.size >= config.maxRequests) return false
                     capturedRequests.add(interceptedRequest)
                     capturedRequests.size >= config.maxRequests
                 }
 
                 // If we've reached maxRequests, stop capturing immediately
                 if (shouldComplete) {
-                    Log.d(TAG_VRF, "Reached maxRequests (${config.maxRequests}), stopping capture immediately")
                     stopCapturing()
                 }
                 return true
@@ -108,7 +113,7 @@ class RequestInterceptorWebViewClient(
     }
 
     private fun isTimeoutReached(): Boolean {
-        return System.currentTimeMillis() - startTime > config.timeoutMs
+        return SystemClock.elapsedRealtime() - startTime > config.timeoutMs
     }
 
     private fun completeInterception() {

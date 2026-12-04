@@ -26,6 +26,107 @@ import java.io.IOException
 class MihonMangaUpdatesTest {
 
     @Test
+    fun optimizedHttpOverrideLoadsChaptersDespiteConstructorOnlyKotlinMetadata() = runTest {
+        val source = OptimizedCombinedHttpSource.create()
+        val metadata = requireNotNull(source.javaClass.getAnnotation(Metadata::class.java))
+        assertTrue("Fixture must retain the released optimized APK shape", "getMangaUpdate" !in metadata.data2)
+        val seed = manga()
+        val result = updates(source).load(seed)
+        assertSame(seed, result.manga)
+        assertEquals("/chapter/1", result.chapters.single().url)
+        assertEquals(1, source.combinedCalls)
+        assertEquals(0, source.legacyCalls)
+        assertTrue(source.requestedDetails && source.requestedChapters)
+    }
+
+    @Test
+    fun optimizedHttpMetadataRequestsNeverCallLegacyParsersOrLoadChapters() = runTest {
+        val source = OptimizedCombinedHttpSource.create()
+        val seed = manga()
+        assertSame(seed, updates(source).metadata(seed))
+        assertEquals(1, source.combinedCalls)
+        assertEquals(0, source.legacyCalls)
+        assertTrue(source.requestedDetails && !source.requestedChapters)
+    }
+
+    @Test
+    fun optimizedHttpFailuresAreNotRetriedThroughLegacyMethods() = runTest {
+        for (failure in listOf(IOException("Source unavailable"), CancellationException("Cancelled"))) {
+            val source = OptimizedCombinedHttpSource.create().apply { this.failure = failure }
+            assertSame(failure, runCatching { updates(source).load(manga()) }.exceptionOrNull())
+            assertEquals(1, source.combinedCalls)
+            assertEquals(0, source.legacyCalls)
+        }
+    }
+
+    @Test
+    fun inheritedOptimizedHttpOverrideIsAlsoUsed() = runTest {
+        val source = OptimizedCombinedHttpSource.createInherited()
+        assertEquals(1, updates(source).load(manga()).chapters.size)
+        assertEquals(1, source.combinedCalls)
+        assertEquals(0, source.legacyCalls)
+    }
+
+    @Test
+    fun legacyHttpDefaultStillLoadsChaptersAfterDetailsFail() = runTest {
+        val source = OptimizedCombinedHttpSource.createLegacy().apply { failure = IOException("Details failed") }
+        assertEquals(1, updates(source).load(manga()).chapters.size)
+        assertEquals(0, source.combinedCalls)
+        assertEquals(2, source.legacyCalls)
+    }
+
+    @Test
+    fun legacyHttpMetadataDoesNotFetchChapters() = runTest {
+        val source = OptimizedCombinedHttpSource.createLegacy()
+        val seed = manga()
+        assertSame(seed, updates(source).metadata(seed))
+        assertEquals(0, source.combinedCalls)
+        assertEquals(1, source.legacyCalls)
+    }
+
+    @Test
+    fun combinedUpdatesRecoverOriginalMemoWhilePreservingTheNumericIdentity() = runTest {
+        val original = manga("25").apply { memo = JsonObject(mapOf("path" to JsonPrimitive("/work/"))) }
+        var searches = 0
+        val memos = MihonMangaMemos { searches++; listOf(original) }
+        val source = combined { seed ->
+            assertEquals("25", seed.url)
+            assertEquals(original.memo, seed.memo)
+            SMangaUpdate(seed, listOf(chapter()))
+        }
+        val loader = MihonMangaUpdates(source, memos::restore) { it }
+        assertEquals(1, loader.load(manga("25")).chapters.size)
+        assertEquals("25", loader.metadata(manga("25")).url)
+        assertEquals(1, searches)
+    }
+
+    @Test
+    fun memoRecoverySharesTheTitleMutexAndDoesNotChangeLegacyRequests() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var searches = 0
+        val memos = MihonMangaMemos {
+            searches++
+            started.complete(Unit)
+            release.await()
+            listOf(manga("25").apply { memo = JsonObject(mapOf("path" to JsonPrimitive("/work/"))) })
+        }
+        val source = combined { SMangaUpdate(it, emptyList()) }
+        val loader = MihonMangaUpdates(source, memos::restore) { it }
+        val first = async { loader.load(manga("25")) }
+        started.await()
+        val second = async(start = CoroutineStart.UNDISPATCHED) { loader.metadata(manga("25")) }
+        assertEquals(1, searches)
+        release.complete(Unit)
+        first.await()
+        second.await()
+        assertEquals(1, searches)
+        val legacy = MihonMangaUpdates(LegacySource(), { error("Legacy must not recover memo") }) { it }
+        legacy.load(manga("25"))
+        legacy.metadata(manga("25"))
+    }
+
+    @Test
     fun RecommendationMetadataDoesNotFetchChaptersForCombinedSources() = runTest {
         val source = object : CombinedSource() {
             override suspend fun update(manga: SManga, fetchDetails: Boolean, fetchChapters: Boolean): SMangaUpdate {

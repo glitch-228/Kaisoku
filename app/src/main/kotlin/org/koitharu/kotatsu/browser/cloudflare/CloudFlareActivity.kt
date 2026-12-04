@@ -42,6 +42,8 @@ import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.network.CloudFlareHelper
 import org.koitharu.kotatsu.parsers.util.ifNullOrEmpty
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.core.network.webview.clearanceConfiguration
+import org.koitharu.kotatsu.core.network.webview.hasExplicitUserAgent
 import javax.inject.Inject
 import kotlin.coroutines.resume
 
@@ -78,6 +80,8 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	lateinit var captchaAutoResolveCoordinator: CaptchaAutoResolveCoordinator
 
 	private lateinit var cfClient: CloudFlareClient
+	private var clearanceRepository: ParserMangaRepository? = null
+	private var clearanceConfiguration: String? = null
 
 	override fun onCreate2(savedInstanceState: Bundle?, source: MangaSource, repository: ParserMangaRepository?) {
 		if (isHiddenAutoResolveActivity) {
@@ -98,6 +102,15 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 			return
 		}
 		clearanceAtLaunch = CloudFlareHelper.getClearanceCookie(cookieJar, url)
+		clearanceRepository = repository
+		clearanceConfiguration = repository?.clearanceConfiguration()
+		if (repository != null && !repository.hasExplicitUserAgent()) {
+			val current = viewBinding.webView.settings.userAgentString.orEmpty()
+			val engine = runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }.getOrNull()
+			if ("Android" !in current && engine?.contains("Android") == true) {
+				viewBinding.webView.settings.userAgentString = engine
+			}
+		}
 
 		val needsInterception = shouldUseInterception(source, repository)
 		Log.d(TAG, "Source: ${source.name}, needsInterception: $needsInterception")
@@ -341,6 +354,17 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		autoSolveJob?.cancel()
 		lifecycleScope.launch {
 			CookieManager.getInstance().flush()
+			val repository = clearanceRepository
+			val configuration = clearanceConfiguration
+			val target = intent?.dataString?.toHttpUrlOrNull()
+			if (repository != null && configuration != null && target != null &&
+				configuration == repository.clearanceConfiguration() &&
+				viewBinding.webView.url?.toHttpUrlOrNull()?.host == target.host) {
+				cookieJar.loadForRequest(target).firstOrNull { it.name == CLEARANCE_COOKIE_NAME }?.let { cookie ->
+					clearanceAgents.remember(repository.source, target, configuration,
+						viewBinding.webView.settings.userAgentString, cookie.expiresAt)
+				}
+			}
 			intent?.getStringExtra(AppRouter.KEY_SOURCE)?.let { source ->
 				runCatchingCancellable {
 					captchaHandler.discard(MangaSource(source))
