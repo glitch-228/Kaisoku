@@ -1,0 +1,141 @@
+package org.koitharu.kotatsu.core.parser.updates
+
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class NativeParserStoreTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val repo get() = NativeParserFixture.repository
+    private fun store() = NativeParserStore(File(folder.root, "code"), File(folder.root, "private/state.json"))
+
+    private fun install(store: NativeParserStore, version: Long = 1, extras: Map<String, ByteArray> = emptyMap()): NativeParserManifest {
+        val dex = NativeParserFixture.dex()
+        val archive = folder.newFile("parsers-$version-${System.nanoTime()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            for ((name, bytes) in mapOf("classes.dex" to dex) + extras) {
+                zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+            }
+        }
+        val payload = NativeParserFixture.payload(version, archive.readBytes(), dex)
+        val manifest = NativeParserFixture.read(payload)
+        store.install(repo, manifest, NativeParserFixture.envelope(payload), archive)
+        return manifest
+    }
+
+    @Test fun signedInstallSurvivesRecreationAndDetectsPrivateCacheDamage() {
+        val store = store(); store.trust(repo); install(store)
+        val restored = store().installed(repo, "test-api")!!
+        assertEquals(1L, restored.first.version)
+        assertEquals(setOf("MANGADEX"), restored.first.sources)
+        restored.second.single().also { it.setWritable(true); it.writeBytes(ByteArray(256)) }
+        assertThrows(IllegalArgumentException::class.java) { store().installed(repo, "test-api") }
+    }
+
+    @Test fun trustRemovalPriorityAndDisabledFeedsAreDurable() {
+        val store = store(); val other = repo.copy(id = "other", title = "Other")
+        store.trust(repo); store.trust(other); store.prioritize(other.id)
+        assertEquals(listOf("other", "fixture"), store().repositories().map { it.id })
+        store.trust(other.copy(enabled = false))
+        assertFalse(store().repositories().first().enabled)
+        store.remove(repo.id)
+        assertThrows(IllegalArgumentException::class.java) { install(store) }
+    }
+
+    @Test fun olderOrRejectedVersionsDoNotReplaceSuccessfulUpdates() {
+        val store = store(); store.trust(repo); install(store, 2)
+        assertThrows(IllegalArgumentException::class.java) { install(store, 1) }
+        store.rejected(repo, "test-api", 2)
+        assertNull(store().installed(repo, "test-api"))
+        assertThrows(IllegalArgumentException::class.java) { install(store, 2) }
+        install(store, 3)
+        assertEquals(3L, store().installed(repo, "test-api")!!.first.version)
+    }
+
+    @Test fun unexpectedZipEntriesAreRejectedAndLeaveNoInstalledSelection() {
+        val store = store(); store.trust(repo)
+        assertThrows(IllegalArgumentException::class.java) { install(store, extras = mapOf("../escape" to byteArrayOf(1))) }
+        assertNull(store.installed(repo, "test-api"))
+        assertFalse(File(folder.root, "escape").exists())
+    }
+
+    @Test fun interruptedStartupQuarantinesOnlyThatVersion() {
+        val store = store(); store.trust(repo); install(store)
+        assertTrue(store.pendingAttempt(repo, "test-api", 1))
+        assertTrue(store().pendingAttempt(repo, "test-api", 1))
+        assertFalse(store().pendingAttempt(repo, "test-api", 1))
+        assertNull(store().installed(repo, "test-api"))
+        install(store, 2)
+        store.healthy(repo, "test-api")
+        assertTrue(store().pendingAttempt(repo, "test-api", 2))
+    }
+
+    @Test fun cacheEvictionCanRepairTheSameSignedVersionButNeverOverwriteMappedCode() {
+        val store = store(); store.trust(repo)
+        val manifest = install(store)
+        val archive = folder.root.listFiles()!!.single { it.extension == "zip" }
+        val files = store.installed(repo, "test-api")!!.second
+        val envelope = File(files.single().parentFile, "manifest.json").readBytes()
+        files.single().delete()
+        store.install(repo, manifest, envelope, archive)
+        assertNotNull(store().installed(repo, "test-api"))
+        files.single().delete()
+        val mapped = NativeParserStore(File(folder.root, "code"), File(folder.root, "private/state.json")) { true }
+        assertThrows(java.io.IOException::class.java) { mapped.install(repo, manifest, envelope, archive) }
+    }
+
+    @Test fun disabledOrRemovedRepositoryCannotCommitAnInflightDownload() {
+        val store = store(); store.trust(repo)
+        store.trust(repo.copy(enabled = false))
+        assertThrows(IllegalArgumentException::class.java) { install(store) }
+        assertNull(store.installed(repo, "test-api"))
+        store.remove(repo.id)
+        assertThrows(IllegalArgumentException::class.java) { install(store) }
+    }
+
+    @Test fun throttlesSurviveRestartAndCorruptTrustStateFailsClosed() {
+        val store = store(); store.trust(repo)
+        assertTrue(store.beginCheck(repo, 0, false))
+        assertFalse(store().beginCheck(repo, 59_999, true))
+        assertTrue(store().beginCheck(repo, 60_000, true))
+        assertFalse(store().beginCheck(repo, 120_000, false))
+        assertTrue(store().beginCheck(repo, 60_000 + 6 * 60 * 60_000L, false))
+        File(folder.root, "private/state.json").writeText("damaged")
+        assertThrows(java.io.IOException::class.java) { store().repositories() }
+        assertThrows(java.io.IOException::class.java) { store().installed(repo, "test-api") }
+    }
+
+    @Test fun anAtomicSaveFailureDoesNotClaimOrPersistANewTrustDecision() {
+        val store = store(); store.trust(repo)
+        val temporary = File(folder.root, "private/state.json.tmp").apply { mkdir() }
+        File(temporary, "fixture").writeText("blocks replacing the temporary file")
+        assertThrows(java.io.IOException::class.java) { store.trust(repo.copy(id = "another")) }
+        assertEquals(listOf(repo), store.repositories())
+        assertEquals(listOf(repo), store().repositories())
+    }
+
+    @Test fun reusingAVersionWithDifferentSignedMetadataIsRejectedBeforeAnyDownload() {
+        val store = store(); store.trust(repo); install(store)
+        val archive = folder.root.listFiles()!!.single { it.extension == "zip" }
+        val payload = NativeParserFixture.payload(1, archive.readBytes())
+            .put("archive", "https://other.example.test/same-code.zip")
+        val changed = NativeParserFixture.read(payload)
+        assertThrows(IllegalArgumentException::class.java) { store.validateCandidate(repo, changed) }
+        assertEquals("https://example.test/parsers.zip", store().installed(repo, "test-api")!!.first.archive)
+    }
+
+    @Test fun unsignedEnvelopeFormattingDoesNotChangeItsVerifiedPayloadIdentity() {
+        val store = store(); store.trust(repo)
+        val manifest = install(store)
+        val archive = folder.root.listFiles()!!.single { it.extension == "zip" }
+        val installed = store.installed(repo, "test-api")!!
+        val envelope = org.json.JSONObject(File(installed.second.single().parentFile, "manifest.json").readText())
+            .toString(4).toByteArray()
+        store.install(repo, manifest, envelope, archive)
+        assertEquals(manifest, store().installed(repo, "test-api")!!.first)
+    }
+}

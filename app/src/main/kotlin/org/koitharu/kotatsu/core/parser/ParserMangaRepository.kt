@@ -94,7 +94,9 @@ class ParserMangaRepository(
 
     override val supportsGenreDiscovery: Boolean get() = true
 
-    override val supportsRelatedDiscovery: Boolean get() = parser.javaClass.getMethod(
+    override val supportsRelatedDiscovery: Boolean get() = if (parser is org.koitharu.kotatsu.core.parser.updates.LiveNativeParser) {
+        parser.supportsRelatedDiscovery
+    } else parser.javaClass.getMethod(
         "getRelatedManga", Manga::class.java, kotlin.coroutines.Continuation::class.java,
     ).declaringClass != org.koitharu.kotatsu.parsers.core.AbstractMangaParser::class.java
 

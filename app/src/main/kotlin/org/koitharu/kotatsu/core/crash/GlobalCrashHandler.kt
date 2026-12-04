@@ -17,6 +17,7 @@ internal class GlobalCrashHandler private constructor(
 
 	override fun uncaughtException(thread: Thread, throwable: Throwable) {
 		if (isHandling.compareAndSet(false, true)) {
+			runCatching { org.koitharu.kotatsu.core.parser.updates.NativeParserRuntime.recordFatal(throwable) }
 			runCatching { org.koitharu.kotatsu.core.diagnostics.LocalDiagnostics.error(throwable, crash = true)
                 org.koitharu.kotatsu.core.diagnostics.LocalDiagnostics.flushOnCrash()
             }

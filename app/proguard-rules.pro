@@ -155,6 +155,12 @@
 # construction. Keep the whole surface so dynamic dispatch resolves correctly.
 -keep public class org.koitharu.kotatsu.parsers.MangaLoaderContext { *; }
 -keep public interface org.koitharu.kotatsu.parsers.MangaParser { *; }
+-keep class org.koitharu.kotatsu.parsers.MangaParser$DefaultImpls { *; }
+# Native updates and existing JAR plugins share both Kotlin default-interface modes.
+-keep public interface org.koitharu.kotatsu.parsers.** { *; }
+-keep class org.koitharu.kotatsu.parsers.**$DefaultImpls { *; }
+-keep interface kotlinx.coroutines.** { *; }
+-keep interface androidx.collection.** { *; }
 -keep public interface org.koitharu.kotatsu.parsers.MangaParserAuthProvider { *; }
 -keep public class org.koitharu.kotatsu.parsers.core.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.model.** { public protected *; }

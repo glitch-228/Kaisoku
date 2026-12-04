@@ -4,6 +4,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/remote_sources">
 
+    <Preference
+        android:fragment="org.koitharu.kotatsu.settings.sources.NativeParserSettingsFragment"
+        android:key="native_parser_repositories"
+        android:summary="@string/native_parsers_summary"
+        android:title="@string/native_parsers_title" />
+
     <ListPreference
         android:key="sources_sort_order"
         android:title="@string/sort_order"

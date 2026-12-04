@@ -67,9 +67,14 @@ class MangaLoaderContextImpl @Inject constructor(
 
     override fun getParserSources(): List<MangaSource> = MangaParserSource.entries + MangaSourceRegistry.entries
 
+    override fun newParserInstance(source: MangaParserSource): MangaParser =
+        org.koitharu.kotatsu.core.parser.updates.NativeParserRuntime.wrap(source, this) {
+            super.newParserInstance(source)
+        }
+
     override fun newParserInstance(source: MangaSource): MangaParser {
         return if (source is MangaParserSource) {
-            super.newParserInstance(source)
+            newParserInstance(source)
         } else {
             DynamicParserManager.createParserProxy(source, this, androidContext)
         }

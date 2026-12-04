@@ -101,10 +101,20 @@ open class BaseApp : Application(), Configuration.Provider {
     @Inject
     lateinit var mihonExtensionRepoStore: Provider<MihonExtensionRepoStore>
 
+    @Inject
+    lateinit var nativeParserUpdates: Provider<org.koitharu.kotatsu.core.parser.updates.NativeParserUpdates>
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
             .build()
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) processLifecycleScope.launch(Dispatchers.IO) {
+            org.koitharu.kotatsu.local.data.input.PdfPages.release()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -119,6 +129,7 @@ open class BaseApp : Application(), Configuration.Provider {
         org.koitharu.kotatsu.core.diagnostics.LocalDiagnostics.start(this, settings)
         PlatformRegistry.applicationContext = this // TODO replace with OkHttp.initialize
         GlobalCrashHandler.install(this)
+        processLifecycleScope.launch(Dispatchers.IO) { nativeParserUpdates.get().initialize() }
         AppCompatDelegate.setDefaultNightMode(settings.theme)
         org.koitharu.kotatsu.core.os.TvLauncherSettings.apply(this, settings.isTvLauncherEnabled)
         // TLS 1.3 support for Android < 10
