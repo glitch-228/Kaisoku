@@ -40,6 +40,7 @@ fun MangaSource.contentClass(): SourceContentClass {
         return if (it) SourceContentClass.ADULT else SourceContentClass.SAFE
     }
     return when (source) {
+        is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> if (source == org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.KATNOVELS) SourceContentClass.ADULT else SourceContentClass.MIXED
         is MihonMangaSource -> source.resolved().contentClass
         is RemoteLibrarySource -> when (source.resolved().content) {
             RemoteLibraryContent.SAFE -> SourceContentClass.SAFE

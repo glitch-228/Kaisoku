@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.core.model
 
+import org.koitharu.kotatsu.core.parser.novel.NativeNovelSource
 import android.content.Context
 import android.os.Build
 import android.text.SpannableStringBuilder
@@ -47,6 +48,7 @@ fun MangaSource(name: String?): MangaSource {
         LocalMangaSource.name -> return LocalMangaSource
         TestMangaSource.name -> return TestMangaSource
     }
+    NativeNovelSource.fromName(name)?.let { return it }
     if (name.startsWith("content:")) {
         val parts = name.substringAfter(':').splitTwoParts('/') ?: return UnknownMangaSource
         return ExternalMangaSource(packageName = parts.first, authority = parts.second)
@@ -114,6 +116,7 @@ fun MangaSource.intrinsicIsNsfw(): Boolean = when (val source = unwrap()) {
     is PluginMangaSource -> source.contentType == ContentType.HENTAI
     is MihonMangaSource -> source.resolved().isNsfwSource
     is ExternalMangaSource -> source.isNsfwSource
+    is NativeNovelSource -> true // Mixed catalogues are restricted by the legacy adult-content control.
     is RemoteLibrarySource -> source.resolved().content != RemoteLibraryContent.SAFE
     else -> false
 }
@@ -151,6 +154,7 @@ fun MangaSource.getLocale(): Locale? = when (val source = unwrap()) {
     is PluginMangaSource -> source.locale.toLocaleOrNull()
     is MihonMangaSource -> source.resolved().locale?.toLocaleOrNull()
     is LnReaderMangaSource -> source.lang?.toLocaleOrNull()
+    is NativeNovelSource -> source.locale.toLocaleOrNull()
     else -> null
 }
 
@@ -177,6 +181,7 @@ fun MangaSource.identityName(): String = when (val name = unwrap().name) {
 
 fun MangaSource.getSummary(context: Context): String? = when (val source = unwrap()) {
     is LnReaderMangaSource -> source.site?.toUri()?.host
+    is NativeNovelSource -> context.getString(R.string.source_summary_pattern, context.getString(R.string.content_type_novel), source.locale.toLocale().getDisplayName(context))
 
     is MangaParserSource -> {
         val type = context.getString(source.contentType.titleResId)
@@ -214,6 +219,7 @@ fun MangaSource.getSummary(context: Context): String? = when (val source = unwra
 fun MangaSource.getTitle(context: Context): String = when (val source = unwrap()) {
     is MangaParserSource -> source.title
     is LnReaderMangaSource -> source.displayName
+    is NativeNovelSource -> source.title
     is UnresolvedLnReaderSource -> source.pluginId
     is CustomMangaSource -> source.displayTitle
     is PluginMangaSource -> source.title

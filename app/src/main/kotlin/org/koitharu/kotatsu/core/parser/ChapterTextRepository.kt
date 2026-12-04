@@ -15,7 +15,7 @@ interface ChapterTextRepository {
 }
 
 fun MangaSource.hasChapterText(): Boolean = when (val source = unwrap()) {
-    is LnReaderMangaSource, is UnresolvedLnReaderSource -> true
+    is LnReaderMangaSource, is UnresolvedLnReaderSource, is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> true
     is MihonMangaSource -> source.resolved().let { it.isCatalogue && it.isNovelSource }
     else -> false
 }

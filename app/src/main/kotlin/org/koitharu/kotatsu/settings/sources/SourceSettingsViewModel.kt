@@ -46,6 +46,7 @@ class SourceSettingsViewModel @Inject constructor(
 
 	init {
 		when (repository) {
+            is org.koitharu.kotatsu.core.parser.novel.BaseNovelRepository -> browserUrl.value = repository.source.defaultUrl
 			is ParserMangaRepository -> {
 				browserUrl.value = "https://${repository.domain}"
 				repository.getConfig().subscribe(this)
@@ -102,6 +103,7 @@ class SourceSettingsViewModel @Inject constructor(
 		val domain = when (repository) {
 			is ParserMangaRepository -> repository.domain
 			is PluginMangaRepository -> repository.domain
+            is org.koitharu.kotatsu.core.parser.novel.BaseNovelRepository -> repository.source.domain
 			else -> return
 		}
 		launchLoadingJob(Dispatchers.Default) {

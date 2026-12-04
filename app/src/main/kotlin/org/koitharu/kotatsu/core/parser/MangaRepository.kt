@@ -298,6 +298,14 @@ interface MangaRepository {
             // an empty one instead of taking down the whole app.
             is MangaParserSource -> createBuiltInRepository(source)
 
+            is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource -> when (source) {
+                org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.NOVELROLL -> org.koitharu.kotatsu.core.parser.novel.NovelRollRepository(contentCache, loaderContext.httpClient)
+                org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.NOVELNUKU -> org.koitharu.kotatsu.core.parser.novel.NovelNukuRepository(contentCache, loaderContext.httpClient)
+                org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.LUNOVEL -> org.koitharu.kotatsu.core.parser.novel.LuNovelRepository(contentCache, loaderContext.httpClient)
+                org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.KATNOVELS -> org.koitharu.kotatsu.core.parser.novel.KatNovelsRepository(contentCache, loaderContext.httpClient)
+                org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.SCROLLERSPUB -> org.koitharu.kotatsu.core.parser.novel.ScrollersPubRepository(contentCache, loaderContext.httpClient)
+                else -> null
+            }
             is PluginMangaSource -> createPluginRepository(source)
 
             TestMangaSource -> TestMangaRepository(

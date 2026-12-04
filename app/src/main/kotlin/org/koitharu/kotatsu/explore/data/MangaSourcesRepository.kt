@@ -59,6 +59,7 @@ import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.network.CloudFlareHelper
 import org.koitharu.kotatsu.parsers.util.mapNotNullToSet
 import org.koitharu.kotatsu.parsers.util.mapToSet
+import org.koitharu.kotatsu.core.parser.novel.NativeNovelSource
 import java.util.Collections
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
@@ -198,7 +199,7 @@ class MangaSourcesRepository @Inject constructor(
             (!contentPolicy.allows(source)) || (hideBroken && source.isBroken)
         }
         lnReaderSources.filterNotTo(result) { !contentPolicy.allows(it) }
-        remoteLibraries.sources().filterNotTo(result) { !contentPolicy.allows(it) }
+        (remoteLibraries.sources() + NativeNovelSource.entries).filterNotTo(result) { !contentPolicy.allows(it) }
         val enabled = dao.findAllEnabledNames()
         result.removeAll { it.name in enabled }
         return result
@@ -301,6 +302,7 @@ class MangaSourcesRepository @Inject constructor(
                 is PluginMangaSource -> source.locale
                 is MihonMangaSource -> source.resolved().locale
                 is LnReaderMangaSource -> source.lang
+                is NativeNovelSource -> source.locale
                 else -> null
             }
             ParserSourceSnapshot(
@@ -311,7 +313,7 @@ class MangaSourcesRepository @Inject constructor(
                     is MangaParserSource -> source.contentType
                     is PluginMangaSource -> source.contentType
                     is MihonMangaSource -> if (source.hasChapterText()) ContentType.NOVEL else ContentType.MANGA
-                    is LnReaderMangaSource -> ContentType.NOVEL
+                    is LnReaderMangaSource, is NativeNovelSource -> ContentType.NOVEL
                     else -> ContentType.OTHER
                 },
                 isEnabled = entity.isEnabled,
@@ -395,7 +397,7 @@ class MangaSourcesRepository @Inject constructor(
                     available[source.name] = source
                 }
             }
-            remoteLibraries.sources().forEach { source ->
+            (remoteLibraries.sources() + NativeNovelSource.entries).forEach { source ->
                 if (contentPolicy.allows(source)) available[source.name] = source
             }
             dao.observeAll(enabledOnly = true, order = SourcesSortOrder.MANUAL).map { enabledSources ->
@@ -450,7 +452,7 @@ class MangaSourcesRepository @Inject constructor(
                     ?: lnReaderByName[entity.source]
                     ?: entity.source.toRemoteLibrarySourceOrNull()
                     ?: continue
-                if (source is PluginMangaSource || source is LnReaderMangaSource || source is RemoteLibrarySource || source in allMangaSources) {
+                if (source is PluginMangaSource || source is LnReaderMangaSource || source is RemoteLibrarySource || source is NativeNovelSource || source in allMangaSources) {
                     result.add(source to entity.isEnabled)
                 }
             }
@@ -468,7 +470,7 @@ class MangaSourcesRepository @Inject constructor(
     suspend fun setSourcesEnabledExclusive(sources: Set<MangaSource>) {
         val mihonSources = getMihonSources()
         val pluginSources = getPluginSources()
-        val otherSources = getLnReaderSources() + remoteLibraries.sources()
+        val otherSources = getLnReaderSources() + remoteLibraries.sources() + NativeNovelSource.entries
         db.withTransaction {
             assimilateAvailableSources(mihonSources)
             for (s in allMangaSources) {
@@ -573,11 +575,11 @@ class MangaSourcesRepository @Inject constructor(
         val pluginUpdated = assimilateInstalledPluginSources(getPluginSources())
         lnReaderSourceManager.reload()
         val lnReaderUpdated = assimilateInstalledLnReaderSources(getLnReaderSources())
-        val librariesUpdated = assimilateRemoteLibraries(remoteLibraries.sources())
+        val librariesUpdated = assimilateRemoteLibraries(remoteLibraries.sources() + NativeNovelSource.entries)
         return parsersUpdated || mihonUpdated || pluginUpdated || lnReaderUpdated || librariesUpdated
     }
 
-    private suspend fun assimilateRemoteLibraries(sources: List<RemoteLibrarySource>): Boolean {
+    private suspend fun assimilateRemoteLibraries(sources: List<MangaSource>): Boolean {
         if (sources.isEmpty()) return false
         val known = dao.findAll().mapTo(HashSet()) { it.source }
         val missing = sources.filterNot { it.name in known }
@@ -876,6 +878,7 @@ class MangaSourcesRepository @Inject constructor(
             is MangaParserSource -> assimilateNewParserSources()
             is PluginMangaSource -> assimilateInstalledPluginSources(listOf(source))
             is LnReaderMangaSource -> assimilateInstalledLnReaderSources(listOf(source))
+            is NativeNovelSource -> assimilateRemoteLibraries(NativeNovelSource.entries)
             is RemoteLibrarySource -> assimilateRemoteLibraries(remoteLibraries.sources().filter { it.name == source.name })
             is MihonMangaSource -> {
                 val installed = mihonExtensionManager.resolve(source)?.wrapper ?: return
@@ -944,7 +947,7 @@ class MangaSourcesRepository @Inject constructor(
         lnReaderSources: Map<String, LnReaderMangaSource> = emptyMap(),
     ): MangaSource? {
         return toParserSourceOrNull() ?: pluginSources[this] ?: lnReaderSources[this] ?: mihonSources[this]
-            ?: toRemoteLibrarySourceOrNull()
+            ?: NativeNovelSource.fromName(this) ?: toRemoteLibrarySourceOrNull()
     }
 
     private fun String.toRemoteLibrarySourceOrNull(): RemoteLibrarySource? {
