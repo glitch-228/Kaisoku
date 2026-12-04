@@ -690,6 +690,7 @@ class NovelReaderActivity :
                     setTitle(if (speechController.state.value.status == NovelSpeechStatus.PAUSED)
                         R.string.novel_speech_resume else R.string.novel_speech_pause)
                 }
+                menu.findItem(R.id.action_novel_sleep_timer)?.isVisible = speechController.isActive
                 menu.findItem(R.id.action_novel_source_settings)?.isEnabled = viewModel.readingSource.value != null
                 menu.findItem(R.id.action_novel_translate)?.apply {
                     isEnabled = visibleAnchor() != null
@@ -705,6 +706,7 @@ class NovelReaderActivity :
                 return when (menuItem.itemId) {
                     R.id.action_open_chapter_browser -> { chapterBrowser.open(); true }
                     R.id.action_novel_read_aloud -> { toggleSpeech(); true }
+                    R.id.action_novel_sleep_timer -> { speechController.showSleepTimer(this@NovelReaderActivity); true }
                     R.id.action_novel_speech_pause -> { speechController.toggle(); true }
                     R.id.action_novel_translate -> { toggleChapterTranslation(); true }
                     R.id.action_novel_translation_settings -> { router.openReaderSettings(); true }

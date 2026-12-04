@@ -69,6 +69,7 @@ internal class NovelSpeechController @Inject constructor(
     private var engine: TextToSpeech? = null
     private var ready = false
     private val handler = Handler(Looper.getMainLooper())
+    private val sleepTimer = NovelSpeechSleepTimer(handler, ::pause)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val cursor = NovelSpeechSession()
     private val serviceOwnership = NovelSpeechServiceOwnership()
@@ -247,6 +248,22 @@ internal class NovelSpeechController @Inject constructor(
         if (voiceActivity === activity || pendingActivity === activity) stop()
     }
 
+    fun showSleepTimer(activity: Activity) {
+        if (!isActive) return
+        val minutes = intArrayOf(0, 15, 30, 45, 60, 90, 120)
+        val labels = minutes.map { if (it == 0) activity.getString(R.string.disabled)
+            else activity.getString(R.string.novel_speech_sleep_minutes, it) }.toTypedArray()
+        val remaining = sleepTimer.deadline?.let { ((it - android.os.SystemClock.elapsedRealtime()) / 60_000).coerceAtLeast(0) }
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.novel_speech_sleep_timer)
+            .setSingleChoiceItems(labels, if (remaining == null) 0 else -1) { dialog, which ->
+                sleepTimer.setMinutes(minutes[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     fun toggle() = if (state.value.status == NovelSpeechStatus.PAUSED) resume() else pause()
 
     fun pause() {
@@ -261,6 +278,7 @@ internal class NovelSpeechController @Inject constructor(
     }
 
     fun resume() {
+        if (sleepTimer.expireIfDue()) return
         if (state.value.status != NovelSpeechStatus.PAUSED || !serviceStarted) return
         if (!requireArchiveSession()) return
         if (loadJob?.isActive == true) publish(NovelSpeechStatus.LOADING)
@@ -400,6 +418,7 @@ internal class NovelSpeechController @Inject constructor(
     }
 
     fun stop() {
+        sleepTimer.clear()
         cursor.invalidate()
         pending = null
         pendingActivity = null

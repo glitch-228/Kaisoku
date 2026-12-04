@@ -2,9 +2,9 @@ package org.koitharu.kotatsu.details.service
 
 import android.content.Context
 import android.content.Intent
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.EntryPointAccessors
-import org.koitharu.kotatsu.core.cache.MemoryContentCache
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.model.parcelable.ParcelableChapter
@@ -26,13 +26,14 @@ import javax.inject.Inject
 class MangaPrefetchService : CoroutineIntentService() {
 
 	@Inject
-	lateinit var mangaRepositoryFactory: MangaRepository.Factory
+	lateinit var mangaRepositoryFactoryLazy: Lazy<MangaRepository.Factory>
 
 	@Inject
-	lateinit var cache: MemoryContentCache
+	lateinit var historyRepositoryLazy: Lazy<HistoryRepository>
 
-	@Inject
-	lateinit var historyRepository: HistoryRepository
+	// Android injects recreated services on Main; resolve network/database dependencies inside processIntent.
+	private val mangaRepositoryFactory get() = mangaRepositoryFactoryLazy.get()
+	private val historyRepository get() = historyRepositoryLazy.get()
 
 	override suspend fun IntentJobContext.processIntent(intent: Intent) {
 		when (intent.action) {

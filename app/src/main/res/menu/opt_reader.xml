@@ -15,4 +15,5 @@
 		android:visible="false"
 		app:showAsAction="always" />
 
+<item android:id="@+id/action_pdf_tools" android:title="@string/pdf_tools" android:visible="false" app:showAsAction="never" />
 </menu>

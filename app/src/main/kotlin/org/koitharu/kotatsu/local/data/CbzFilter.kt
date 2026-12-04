@@ -20,7 +20,7 @@ fun hasImageExtension(string: String): Boolean {
     return IMAGE_EXTENSIONS.contains(ext)
 }
 
-private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "heif", "bmp")
+private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "jxl", "heif", "bmp")
 
 fun hasRarComicExtension(string: String): Boolean {
     val ext = string.substringAfterLast('.', "")

@@ -22,6 +22,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.scrobbling.common.domain.tryScrobble
 import org.koitharu.kotatsu.tracker.data.TrackEntity
+import org.koitharu.kotatsu.stats.domain.StatisticsWriteCoordinator
 import javax.inject.Inject
 
 class MigrateUseCase
@@ -33,12 +34,15 @@ constructor(
     private val progressUpdateUseCase: ProgressUpdateUseCase,
     private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
     private val metadataRefreshSettings: MetadataRefreshSettings,
+    private val statisticsWrites: StatisticsWriteCoordinator,
 ) {
     suspend operator fun invoke(
         oldManga: Manga,
         newManga: Manga,
         onLocalMigration: (Manga) -> Unit = {},
     ): Manga {
+        // Paused readers can still have a final write queued; finish it before any identity reconciliation.
+        statisticsWrites.awaitPending(oldManga.id)
         // Fetch old + new details in parallel — both are independent network calls and on slow
         // sources this halves the wait the user sees before the migration actually starts. The
         // `newManga.isSameStoredEntryAs(oldDetails)` check needs oldDetails first; resolve that on
@@ -91,8 +95,11 @@ constructor(
             val oldHistory = historyDao.find(oldDetails.id)
             if (oldHistory != null) {
                 val history = makeNewHistory(oldDetails, newDetails, oldHistory)
-                historyDao.delete(oldDetails.id)
                 historyDao.upsert(history)
+                // The target history must exist for the statistics FK. Move before retiring the old history,
+                // independently of guarded identity merges (exact chapters, tracker links, metadata overrides).
+                database.getStatsDao().move(oldDetails.id, newDetails.id)
+                historyDao.delete(oldDetails.id)
                 newHistory = history
             }
             // track

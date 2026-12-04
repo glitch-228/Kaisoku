@@ -19,6 +19,8 @@
 		android:title="@string/novel_reader_settings"
 		app:showAsAction="never" />
 
+    <item android:id="@+id/action_novel_sleep_timer" android:title="@string/novel_speech_sleep_timer"
+        android:visible="false" app:showAsAction="never" />
     <item android:id="@+id/action_novel_speech_pause"
         android:title="@string/novel_speech_pause" android:visible="false" app:showAsAction="never" />
 	<item android:id="@+id/action_novel_translate"

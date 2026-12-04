@@ -68,13 +68,12 @@ class ProgressUpdateUseCase @Inject constructor(
             if (pagesCount == 0) return PROGRESS_NONE
             calculateReaderPercent(readingIndex, chaptersCount, history.page, pagesCount)
         }
-        if (result != history.percent || history.chaptersCount != chaptersCount) {
+        if (result != history.percent) {
             updateHistoryIfUnchanged(
                 history,
                 history.copy(
                     chapterId = chapter.id,
                     percent = result,
-                    chaptersCount = chaptersCount,
                 ),
             )
         }
@@ -94,11 +93,11 @@ class ProgressUpdateUseCase @Inject constructor(
         if (newTotal == 0 || history.chaptersCount <= 0 || !ReadingProgress.isValid(history.percent)) {
             return PROGRESS_NONE
         }
-        val estimated = (history.percent * history.chaptersCount / newTotal).coerceIn(0f, 1f)
-        if (estimated != history.percent || history.chaptersCount != newTotal) {
+        val estimated = (history.percent * history.chaptersCount / newTotal).coerceIn(0f, history.percent)
+        if (estimated != history.percent) {
             updateHistoryIfUnchanged(
                 history,
-                history.copy(percent = estimated, chaptersCount = newTotal),
+                history.copy(percent = estimated),
             )
         }
         return estimated

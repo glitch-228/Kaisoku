@@ -65,7 +65,7 @@ object UpscaleEffect {
 		isPowerSaveMode: Boolean,
 		fitScale: Float,
 		config: UpscaleConfig = UpscaleConfig(),
-	): Boolean = isSupported && isEnabled && !isPowerSaveMode && config.strength > 0 && fitScale > config.threshold
+	): Boolean = isSupported && isEnabled && !isPowerSaveMode && (config.strength > 0 || config.smoothingPasses > 0) && fitScale > config.threshold
 
 	fun passCount(scale: Float): Int = when {
 		scale >= 3f -> 4
@@ -122,10 +122,17 @@ object UpscaleEffect {
 		val passes = config.passes.takeIf { it > 0 } ?: passCount(scale)
 		val px = (scale / 2f).coerceIn(1f, 2.5f)
 		var effect: RenderEffect? = null
-		repeat(passes) {
+		repeat(if (config.strength > 0) passes else 0) {
 			val shader = RuntimeShader(AGSL)
 			shader.setFloatUniform("strength", config.strength / 100f)
 			shader.setFloatUniform("px", px)
+			val pass = RenderEffect.createRuntimeShaderEffect(shader, "src")
+			effect = effect?.let { RenderEffect.createChainEffect(pass, it) } ?: pass
+		}
+		repeat(config.smoothingPasses.coerceIn(0, 2)) {
+			val shader = RuntimeShader(SMOOTHING_AGSL)
+			// Screen-space sampling bounds GPU work even for very long source pages.
+			shader.setFloatUniform("px", px.coerceAtMost(1.5f))
 			val pass = RenderEffect.createRuntimeShaderEffect(shader, "src")
 			effect = effect?.let { RenderEffect.createChainEffect(pass, it) } ?: pass
 		}
@@ -133,6 +140,29 @@ object UpscaleEffect {
 	}.onFailure {
 		it.printStackTraceDebug()
 	}.getOrNull()
+
+	// Bilateral weights keep high-contrast lettering and panel borders sharp.
+	internal val SMOOTHING_AGSL = """
+		uniform shader src;
+		uniform float px;
+		float4 neighbor(float2 p, float3 center, inout float weightSum) {
+			float4 sample = float4(src.eval(p));
+			float3 difference = sample.rgb - center;
+			float weight = 0.25 * exp(-dot(difference, difference) * 80.0);
+			weightSum += weight;
+			return sample * weight;
+		}
+		half4 main(float2 p) {
+			float4 center = float4(src.eval(p));
+			float weightSum = 1.0;
+			float4 sum = center;
+			sum += neighbor(p + float2(px, 0.0), center.rgb, weightSum);
+			sum += neighbor(p - float2(px, 0.0), center.rgb, weightSum);
+			sum += neighbor(p + float2(0.0, px), center.rgb, weightSum);
+			sum += neighbor(p - float2(0.0, px), center.rgb, weightSum);
+			return half4(sum / weightSum);
+		}
+	""".trimIndent()
 
 	private val AGSL = """
 		uniform shader src;

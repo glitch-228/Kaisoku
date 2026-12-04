@@ -91,7 +91,7 @@ data class LibraryLink(
     companion object {
         const val PSE_STREAM = "http://vaemendis.net/opds-pse/stream"
         val CATALOG_TYPES = setOf("application/atom+xml", "application/opds+json")
-        val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif")
+        val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/jxl")
         val MANIFEST_TYPES = setOf("application/webpub+json", "application/divina+json", "application/opds-publication+json")
         private val DIRECT_ACQUISITION_RELS = setOf("acquisition", "download", "open-access",
             "http://opds-spec.org/acquisition", "http://opds-spec.org/acquisition/open-access")

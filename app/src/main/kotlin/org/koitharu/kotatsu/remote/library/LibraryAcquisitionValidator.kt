@@ -36,7 +36,7 @@ object LibraryAcquisitionValidator {
                         throw RemoteLibraryException("The encrypted EPUB directory has no reading package")
                     }
                 } else if (metadata.none { !it.isDirectory && it.name.substringAfterLast('.').lowercase(java.util.Locale.ROOT) in
-                        setOf("jpg", "jpeg", "png", "gif", "webp", "avif") }) {
+                        setOf("jpg", "jpeg", "png", "gif", "webp", "avif", "jxl") }) {
                     throw RemoteLibraryException("The encrypted CBZ directory has no supported pages")
                 }
                 // Actual content, authentication, DRM/layout and geometry are checked by the
@@ -76,7 +76,7 @@ object LibraryAcquisitionValidator {
                         throw LibraryUnsupportedException("The server advertised CBZ but returned EPUB; choose its EPUB acquisition")
                     }
                     val first = entries.firstOrNull { !it.isDirectory && it.name.substringAfterLast('.').lowercase(java.util.Locale.ROOT) in
-                        setOf("jpg", "jpeg", "png", "gif", "webp", "avif") }
+                        setOf("jpg", "jpeg", "png", "gif", "webp", "avif", "jxl") }
                         ?: throw RemoteLibraryException("The acquired CBZ contains no supported images")
                     archive.getInputStream(first).use { input ->
                         val prefix = ByteArray(16)
@@ -91,6 +91,7 @@ object LibraryAcquisitionValidator {
     }
 
     private fun isImage(bytes: ByteArray, size: Int): Boolean =
+        org.koitharu.kotatsu.core.image.ReaderImageHeader.detect(bytes, size) == org.koitharu.kotatsu.core.image.ReaderImageHeader.Format.JXL ||
         (size >= 3 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte()) ||
             (size >= 8 && bytes.copyOf(8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 13, 10, 26, 10))) ||
             (size >= 6 && bytes.copyOf(6).toString(Charsets.US_ASCII) in setOf("GIF87a", "GIF89a")) ||

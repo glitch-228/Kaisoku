@@ -150,6 +150,8 @@ interface AppModule {
                     }
                     add(SvgDecoder.Factory())
                     add(CbzFetcher.Factory())
+                    add(org.koitharu.kotatsu.core.image.PdfPageFetcher.Factory())
+                    add(org.koitharu.kotatsu.core.image.JxlImageDecoder.Factory())
                     add(AvifImageDecoder.Factory())
                     add(faviconFetcherFactory)
                     add(MangaPageKeyer())

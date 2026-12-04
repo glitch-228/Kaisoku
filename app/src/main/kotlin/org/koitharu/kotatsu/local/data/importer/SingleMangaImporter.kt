@@ -61,21 +61,14 @@ class SingleMangaImporter @Inject constructor(
         val name = (contentResolver.resolveName(uri) ?: throw IOException("Cannot fetch import name")).safeName()
         val pdf = hasPdfExtension(name) || isPdfUri(contentResolver, uri)
         val finalName = when {
-            pdf -> name.substringBeforeLast('.').ifBlank { "PDF" }
+            pdf -> if (hasPdfExtension(name)) name else "$name.pdf"
             hasRarComicExtension(name) -> name.substringBeforeLast('.') + ".cbz"
             hasZipExtension(name) || hasEpubExtension(name) -> name
             else -> throw UnsupportedFileException("Unsupported file $name")
         }
         return ImportTransaction.run(getOutputDir(), finalName, { staging ->
             when {
-                pdf -> File(staging, finalName).also { dir ->
-                    if (!dir.mkdir()) throw IOException("Cannot create PDF directory")
-                    renderPdf(uri) { index, bitmap ->
-                        File(dir, "%04d.jpg".format(java.util.Locale.ROOT, index + 1)).outputStream().use { out ->
-                            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) throw IOException("Cannot encode PDF page")
-                        }
-                    }
-                }
+                pdf -> File(staging, finalName).also { copyFile(uri, it) }
                 hasRarComicExtension(name) -> CbrImportTransaction.import(name, staging, copyInput = { copyFile(uri, it) })
                 else -> File(staging, name).also { copyFile(uri, it) }
             }
@@ -131,7 +124,7 @@ class SingleMangaImporter @Inject constructor(
 
     private suspend fun parseManga(file: File): LocalManga {
         val archives = org.koitharu.kotatsu.core.archive.ArchiveAccess.get(context)
-        if (file.isFile && archives.isSensitive(file)) {
+        if (file.isFile && !hasPdfExtension(file.name) && archives.isSensitive(file)) {
             // Import keeps ciphertext intact; a background service must never request/retain passwords.
             val entries = archives.entries(file)
             if (hasEpubExtension(file.name)) {

@@ -201,6 +201,8 @@ internal object RarToCbzConverter {
 			"bmp" -> startsWith(0x42, 0x4D)
 			"webp" -> length >= 12 && String(header, 0, 4, StandardCharsets.US_ASCII) == "RIFF" &&
 				String(header, 8, 4, StandardCharsets.US_ASCII) == "WEBP"
+			"jxl" -> (length >= 2 && header[0] == 0xff.toByte() && header[1] == 0x0a.toByte()) ||
+                (length >= 12 && header.copyOfRange(0, 12).contentEquals(byteArrayOf(0,0,0,12,0x4a,0x58,0x4c,0x20,0x0d,0x0a,0x87.toByte(),0x0a)))
 			"avif", "heic", "heif" -> length >= 12 && String(header, 4, 4, StandardCharsets.US_ASCII) == "ftyp"
 			"svg" -> String(header, 0, length, StandardCharsets.UTF_8)
 				.trimStart('\uFEFF', ' ', '\t', '\r', '\n')
@@ -238,7 +240,7 @@ internal object RarToCbzConverter {
 	}
 
 	private val SUPPORTED_IMAGE_EXTENSIONS = setOf(
-		"avif", "bmp", "gif", "heic", "heif", "jif", "jfif", "jpe", "jpeg", "jpg", "png", "svg", "webp",
+		"jxl", "avif", "bmp", "gif", "heic", "heif", "jif", "jfif", "jpe", "jpeg", "jpg", "png", "svg", "webp",
 	)
 }
 

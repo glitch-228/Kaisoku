@@ -5,6 +5,8 @@ import android.view.View
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.activityViewModels
 import androidx.viewbinding.ViewBinding
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import org.koitharu.kotatsu.core.prefs.ReaderAnimation
 import org.koitharu.kotatsu.core.ui.BaseFragment
 import org.koitharu.kotatsu.core.ui.widgets.ZoomControl
@@ -99,6 +101,21 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 
 	protected fun requireAdapter() = checkNotNull(readerAdapter) {
 		"Adapter was not created or already destroyed"
+	}
+
+	/** Keep cached chapter preloads from moving an anchor whose layout is still pending. */
+	protected suspend fun View.awaitReaderLayout() {
+		if (isLaidOut && !isLayoutRequested) return
+		suspendCancellableCoroutine<Unit> { continuation ->
+			val listener = object : View.OnLayoutChangeListener {
+				override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+					v.removeOnLayoutChangeListener(this)
+					if (continuation.isActive) continuation.resume(Unit)
+				}
+			}
+			addOnLayoutChangeListener(listener)
+			continuation.invokeOnCancellation { removeOnLayoutChangeListener(listener) }
+		}
 	}
 
 	protected fun isAnimationEnabled(): Boolean {

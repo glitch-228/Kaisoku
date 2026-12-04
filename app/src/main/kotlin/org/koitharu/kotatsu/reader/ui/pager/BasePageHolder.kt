@@ -382,7 +382,7 @@ abstract class BasePageHolder<B : ViewBinding>(
     final override fun onLowMemory() = onTrimMemory(TRIM_MEMORY_COMPLETE)
 
     protected open fun onStateChanged(state: PageState) {
-        bindingInfo.layoutError.isVisible = state is PageState.Error || (state is PageState.Hidden && !viewModel.removesHiddenPages)
+        bindingInfo.layoutError.isVisible = state is PageState.Error || state is PageState.Hidden
         bindingInfo.layoutProgress.isGone = state.isFinalState()
         val progress = (state as? PageState.Loading)?.progress ?: -1
         if (progress in 0..100) {
@@ -403,11 +403,11 @@ abstract class BasePageHolder<B : ViewBinding>(
             is PageState.Hidden -> {
                 // The page slot stays, so page numbers, chapter positions and saved progress do not move
                 // By default the list drops this page and nothing is shown; with the placeholder option
-                // its place stays, with a tap to show it
+                // its place stays, with a tap to show it. The all-hidden chapter fallback also stays recoverable.
                 bindingInfo.textViewError.setText(R.string.hidden_page_placeholder)
                 bindingInfo.buttonRetry.setText(R.string.hidden_page_show)
                 bindingInfo.buttonErrorDetails.isVisible = false
-                bindingInfo.layoutError.isVisible = !viewModel.removesHiddenPages
+                bindingInfo.layoutError.isVisible = true
                 bindingInfo.progressBar.hide()
                 ssiv.recycle()
             }

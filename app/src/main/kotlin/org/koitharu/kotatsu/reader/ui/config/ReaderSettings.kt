@@ -96,6 +96,7 @@ data class ReaderSettings(
             AppSettings.KEY_READER_OPTIMIZE,
             AppSettings.KEY_READER_ANIMATED_PAGES,
             AppSettings.KEY_READER_UPSCALE,
+            AppSettings.KEY_UPSCALE_SMOOTHING,
             AppSettings.KEY_UPSCALE_STRENGTH,
             AppSettings.KEY_UPSCALE_PASSES,
             AppSettings.KEY_UPSCALE_THRESHOLD,

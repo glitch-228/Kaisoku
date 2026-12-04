@@ -124,4 +124,5 @@
 		android:title="@string/create_shortcut"
 		app:showAsAction="never" />
 
+    <item android:id="@+id/action_search_genres" android:title="@string/search_selected_genres" app:showAsAction="never" />
 </menu>

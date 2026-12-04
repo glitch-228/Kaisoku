@@ -13,4 +13,5 @@
 		android:title="@string/disable_all"
 		app:showAsAction="never" />
 
+<item android:id="@+id/action_tap_presets" android:title="@string/tap_grid_presets" app:showAsAction="never" />
 </menu>

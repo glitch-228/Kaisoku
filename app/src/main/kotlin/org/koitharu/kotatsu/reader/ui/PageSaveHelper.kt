@@ -121,6 +121,7 @@ class PageSaveHelper @AssistedInject constructor(
     }
 
     private suspend fun getPageExtension(url: Uri, fileUri: Uri): String {
+        if (fileUri.scheme == "file+pdf") return "png"
         val name = requireNotNull(
             if (url.isZipUri()) {
                 url.fragment?.substringAfterLast(File.separatorChar)
@@ -173,6 +174,15 @@ class PageSaveHelper @AssistedInject constructor(
     }
 
     private fun getSource(uri: Uri): Source = when {
+        uri.scheme == "file+pdf" -> {
+            val (file, page) = org.koitharu.kotatsu.local.data.input.PdfPages.parseUri(uri)
+            val bitmap = org.koitharu.kotatsu.local.data.input.PdfPages.render(file, page, 2048, 2048)
+            try {
+                val bytes = java.io.ByteArrayOutputStream()
+                check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes))
+                bytes.toByteArray().inputStream().source()
+            } finally { bitmap.recycle() }
+        }
         uri.isFileUri() -> uri.toFile().source()
         uri.isZipUri() -> FileSystem.SYSTEM.openZip(uri.schemeSpecificPart.toPath())
             .source(requireNotNull(uri.fragment).toPath())

@@ -23,6 +23,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,70 +156,33 @@ class PageLoader @Inject constructor(
     }
 
     suspend fun decodeBitmap(uri: Uri): android.graphics.Bitmap = runInterruptible(Dispatchers.IO) {
-        if (ArchiveImageUris.isSensitive(context, uri)) org.koitharu.kotatsu.core.image.ArchiveBitmapDecoder.decode(context, uri)
+        if (uri.scheme == "file+pdf") {
+            val (file, index) = org.koitharu.kotatsu.local.data.input.PdfPages.parseUri(uri)
+            org.koitharu.kotatsu.local.data.input.PdfPages.render(file, index, 2048, 2048)
+        } else if (ArchiveImageUris.isSensitive(context, uri)) org.koitharu.kotatsu.core.image.ArchiveBitmapDecoder.decode(context, uri)
         else BitmapDecoderCompat.decode(uri.toFile())
     }
 
-    private val hashes = object : LinkedHashMap<String, Pair<String, Long>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, Long>>?) = size > HASH_CACHE_SIZE
-    }
+    private val hiddenFiles = HiddenPageFiles(context)
+    private val hiddenScanner = HiddenPageScanner(
+        hiddenPages, loaderScope + Dispatchers.IO, { settings.isHiddenPagesEnabled },
+        settings.observeChanges().filter { it == null || it == AppSettings.KEY_HIDDEN_PAGES ||
+            it == AppSettings.KEY_HIDDEN_PAGES_PLACEHOLDER }.map { Unit },
+        hiddenFiles::read,
+    )
 
-    private val hiddenIds = MutableStateFlow<Set<Long>>(emptySet())
-
-    /** Beta: ids of pages found to be exactly a hidden page. The reader leaves them out of its list. */
-    val hiddenPageIds: StateFlow<Set<Long>> = hiddenIds.asStateFlow()
-
-    /** Whether hidden pages are left out of the list (the default), or kept as a tap-to-show placeholder. */
+    /** Derived decisions only; original page identities and positions are never rewritten. */
+    val hiddenPageIds: StateFlow<Set<Long>> = hiddenScanner.ids
+    val hiddenPageChanges: StateFlow<Long> = hiddenScanner.changes
     val removesHiddenPages: Boolean get() = !settings.isHiddenPagesPlaceholder
 
-    /**
-     * Hidden pages (beta): whether this page's file is exactly one that was hidden, remembering the answer for the
-     * page. Protected archives are never read.
-     */
-    suspend fun checkHiddenPage(page: MangaPage, uri: Uri): Boolean {
-        if (!settings.isHiddenPagesEnabled || hiddenPages.isEmpty()) {
-            if (page.id in hiddenIds.value) hiddenIds.update { it - page.id }
-            return false
-        }
-        val (hash, size) = contentHash(uri) ?: return false
-        val isHidden = hiddenPages.contains(hash, size)
-        if (isHidden != (page.id in hiddenIds.value)) {
-            hiddenIds.update { if (isHidden) it + page.id else it - page.id }
-        }
-        return isHidden
+    suspend fun checkHiddenPage(page: MangaPage, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        if (uri.scheme == "file+pdf") return@withContext false
+        hiddenScanner.check(page.id, uri.toString())
     }
 
-    /** Remembers the page behind [uri] as hidden. @return false if its content could not be read */
-    suspend fun hidePage(page: MangaPage, uri: Uri, label: String): Boolean {
-        val (hash, size) = contentHash(uri) ?: return false
-        hiddenPages.add(HiddenPage(hash, size, System.currentTimeMillis(), label))
-        hiddenIds.update { it + page.id }
-        return true
-    }
-
-    /** Beta: forgets what was found, after pages were shown again. */
-    fun resetHiddenPages() {
-        hiddenIds.value = emptySet()
-    }
-
-    private suspend fun contentHash(uri: Uri): Pair<String, Long>? = runInterruptible(Dispatchers.IO) {
-        val key = uri.toString()
-        synchronized(hashes) { hashes[key] }?.let { return@runInterruptible it }
-        if (ArchiveImageUris.isSensitive(context, uri)) return@runInterruptible null
-        runCatching {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
-            var size = 0L
-            org.koitharu.kotatsu.core.image.ReaderImageInput(context, uri).read { stream ->
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                    size += count
-                }
-            }
-            (digest.digest().joinToString("") { "%02x".format(it) } to size).also { synchronized(hashes) { hashes[key] = it } }
-        }.getOrNull()
+    suspend fun hidePage(page: MangaPage, uri: Uri, label: String): Boolean = withContext(Dispatchers.IO) {
+        hiddenScanner.hide(page.id, uri.toString(), label)
     }
 
     fun isPrefetchApplicable(): Boolean {
@@ -338,6 +304,7 @@ class PageLoader @Inject constructor(
     }
 
     suspend fun invalidate(clearCache: Boolean) {
+        hiddenFiles.invalidate()
         tasks.clear()
         loaderScope.cancelChildrenAndJoin()
         if (clearCache) {
@@ -362,6 +329,7 @@ class PageLoader @Inject constructor(
         isPrefetch: Boolean,
     ): ProgressDeferred<Uri, Float> {
         val progress = MutableStateFlow(PROGRESS_UNDEFINED)
+        if (skipCache) hiddenFiles.invalidate()
         val deferred = loaderScope.async {
             counter.incrementAndGet()
             try {
@@ -420,6 +388,7 @@ class PageLoader @Inject constructor(
             }
         }
         val protectedUri = pageUrl.toUri()
+        if (protectedUri.scheme == "file+pdf") return@withPermit protectedUri
         if (runInterruptible(Dispatchers.IO) { ArchiveImageUris.isSensitive(context, protectedUri) }) {
             protectedUri.path?.let { protectedPaths += File(it).canonicalPath }
             return@withPermit runInterruptible(Dispatchers.IO) { ArchiveImageUris.resolve(context, protectedUri) }
@@ -514,7 +483,6 @@ class PageLoader @Inject constructor(
 
         private const val PROGRESS_UNDEFINED = -1f
         private const val PREFETCH_LIMIT_DEFAULT = 6
-        private const val HASH_CACHE_SIZE = 64
         private const val PREFETCH_MIN_RAM_MB = 80L
 
         private fun shouldValidateInkStoryCache(pageUrl: String, mangaSource: MangaSource): Boolean {
@@ -524,6 +492,7 @@ class PageLoader @Inject constructor(
 
         @Blocking
         private fun Uri.exists(): Boolean = when {
+            scheme == "file+pdf" -> path?.let { File(it).isFile } == true
             isFileUri() -> toFile().exists()
             isZipUri() -> {
                 val file = File(requireNotNull(schemeSpecificPart))
@@ -535,6 +504,7 @@ class PageLoader @Inject constructor(
 
         @Blocking
         private fun Uri.isTargetNotEmpty(): Boolean = when {
+            scheme == "file+pdf" -> path?.let { File(it).length() > 0L } == true
             isFileUri() -> toFile().isNotEmpty()
             isZipUri() -> {
                 val file = File(requireNotNull(schemeSpecificPart))

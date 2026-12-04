@@ -10,7 +10,7 @@ object EpubParser {
     private const val MAX_METADATA_BYTES = 2L * 1024 * 1024
     private const val MAX_TOTAL_CHAPTER_BYTES = 100L * 1024 * 1024
     const val MAX_CHAPTER_BYTES = 4L * 1024 * 1024
-    private val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/svg+xml")
+    private val IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/jxl", "image/svg+xml")
     private val FONT_OBFUSCATION = setOf("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")
 
     fun parse(archive: BookArchive): EpubBook {

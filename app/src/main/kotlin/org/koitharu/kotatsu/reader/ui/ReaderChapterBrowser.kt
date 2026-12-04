@@ -16,6 +16,10 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import android.view.ViewTreeObserver
+import kotlin.coroutines.resume
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.parser.MangaRepository
@@ -49,6 +53,9 @@ internal class ReaderChapterBrowser(
                         repositoryFactory.create(target.chapter.source).getChapterUrl(target.manga, target.chapter)
                     }
                 }
+                // Popup menus temporarily own window focus during their click callback.
+                // Wait for that handoff, while onPause still cancels a real departure.
+                if (!host.hasWindowFocus()) awaitReaderFocus()
                 if (!canOpen(request)) return@launch
                 if (url == null) {
                     Snackbar.make(host, R.string.reader_chapter_browser_unavailable, Snackbar.LENGTH_SHORT).show()
@@ -78,6 +85,25 @@ internal class ReaderChapterBrowser(
     override fun onDestroy(owner: LifecycleOwner) {
         resolution?.cancel()
         owner.lifecycle.removeObserver(this)
+    }
+
+    private suspend fun awaitReaderFocus() = withTimeoutOrNull(2_000) {
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val observer = host.viewTreeObserver
+            val listener = object : ViewTreeObserver.OnWindowFocusChangeListener {
+                override fun onWindowFocusChanged(hasFocus: Boolean) {
+                    if (hasFocus && continuation.isActive) {
+                        if (observer.isAlive) observer.removeOnWindowFocusChangeListener(this)
+                        continuation.resume(Unit)
+                    }
+                }
+            }
+            observer.addOnWindowFocusChangeListener(listener)
+            continuation.invokeOnCancellation {
+                if (observer.isAlive) observer.removeOnWindowFocusChangeListener(listener)
+            }
+            if (host.hasWindowFocus()) listener.onWindowFocusChanged(true)
+        }
     }
 
     private fun canOpen(request: ChapterBrowserRequest): Boolean = request.canOpen(

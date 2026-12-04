@@ -80,6 +80,8 @@ class ChipsView @JvmOverloads constructor(
 		chipStyle = ta.getResourceId(R.styleable.ChipsView_chipStyle, R.style.Widget_Kotatsu_Chip)
 		iconsVisible = ta.getBoolean(R.styleable.ChipsView_chipIconVisible, true)
 		ta.recycle()
+		// Generated child IDs can collide after process recreation. The model restores all chip state.
+		isSaveFromParentEnabled = false
 
 		if (isInEditMode) {
 			setChips(

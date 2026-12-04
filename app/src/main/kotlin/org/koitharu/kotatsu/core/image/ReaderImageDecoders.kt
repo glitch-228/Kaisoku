@@ -72,6 +72,10 @@ internal class ReaderRegionDecoder(
         check(!recycled && this.context == null) { "Reader decoder is already initialized or recycled" }
         this.context = context.applicationContext
         this.uri = uri
+        if (uri.scheme == "file+pdf") {
+            nativeDecoder?.recycle()
+            nativeDecoder = PdfRegionDecoder()
+        }
         val decoder = checkNotNull(nativeDecoder)
         val size = try {
             decoder.init(context, uri)
@@ -170,6 +174,7 @@ internal class ReaderBitmapDecoder(
 
     override fun decode(context: Context, uri: Uri, sampleSize: Int): Bitmap {
         require(sampleSize > 0)
+        if (uri.scheme == "file+pdf") return PdfRegionDecoder.decodeWhole(uri, sampleSize)
         return try {
             nativeDecoder.decode(context, uri, sampleSize)
         } catch (error: ImageDecodeException) {

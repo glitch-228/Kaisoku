@@ -82,7 +82,7 @@ class UpscalePreviewDialog : AppCompatDialogFragment(), android.content.SharedPr
 		b.textStatus.text = when {
 			!settings.isReaderUpscaleEnabled -> getString(R.string.disabled)
 			powerSave -> getString(R.string.upscale_power_save)
-			settings.readerUpscaleStrength == 0 -> getString(R.string.upscale_strength_value, 0)
+			settings.readerUpscaleStrength == 0 && settings.readerUpscaleSmoothingPasses == 0 -> getString(R.string.upscale_strength_value, 0)
 			else -> getString(R.string.upscale_threshold_value, settings.readerUpscaleThreshold.toString())
 		}
 		b.textStatus.isVisible = effect == null

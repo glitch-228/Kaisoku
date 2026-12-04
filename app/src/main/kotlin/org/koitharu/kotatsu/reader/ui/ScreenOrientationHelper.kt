@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.os.Bundle
 import android.os.Handler
 import android.provider.Settings
 import dagger.hilt.android.scopes.ActivityScoped
@@ -21,6 +22,8 @@ class ScreenOrientationHelper @Inject constructor(
 	private val activity: Activity,
 	private val settings: AppSettings,
 ) {
+
+	private var rotationLocked = false
 
 	val isAutoRotationEnabled: Boolean
 		get() = Settings.System.getInt(
@@ -40,20 +43,28 @@ class ScreenOrientationHelper @Inject constructor(
 		}
 
 	var isLocked: Boolean
-		get() = activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LOCKED
+		get() = rotationLocked
 		set(value) {
+			rotationLocked = value
 			activity.requestedOrientation = if (value) {
-				ActivityInfo.SCREEN_ORIENTATION_LOCKED
+				if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 			} else {
-				ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+				settings.readerScreenOrientation
 			}
 		}
 
-	fun applySettings() {
-		if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-			// https://developer.android.com/reference/android/R.attr.html#screenOrientation
-			activity.requestedOrientation = settings.readerScreenOrientation
+	fun applySettings(savedInstanceState: Bundle? = null) {
+		rotationLocked = savedInstanceState?.getBoolean(KEY_LOCKED, false) ?: false
+		activity.requestedOrientation = if (savedInstanceState?.containsKey(KEY_ORIENTATION) == true) {
+			savedInstanceState.getInt(KEY_ORIENTATION)
+		} else {
+			settings.readerScreenOrientation
 		}
+	}
+
+	fun saveInstanceState(outState: Bundle) {
+		outState.putBoolean(KEY_LOCKED, rotationLocked)
+		outState.putInt(KEY_ORIENTATION, activity.requestedOrientation)
 	}
 
 	fun observeAutoOrientation() = callbackFlow {
@@ -80,5 +91,9 @@ class ScreenOrientationHelper @Inject constructor(
 	} else {
 		isLandscape = !isLandscape
 		false
+	}
+	private companion object {
+		const val KEY_LOCKED = "reader.rotation.locked"
+		const val KEY_ORIENTATION = "reader.rotation.orientation"
 	}
 }

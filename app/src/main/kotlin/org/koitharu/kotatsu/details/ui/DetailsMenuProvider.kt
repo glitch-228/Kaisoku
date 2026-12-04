@@ -121,6 +121,7 @@ class DetailsMenuProvider(
                 R.string.archive_lock else R.string.archive_unlock_beta)
         }
         menu.findItem(R.id.action_archive_export).isVisible = archiveFile != null
+        menu.findItem(R.id.action_search_genres).isVisible = viewModel.supportsCombinedGenreSearch() && !protectedArchive
         val isFavourite = viewModel.favouriteCategories.value.isNotEmpty()
         menu.findItem(R.id.action_favourite).setIcon(
             if (isFavourite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
@@ -130,6 +131,21 @@ class DetailsMenuProvider(
     override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
         val manga = viewModel.getMangaOrNull() ?: return false
         when (menuItem.itemId) {
+            R.id.action_search_genres -> {
+                if (!viewModel.supportsCombinedGenreSearch()) return false
+                val tags = manga.tags.sortedBy { it.title }
+                val selected = linkedSetOf<Int>()
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                    .setTitle(R.string.search_selected_genres)
+                    .setMultiChoiceItems(tags.map { it.title }.toTypedArray(), BooleanArray(tags.size)) { _, index, checked ->
+                        if (checked) selected.add(index) else selected.remove(index)
+                    }.setPositiveButton(R.string.search) { _, _ ->
+                        if (selected.isNotEmpty() && viewModel.getMangaOrNull()?.id == manga.id) {
+                            router.openList(manga.source, org.koitharu.kotatsu.parsers.model.MangaListFilter(
+                                tags = selected.mapTo(linkedSetOf()) { tags[it] }), null)
+                        }
+                    }.setNegativeButton(android.R.string.cancel, null).show()
+            }
             R.id.action_share -> {
                 router.showShareDialog(manga)
             }

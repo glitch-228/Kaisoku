@@ -45,7 +45,6 @@
 
 		<ListPreference
 			android:defaultValue="0"
-			android:dialogMessage="@string/download_request_interval_info"
 			android:entries="@array/download_request_intervals"
 			android:entryValues="@array/download_request_interval_values"
 			android:key="downloads_request_interval"
@@ -54,7 +53,6 @@
 
 		<ListPreference
 			android:defaultValue="0"
-			android:dialogMessage="@string/download_chapter_delay_info"
 			android:entries="@array/download_chapter_delays"
 			android:entryValues="@array/download_chapter_delay_values"
 			android:key="downloads_chapter_delay"
@@ -63,12 +61,17 @@
 
 		<ListPreference
 			android:defaultValue="0"
-			android:dialogMessage="@string/download_chapter_concurrency_info"
 			android:entries="@array/download_chapter_concurrency_options"
 			android:entryValues="@array/download_chapter_concurrency_values"
 			android:key="downloads_chapter_concurrency"
 			android:title="@string/download_chapter_concurrency"
 			app:useSimpleSummaryProvider="true" />
+
+		<Preference android:persistent="false" android:selectable="false" android:summary="@string/download_request_interval_info" />
+
+		<Preference android:persistent="false" android:selectable="false" android:summary="@string/download_chapter_delay_info" />
+
+		<Preference android:persistent="false" android:selectable="false" android:summary="@string/download_chapter_concurrency_info" />
 
 		<Preference
 			android:persistent="false"

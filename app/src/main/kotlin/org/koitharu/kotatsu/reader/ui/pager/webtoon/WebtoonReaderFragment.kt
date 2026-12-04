@@ -263,6 +263,7 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
                 with(requireViewBinding().recyclerView) {
                     firstVisibleItemPosition = position
                     postRestoreScroll(this, position, restoreTarget, pendingState.scroll)
+                    awaitReaderLayout()
                 }
                 viewModel.onCurrentPageChanged(
                     position,

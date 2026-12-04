@@ -57,6 +57,7 @@ class UpscaleSettingsDialog : AppCompatDialogFragment() {
 			}
 		}
 		content.addView(slider)
+		val smoothing = MaterialButton(context)
 		val passes = MaterialButton(context)
 		val threshold = MaterialButton(context)
 		fun bind() {
@@ -64,6 +65,7 @@ class UpscaleSettingsDialog : AppCompatDialogFragment() {
 			strength.text = getString(R.string.upscale_strength_value, settings.readerUpscaleStrength)
 			passes.text = getString(R.string.upscale_passes_value,
 				if (settings.readerUpscalePasses == 0) getString(R.string.automatic) else settings.readerUpscalePasses.toString())
+			smoothing.text = getString(R.string.upscale_smoothing_value, settings.readerUpscaleSmoothingPasses)
 			threshold.text = getString(R.string.upscale_threshold_value, settings.readerUpscaleThreshold.toString())
 		}
 		passes.isEnabled = supported
@@ -85,6 +87,16 @@ class UpscaleSettingsDialog : AppCompatDialogFragment() {
 					dialog.dismiss()
 				}.show()
 		}
+		smoothing.isEnabled = supported
+		smoothing.setOnClickListener {
+			MaterialAlertDialogBuilder(context).setTitle(R.string.upscale_smoothing)
+				.setSingleChoiceItems(arrayOf(getString(R.string.disabled), "1", "2"), settings.readerUpscaleSmoothingPasses) { dialog, which ->
+					settings.readerUpscaleSmoothingPasses = which
+					bind()
+					dialog.dismiss()
+				}.show()
+		}
+		content.addView(smoothing)
 		content.addView(passes)
 		content.addView(threshold)
 		bind()
@@ -93,6 +105,7 @@ class UpscaleSettingsDialog : AppCompatDialogFragment() {
 			.setNeutralButton(R.string.reset, null).create().apply {
 				setOnShowListener {
 					getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+						settings.readerUpscaleSmoothingPasses = 0
 						settings.readerUpscaleStrength = 75
 						settings.readerUpscalePasses = 0
 						settings.readerUpscaleThreshold = 1.5f

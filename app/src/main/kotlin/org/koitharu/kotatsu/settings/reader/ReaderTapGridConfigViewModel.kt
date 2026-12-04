@@ -25,6 +25,10 @@ class ReaderTapGridConfigViewModel @Inject constructor(
 		.map { getData() }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyMap())
 
+    fun applyPreset(preset: TapGridSettings.TapGridPreset) {
+        launchJob(Dispatchers.Default) { tapGridSettings.applyPreset(preset) }
+    }
+
 	fun reset() {
 		launchJob(Dispatchers.Default) {
 			tapGridSettings.reset()

@@ -206,8 +206,8 @@ class ReaderViewModel @Inject constructor(
             }
         }
         launchJob(Dispatchers.Default) {
-            // A page found to be exactly a hidden one leaves the list, wherever the reader is in it
-            pageLoader.hiddenPageIds.drop(1).collect {
+            // A page verified as hidden leaves the list, wherever the reader is in it
+            pageLoader.hiddenPageChanges.drop(1).collect {
                 synchronized(contentStateLock) {
                     val pages = visibleSnapshot()
                     // Empty means a chapter switch is under way, and it brings its own pages and position
@@ -1007,6 +1007,10 @@ class ReaderViewModel @Inject constructor(
                             readerMode.value = mode
                             try {
                                 chaptersLoader.loadSingleChapter(newState.chapterId)
+                                val pages = chaptersLoader.getPages(newState.chapterId)
+                                if (pages.isNotEmpty() && newState.page !in pages.indices) {
+                                    readingState.value = newState.copy(page = 0, scroll = 0)
+                                }
                             } catch (e: Exception) {
                                 readingState.value = null // try next time
                                 exception = e.mergeWith(exception)
@@ -1015,13 +1019,8 @@ class ReaderViewModel @Inject constructor(
                         }
                         mangaDetails.value = details.filterChapters(selectedBranch.value)
 
-                        // save state
-                        if (!isIncognitoMode.firstNotNull() && sourceSwitchTarget.value == null) {
-                            readingState.value?.let {
-                                val percent = computePercent(it.chapterId, it.page)
-                                historyUpdateUseCase.invokeAsync(manga, it, percent).join()
-                            }
-                        }
+                        // Visible-page callbacks persist progress. Resolving/loading a resume target
+                        // alone must not replace stored history when the reader never displays it.
                         notifyStateChanged()
                         replaceContent(ReaderContent(visibleSnapshot(), readingState.value))
                     }
@@ -1080,6 +1079,7 @@ class ReaderViewModel @Inject constructor(
                         if (state != null && isIncognitoMode.value == false) {
                             historyUpdateUseCase(manga, state, computePercent(state.chapterId, state.page))
                         }
+                        statsCollector.pauseAndAwait(manga.id)
                     },
                     migrate = { sourceSwitchUseCase(manga, candidate) { migrated = it } },
                 )
@@ -1088,6 +1088,11 @@ class ReaderViewModel @Inject constructor(
                 val replacement = migrated
                 if (replacement == null) {
                     sourceSwitchTarget.value = null
+                    synchronized(contentStateLock) {
+                        if (lifecycleStateGuard.canCommitUiState() && isIncognitoMode.value == false) {
+                            readingState.value?.let { statsCollector.onStateChanged(manga.id, it) }
+                        }
+                    }
                     throw e
                 }
                 // The DB commit already moved history. A later cancellation/remote failure must

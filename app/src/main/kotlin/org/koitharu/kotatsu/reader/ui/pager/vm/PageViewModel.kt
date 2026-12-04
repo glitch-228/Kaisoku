@@ -57,6 +57,9 @@ class PageViewModel(
 
     fun onBind(page: MangaPage) {
         boundPage = page
+        loadedUri = null
+        cachedBounds = null
+        state.value = PageState.Empty
         showHiddenAnyway = false
         observeHiddenPages()
         val prevJob = job
@@ -102,7 +105,16 @@ class PageViewModel(
     fun showHiddenPage() {
         val page = boundPage ?: return
         showHiddenAnyway = true
-        retry(page, isFromUser = false)
+        reloadHiddenPage(page)
+    }
+
+    private fun reloadHiddenPage(page: MangaPage) {
+        val uri = loadedUri
+        val previous = job
+        job = scope.launch(Dispatchers.Default) {
+            previous?.cancelAndJoin()
+            if (boundPage == page) doLoad(page, force = false, cachedUri = uri)
+        }
     }
 
     /** Beta: hiding or showing pages again takes effect on the page already open, not only on the next one. */
@@ -116,7 +128,7 @@ class PageViewModel(
                 if (isHidden && (current is PageState.Loaded || current is PageState.Shown)) {
                     state.value = PageState.Hidden
                 } else if (!isHidden && current is PageState.Hidden) {
-                    retry(page, isFromUser = false)
+                    reloadHiddenPage(page)
                 }
             }
         }
@@ -194,27 +206,32 @@ class PageViewModel(
     }
 
     @WorkerThread
-    private suspend fun doLoad(data: MangaPage, force: Boolean) = coroutineScope {
+    private suspend fun doLoad(data: MangaPage, force: Boolean, cachedUri: Uri? = null) = coroutineScope {
         state.value = PageState.Loading(null, -1)
         val previewJob = launch {
+            if (cachedUri != null) return@launch
             val preview = loader.loadPreview(data) ?: return@launch
             state.update {
                 if (it is PageState.Loading) it.copy(preview = preview) else it
             }
         }
         try {
-            val task = loader.loadPageAsync(data, force)
-            val progressObserver = observeProgress(this, task.progressAsFlow())
-            val uri = task.await()
-            progressObserver.cancelAndJoin()
+            val uri = cachedUri ?: run {
+                val task = loader.loadPageAsync(data, force)
+                val progressObserver = observeProgress(this, task.progressAsFlow())
+                task.await().also { progressObserver.cancelAndJoin() }
+            }
+            if (boundPage != data) return@coroutineScope
             previewJob.cancel()
             loadedUri = uri
             if (!showHiddenAnyway && loader.checkHiddenPage(data, uri)) {
+                if (boundPage != data) return@coroutineScope
                 state.value = PageState.Hidden
                 return@coroutineScope
             }
+            if (boundPage != data) return@coroutineScope
             // Keep content metadata when playback is off, so toggling reuses this downloaded file.
-            val isAnimated = isAnimationSupported &&
+            val isAnimated = uri.scheme != "file+pdf" && isAnimationSupported &&
                 runInterruptible(Dispatchers.IO) { AnimatedImageDetector.isAnimated(uri) }
             cachedBounds = if (!isAnimated && settingsProducer.value.isPagesCropEnabled(isWebtoon)) {
                 loader.getTrimmedBounds(uri)

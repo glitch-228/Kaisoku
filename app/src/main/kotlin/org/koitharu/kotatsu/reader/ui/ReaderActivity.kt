@@ -186,6 +186,7 @@ class ReaderActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         super.onCreate(savedInstanceState)
+        screenOrientationHelper.applySettings(savedInstanceState)
         ContextCompat.registerReceiver(
             this,
             powerSaveReceiver,
@@ -225,7 +226,6 @@ class ReaderActivity :
         viewBinding.actionsView.listener = this
         viewBinding.buttonTimer?.setOnClickListener(this)
         idlingDetector.bindToLifecycle(this)
-        screenOrientationHelper.applySettings()
         applyReaderBarsAppearance()
         settings.subscribe(readerBarsPrefListener)
         lifecycleScope.launch {
@@ -421,7 +421,10 @@ class ReaderActivity :
         viewModel.isZoomControlsEnabled.observe(this) {
             viewBinding.zoomControl.isVisible = it
         }
-        addMenuProvider(ReaderMenuProvider({ chapterBrowser.isAvailable }, chapterBrowser::open))
+        addMenuProvider(ReaderMenuProvider({ chapterBrowser.isAvailable }, chapterBrowser::open,
+            { viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true }, {
+                PdfToolsDialog().show(supportFragmentManager, "pdf-tools")
+            }))
 
         observeWindowLayout()
 
@@ -909,6 +912,11 @@ class ReaderActivity :
         } else {
             viewBinding.timerControl.showOrHide()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        screenOrientationHelper.saveInstanceState(outState)
+        super.onSaveInstanceState(outState)
     }
 
     override fun toggleScreenOrientation() {

@@ -24,6 +24,7 @@ import org.koitharu.kotatsu.core.util.ext.getThemeDrawable
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivityReaderTapActionsBinding
+import org.koitharu.kotatsu.reader.data.TapGridSettings
 import org.koitharu.kotatsu.reader.domain.TapGridArea
 import org.koitharu.kotatsu.reader.ui.tapgrid.TapAction
 import java.util.EnumMap
@@ -77,6 +78,18 @@ class ReaderTapGridConfigActivity : BaseActivity<ActivityReaderTapActionsBinding
 
 	override fun onOptionsItemSelected(item: MenuItem): Boolean {
 		return when (item.itemId) {
+            R.id.action_tap_presets -> {
+                val presets = TapGridSettings.TapGridPreset.entries
+                MaterialAlertDialogBuilder(this).setTitle(R.string.tap_grid_presets)
+                    .setItems(arrayOf(getString(R.string.tap_grid_preset_ltr), getString(R.string.right_to_left),
+                        getString(R.string.tap_grid_preset_webtoon))) { _, which ->
+                        MaterialAlertDialogBuilder(this).setTitle(R.string.tap_grid_presets)
+                            .setMessage(R.string.config_reset_confirm)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.apply) { _, _ -> viewModel.applyPreset(presets[which]) }.show()
+                    }.show()
+                true
+            }
 			R.id.action_reset -> {
 				confirmReset()
 				true

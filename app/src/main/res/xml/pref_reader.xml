@@ -431,4 +431,6 @@
         <Preference android:key="archive_lock_all" android:persistent="false" android:title="@string/archive_lock_all" />
     </PreferenceCategory>
 
+    <SwitchPreferenceCompat android:key="reader_smart_resume" android:defaultValue="false"
+        android:title="@string/smart_resume" android:summary="@string/smart_resume_summary" />
 </PreferenceScreen>

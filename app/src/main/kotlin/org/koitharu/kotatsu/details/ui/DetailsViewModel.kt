@@ -33,11 +33,13 @@ import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.BookmarksRepository
 import org.koitharu.kotatsu.core.model.getPreferredBranch
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.MetadataRefreshSettings
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import org.koitharu.kotatsu.core.parser.hasChapterText
 import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.prefs.TriStateOption
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
@@ -91,6 +93,7 @@ class DetailsViewModel @Inject constructor(
     statsRepository: StatsRepository,
     private val metadataRefreshSettings: MetadataRefreshSettings,
     private val mangaDataRepository: MangaDataRepository,
+    private val readerRepositoryFactory: org.koitharu.kotatsu.core.parser.MangaRepository.Factory,
 ) : ChaptersPagesViewModel(
     appContext = context,
     settings = settings,
@@ -240,6 +243,52 @@ class DetailsViewModel @Inject constructor(
             )
         }.sortedWith(BranchComparator())
     }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyList())
+
+    suspend fun canRecoverReadingChapter(manga: Manga): Boolean {
+        val history = historyRepository.getOne(manga) ?: return true
+        return manga.chapters.orEmpty().any { it.id == history.chapterId }
+    }
+
+    fun supportsCombinedGenreSearch(): Boolean = getMangaOrNull()?.let { title ->
+        title.tags.size > 1 && readerRepositoryFactory.create(title.source).filterCapabilities.isMultipleTagsSupported
+    } == true
+
+    suspend fun smartResumeTarget(): Pair<Manga, ReaderState>? {
+        if (!settings.isSmartResumeEnabled || historyInfo.value.isIncognitoMode) return null
+        val seed = getMangaOrNull() ?: return null
+        val previous = history.value ?: return null
+        val branch = selectedBranchValue
+        if (seed.isLocal || readerRepositoryFactory.isMetadataRefreshPaused(seed)) return null
+        val reverse = isReadingOrderReversed.value
+        return kotlinx.coroutines.withTimeoutOrNull(6_000) {
+            runCatchingCancellable {
+                val fresh = readerRepositoryFactory.create(seed.source).refreshDetails(seed)
+                if (history.value != previous || selectedBranchValue != branch ||
+                    isReadingOrderReversed.value != reverse || getMangaOrNull()?.id != seed.id) return@runCatchingCancellable null
+                val chapters = fresh.chapters.orEmpty().filter { it.branch == branch }
+                    .let { if (reverse) it.asReversed() else it }
+                val exact = historyRepository.chapterReads.snapshot(seed.id).takeIf { it.isActive }
+                val readIds = exact?.readIds(chapters)
+                val oldLast = chapters.getOrNull(previous.chaptersCount - 1)
+                    ?.takeIf { it.id == previous.chapterId && chapters.size > previous.chaptersCount }
+                val verifiedEnd = if (exact == null && previous.percent != 1f && oldLast != null) {
+                    val repository = readerRepositoryFactory.create(oldLast.source)
+                    val isText = oldLast.source.hasChapterText() ||
+                        repository is org.koitharu.kotatsu.core.parser.ChapterTextRepository
+                    val count = if (isText) null else repository.getPages(fresh, oldLast).size
+                    org.koitharu.kotatsu.reader.domain.smartResumeAtSavedEnd(previous, count, isText)
+                } else false
+                val target = org.koitharu.kotatsu.reader.domain.smartResumeChapter(
+                    previous, chapters, readIds, verifiedEnd,
+                ) ?: return@runCatchingCancellable null
+                if (!settings.isSmartResumeEnabled || historyRepository.getOne(seed) != previous ||
+                    selectedBranchValue != branch || isReadingOrderReversed.value != reverse ||
+                    historyRepository.chapterReads.snapshot(seed.id).takeIf { it.isActive } != exact ||
+                    getMangaOrNull()?.id != seed.id) return@runCatchingCancellable null
+                fresh to ReaderState(target.id, 0, 0)
+            }.getOrNull()
+        }
+    }
 
     val selectedBranchValue: String?
         get() = selectedBranch.value
