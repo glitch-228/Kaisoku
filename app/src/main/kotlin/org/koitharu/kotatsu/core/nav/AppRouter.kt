@@ -56,6 +56,7 @@ import org.koitharu.kotatsu.core.prefs.TriStateOption
 import org.koitharu.kotatsu.core.ui.dialog.BigButtonsAlertDialog
 import org.koitharu.kotatsu.core.ui.dialog.ErrorDetailsDialog
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
+import org.koitharu.kotatsu.core.util.ext.copyToClipboard
 import org.koitharu.kotatsu.core.util.ext.connectivityManager
 import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.core.util.ext.getThemeDrawable
@@ -551,14 +552,18 @@ class AppRouter private constructor(
                 arrayOf(
                     context.getString(R.string.link_to_manga_in_app),
                     context.getString(R.string.link_to_manga_on_s, manga.source.getTitle(context)),
+                    context.getString(R.string.copy_source_link),
+                    context.getString(R.string.copy_kaisoku_link),
                 ),
             ) { _, which ->
                 val link = when (which) {
                     0 -> manga.appUrl.toString()
                     1 -> manga.publicUrl
+                    2 -> manga.publicUrl
+                    3 -> manga.appUrl.toString()
                     else -> return@setItems
                 }
-                shareLink(link, manga.title)
+                if (which >= 2) context.copyToClipboard(manga.title, link) else shareLink(link, manga.title)
             }
             setNegativeButton(android.R.string.cancel, null)
             setCancelable(true)

@@ -16,6 +16,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.koitharu.kotatsu.parsers.util.longHashCode
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
@@ -78,6 +80,7 @@ class BrowserSourceActivity : AppCompatActivity() {
     // Metadata extracted from the current page (og: tags)
     private var currentPageTitle: String = ""
     private var currentPageCover: String? = null
+    private var currentPageDescription: String? = null
 
     private val webViewBackCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
@@ -213,6 +216,9 @@ class BrowserSourceActivity : AppCompatActivity() {
                     binding.urlBar.setText(it)
                     BrowserSourceChapterDetector.resetForPage(it)
                 }
+                currentPageTitle = ""
+                currentPageCover = null
+                currentPageDescription = null
                 binding.progressBar.isVisible = true
                 updateNavButtons()
                 binding.fabOpenReader.hide()
@@ -241,7 +247,9 @@ class BrowserSourceActivity : AppCompatActivity() {
                     }
 
                     view.evaluateJavascript(BrowserSourceChapterDetector.GET_PAGE_META_JS) { json ->
-                        val (title, coverUrl, _) = BrowserSourceChapterDetector.parseMetaJson(json)
+                        if (isFinishing || isDestroyed || binding.webView.url != pageUrl) return@evaluateJavascript
+                        val (title, coverUrl, description) = BrowserSourceChapterDetector.parseMetaJson(json)
+                        currentPageDescription = description.takeIf { it.isNotBlank() }
                         currentPageTitle = title.ifBlank { view.title ?: "" }
                         currentPageCover = coverUrl.takeIf { it.isNotEmpty() }
                     }
@@ -270,14 +278,35 @@ class BrowserSourceActivity : AppCompatActivity() {
 
     private fun setupFabs() {
         binding.fabOpenReader.setOnClickListener { openInNativeReader() }
-        binding.fabAddToLibrary.setOnClickListener {
-            binding.fabAddToLibrary.hide()
-            Snackbar.make(
-                binding.webView,
-                getString(R.string.browser_source_already_added_hint),
-                Snackbar.LENGTH_SHORT
-            ).show()
-        }
+        binding.fabAddToLibrary.setOnClickListener { showTitleActions() }
+    }
+
+    private fun showTitleActions() {
+        val url = binding.webView.url ?: return
+        if (!BrowserSourceChapterDetector.isDetailUrl(url)) return
+        val source = customSourcesRepository.findById(sourceId)?.let(::CustomMangaSource) ?: return
+        val uri = android.net.Uri.parse(url)
+        val site = android.net.Uri.parse(baseUrl)
+        if (uri.scheme !in setOf("http", "https") || !uri.host.equals(site.host, ignoreCase = true)) return
+        // Explicit actions use this exact edition URL; title resemblance cannot create a link.
+        val manga = Manga(
+            id = "${source.name}:$url".longHashCode(),
+            title = currentPageTitle.ifBlank { binding.webView.title ?: sourceName },
+            altTitles = emptySet(), url = url, publicUrl = url, rating = -1f,
+            contentRating = null, coverUrl = currentPageCover, tags = emptySet(), state = null,
+            authors = emptySet(), largeCoverUrl = currentPageCover, description = currentPageDescription,
+            chapters = null, source = source,
+        )
+        MaterialAlertDialogBuilder(this).setTitle(manga.title)
+            .setItems(arrayOf(getString(R.string.browser_title_details), getString(R.string.add_to_favourites),
+                getString(R.string.browser_title_track))) { _, which ->
+                if (binding.webView.url != url || isFinishing || isDestroyed) return@setItems
+                when (which) {
+                    0 -> router.openDetails(manga)
+                    1 -> router.showFavoriteDialog(manga)
+                    2 -> router.showScrobblingSelectorSheet(manga, null)
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun maybeShowOpenReaderFab() {
