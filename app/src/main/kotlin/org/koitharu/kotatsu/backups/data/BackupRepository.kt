@@ -309,8 +309,9 @@ class BackupRepository @Inject constructor(
                         getBookmarksDao().upsert(it.bookmarks.map { b -> b.toEntity() })
                     }
 
-                    BackupSection.SOURCES -> input.readJsonArray<SourceBackup>(serializer()).restoreToDb {
-                        getSourcesDao().upsert(it.toEntity())
+                    BackupSection.SOURCES -> CompositeResult.EMPTY + runCatchingCancellable {
+                        restoreSourceSelection(database, input.readJsonArray<SourceBackup>(serializer()),
+                            !isMerge || BackupSection.SOURCES in replaceSections)
                     }
 
                     BackupSection.SCROBBLING -> input.readJsonArray<ScrobblingBackup>(serializer()).restoreToDb {
