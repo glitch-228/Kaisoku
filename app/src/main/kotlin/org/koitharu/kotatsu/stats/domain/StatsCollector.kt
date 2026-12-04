@@ -25,6 +25,7 @@ class StatsCollector @Inject constructor(
 	private val db: MangaDatabase,
 	private val settings: AppSettings,
 	lifecycle: ViewModelLifecycle,
+	private val writes: StatisticsWriteCoordinator = StatisticsWriteCoordinator(),
 ) {
 
 	private val viewModelScope = RetainedLifecycleCoroutineScope(lifecycle)
@@ -62,6 +63,15 @@ class StatsCollector @Inject constructor(
 		}
 	}
 
+	/** Drain outgoing writes before source migration, so a later lifecycle pause cannot restore them. */
+	suspend fun pauseAndAwait(mangaId: Long) {
+		val pending = synchronized(this) {
+			onPause(mangaId)
+			lastCommit
+		}
+		pending?.join()
+	}
+
 	@OptIn(DelicateCoroutinesApi::class)
 	private fun commit(entity: StatsEntity, historyUpdate: Job?) {
 		val previousCommit = lastCommit
@@ -78,6 +88,7 @@ class StatsCollector @Inject constructor(
 				e.printStackTraceDebug()
 			}
 		}
+		writes.register(entity.mangaId, checkNotNull(lastCommit))
 	}
 
 	private data class Entry(

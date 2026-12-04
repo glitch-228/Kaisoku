@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.MapColumn
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
@@ -37,6 +38,35 @@ abstract class StatsDao {
 
 	@Upsert
 	abstract suspend fun upsert(entity: StatsEntity)
+
+	/** Preserve sessions even when the source/edition identity merge deliberately retains the old title. */
+	@Transaction
+	open suspend fun move(oldMangaId: Long, newMangaId: Long) {
+		if (oldMangaId == newMangaId) return
+		mergeOverlappingSessions(oldMangaId, newMangaId)
+		copySessions(oldMangaId, newMangaId)
+		deleteSessions(oldMangaId)
+	}
+
+	// Equal timestamps can be a replicated session: summing would manufacture reading credit.
+	@Query("""
+		UPDATE stats SET
+			duration = MAX(duration, COALESCE((SELECT s.duration FROM stats s
+				WHERE s.manga_id = :oldMangaId AND s.started_at = stats.started_at), duration)),
+			pages = MAX(pages, COALESCE((SELECT s.pages FROM stats s
+				WHERE s.manga_id = :oldMangaId AND s.started_at = stats.started_at), pages))
+		WHERE manga_id = :newMangaId
+	""")
+	protected abstract suspend fun mergeOverlappingSessions(oldMangaId: Long, newMangaId: Long)
+
+	@Query("""
+		INSERT OR IGNORE INTO stats(manga_id, started_at, duration, pages)
+		SELECT :newMangaId, started_at, duration, pages FROM stats WHERE manga_id = :oldMangaId
+	""")
+	protected abstract suspend fun copySessions(oldMangaId: Long, newMangaId: Long)
+
+	@Query("DELETE FROM stats WHERE manga_id = :mangaId")
+	protected abstract suspend fun deleteSessions(mangaId: Long)
 
 	suspend fun getDurationStats(
 		fromDate: Long,
