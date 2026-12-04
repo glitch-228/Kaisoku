@@ -74,6 +74,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private var timeText = timeFormat.format(LocalTime.now())
 	private var batteryText = ""
 	private var isBatteryCharging = false
+	private var state: ReaderUiState? = null
 	private var text: String = ""
 	private var prevTextHeight: Int = 0
 
@@ -93,6 +94,20 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		set(value) {
 			field = value
 			invalidate()
+		}
+
+	var isScrollProgressVisible: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			update(state)
+		}
+
+	var isMangaProgressVisible: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			update(state)
 		}
 
 	init {
@@ -244,6 +259,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 
 	@SuppressLint("StringFormatMatches")
 	fun update(state: ReaderUiState?) {
+		this.state = state
 		text = if (state != null) {
 			buildString {
 				append(context.getString(
@@ -253,11 +269,11 @@ class ReaderInfoBarView @JvmOverloads constructor(
 					state.currentPage + 1,
 					state.totalPages,
 				))
-				if (state.percent in 0f..1f) {
+				if (isMangaProgressVisible && state.percent in 0f..1f) {
 					append("     ")
 					append(context.getString(R.string.percent_string_pattern, (state.percent * 100).format()))
 				}
-				if (state.scrollProgress in 0f..1f) {
+				if (isScrollProgressVisible && state.scrollProgress in 0f..1f) {
 					append("  ↕")
 					append((state.scrollProgress * 100).toInt())
 					append('%')

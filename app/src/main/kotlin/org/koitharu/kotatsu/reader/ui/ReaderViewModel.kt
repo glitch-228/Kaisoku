@@ -263,6 +263,18 @@ class ReaderViewModel @Inject constructor(
         valueProducer = { isReaderBarTransparent },
     )
 
+    val isScrollProgressVisible = settings.observeAsStateFlow(
+        scope = viewModelScope + Dispatchers.Default,
+        key = AppSettings.KEY_READER_BAR_SCROLL_PROGRESS,
+        valueProducer = { isReaderScrollProgressVisible },
+    )
+
+    val isMangaProgressVisible = settings.observeAsStateFlow(
+        scope = viewModelScope + Dispatchers.Default,
+        key = AppSettings.KEY_READER_BAR_MANGA_PROGRESS,
+        valueProducer = { isReaderMangaProgressVisible },
+    )
+
     val isKeepScreenOnEnabled = settings.observeAsStateFlow(
         scope = viewModelScope + Dispatchers.Default,
         key = AppSettings.KEY_READER_SCREEN_ON,

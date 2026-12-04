@@ -408,6 +408,8 @@ class ReaderActivity :
         viewModel.isKeepScreenOnEnabled.observe(this, this::setKeepScreenOn)
         viewModel.isInfoBarTransparent.observe(this) { viewBinding.infoBar.drawBackground = !it }
         viewModel.isInfoBarEnabled.observe(this, ::onReaderBarChanged)
+        viewModel.isScrollProgressVisible.observe(this) { viewBinding.infoBar.isScrollProgressVisible = it }
+        viewModel.isMangaProgressVisible.observe(this) { viewBinding.infoBar.isMangaProgressVisible = it }
         viewModel.isBookmarkAdded.observe(this, MenuInvalidator(this))
         viewModel.onAskNsfwIncognito.observeEvent(this) { askForIncognitoMode() }
         viewModel.onShowToast.observeEvent(this) { msgId ->

@@ -398,6 +398,8 @@ class NovelReaderActivity :
         val ratio = anchor?.second ?: viewBinding.readerView.getProgressRatio()
         viewBinding.actionsView.setSliderValue(page, count)
         viewBinding.actionsView.isSliderEnabled = count > 1
+        viewBinding.infoBar.isScrollProgressVisible = settings.isReaderScrollProgressVisible
+        viewBinding.infoBar.isMangaProgressVisible = settings.isReaderMangaProgressVisible
         viewBinding.infoBar.update(org.koitharu.kotatsu.reader.ui.pager.ReaderUiState(
             mangaName = viewModel.manga.value?.title,
             chapter = chapter, chapterIndex = index, chaptersTotal = viewModel.chapters.value.size,

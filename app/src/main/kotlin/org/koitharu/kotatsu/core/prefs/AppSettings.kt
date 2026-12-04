@@ -868,6 +868,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     val isReaderBarTransparent: Boolean
         get() = prefs.getBoolean(KEY_READER_BAR_TRANSPARENT, true)
 
+    val isReaderScrollProgressVisible: Boolean
+        get() = prefs.getBoolean(KEY_READER_BAR_SCROLL_PROGRESS, true)
+
+    val isReaderMangaProgressVisible: Boolean
+        get() = prefs.getBoolean(KEY_READER_BAR_MANGA_PROGRESS, true)
+
     /** Reader top bar opacity, 50–100; 100 = opaque, 50 = ~50% see-through. */
     val readerTopBarOpacity: Int
         get() = prefs.getInt(KEY_READER_TOP_BAR_OPACITY, 50).coerceIn(50, 100)
@@ -1416,6 +1422,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_READER_MULTITASK = "reader_multitask"
         const val KEY_READER_BAR = "reader_bar"
         const val KEY_READER_BAR_TRANSPARENT = "reader_bar_transparent"
+        const val KEY_READER_BAR_SCROLL_PROGRESS = "reader_bar_scroll_progress"
+        const val KEY_READER_BAR_MANGA_PROGRESS = "reader_bar_manga_progress"
         const val KEY_READER_TOP_BAR_OPACITY = "reader_top_bar_opacity"
         const val KEY_READER_BOTTOM_BAR_OPACITY = "reader_bottom_bar_opacity"
         const val KEY_READER_FLOAT_BAR = "reader_float_bar"
