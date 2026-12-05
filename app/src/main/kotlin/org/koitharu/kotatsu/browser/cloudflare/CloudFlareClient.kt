@@ -5,23 +5,16 @@ import android.webkit.WebView
 import org.koitharu.kotatsu.browser.BrowserClient
 import org.koitharu.kotatsu.core.network.cookies.MutableCookieJar
 import org.koitharu.kotatsu.core.network.webview.adblock.AdBlock
-import org.koitharu.kotatsu.parsers.network.CloudFlareHelper
-
-private const val LOOP_COUNTER = 3
 
 open class CloudFlareClient(
-	private val cookieJar: MutableCookieJar,
+	@Suppress("UNUSED_PARAMETER") cookieJar: MutableCookieJar,
 	private val callback: CloudFlareCallback,
 	adBlock: AdBlock,
-	private val targetUrl: String,
+	@Suppress("UNUSED_PARAMETER") targetUrl: String,
 ) : BrowserClient(callback, adBlock) {
-
-	private val oldClearance = getClearance()
-	private var counter = 0
 
 	override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
 		super.onPageStarted(view, url, favicon)
-		checkClearance()
 	}
 
 	override fun onPageCommitVisible(view: WebView, url: String) {
@@ -34,22 +27,5 @@ open class CloudFlareClient(
 		callback.onPageLoaded()
 	}
 
-	fun reset() {
-		counter = 0
-	}
-
-	private fun checkClearance() {
-		val clearance = getClearance()
-		if (clearance != null && clearance != oldClearance) {
-			callback.onCheckPassed()
-		} else {
-			counter++
-			if (counter >= LOOP_COUNTER) {
-				reset()
-				callback.onLoopDetected()
-			}
-		}
-	}
-
-	private fun getClearance() = CloudFlareHelper.getClearanceCookie(cookieJar, targetUrl)
+	fun reset() = Unit // Completion is checked asynchronously by the activity, never in WebView callbacks.
 }

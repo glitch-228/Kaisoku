@@ -7,7 +7,6 @@ import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.WindowManager
-import android.webkit.CookieManager
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
@@ -21,6 +20,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.yield
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -45,6 +47,7 @@ import org.koitharu.kotatsu.parsers.util.ifNullOrEmpty
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.core.network.webview.clearanceConfiguration
 import org.koitharu.kotatsu.core.network.webview.hasExplicitUserAgent
+import org.koitharu.kotatsu.core.network.webview.BrowserCookiePersistence
 import javax.inject.Inject
 import kotlin.coroutines.resume
 
@@ -67,6 +70,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 	private var isHiddenPresentation = false
 	private var lastChallengeState: String? = null
 	private var autoSolveAttempted = false
+	private val resolveChecks = Channel<Unit>(Channel.CONFLATED)
 
 	@Inject
 	lateinit var cookieJar: MutableCookieJar
@@ -102,7 +106,6 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 			finishAfterTransition()
 			return
 		}
-		clearanceAtLaunch = CloudFlareHelper.getClearanceCookie(cookieJar, url)
 		clearanceRepository = repository
 		clearanceConfiguration = repository?.clearanceConfiguration()
 		if (repository != null && !repository.hasExplicitUserAgent()) {
@@ -123,6 +126,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		viewBinding.webView.webViewClient = cfClient
 
 		lifecycleScope.launch {
+			clearanceAtLaunch = withContext(Dispatchers.IO) { CloudFlareHelper.getClearanceCookie(cookieJar, url) }
 			try {
 				proxyProvider.applyWebViewConfig()
 			} catch (e: Exception) {
@@ -132,7 +136,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				if (isAutoResolve && autoRecreateCount == 0) {
 					url.toHttpUrlOrNull()?.let {
 						clearRejectedClearance(it)
-						CookieManager.getInstance().flush()
+						BrowserCookiePersistence.flush()
 						Log.d(TAG, "Removed rejected clearance before automatic challenge")
 					}
 				}
@@ -140,10 +144,9 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 				onTitleChanged(getString(R.string.loading_), url)
 				viewBinding.webView.loadUrl(url)
 			}
+			// Cookie changes are not completion; wait for stable real-page DOM after loading starts.
+			resolveJob = lifecycleScope.launch { runResolveLoop() }
 		}
-		// Cookie changes can occur between managed-challenge stages. Only a stable loaded-page DOM
-		// completes the flow.
-		resolveJob = lifecycleScope.launch { runResolveLoop() }
 	}
 
 	override fun onCreateOptionsMenu(menu: Menu?): Boolean {
@@ -219,6 +222,7 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 
 	override fun onPageLoaded() {
 		viewBinding.progressBar.isInvisible = true
+		resolveChecks.trySend(Unit)
 		maybeAutoSolveCloudflare()
 	}
 
@@ -259,11 +263,10 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 			REQUIRED_STABLE_PASSES
 		}
 		while (true) {
-			delay(RESOLVE_POLL_INTERVAL_MS)
+			withTimeoutOrNull(RESOLVE_POLL_INTERVAL_MS) { resolveChecks.receive() }
 			if (isAutoResolve && autoRecreateCount < MAX_AUTO_RECREATE_COUNT) {
-				val clearance = intent.dataString?.let {
-					CloudFlareHelper.getClearanceCookie(cookieJar, it)
-				}
+				val url = intent.dataString
+				val clearance = withContext(Dispatchers.IO) { url?.let { CloudFlareHelper.getClearanceCookie(cookieJar, it) } }
 				if (clearance != null && clearance != clearanceAtLaunch) {
 					markClearanceUpdateObserved()
 				}
@@ -326,10 +329,12 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		recreateRequested = true
 		resolveJob?.cancel()
 		autoSolveJob?.cancel()
-		CookieManager.getInstance().flush()
-		Log.d(TAG, "Recreating automatic challenge after $reason with preserved browser profile")
-		intent.putExtra(EXTRA_AUTO_RECREATE_COUNT, autoRecreateCount + 1)
-		recreate()
+		lifecycleScope.launch {
+			BrowserCookiePersistence.flush()
+			Log.d(TAG, "Recreating automatic challenge after $reason with preserved browser profile")
+			intent.putExtra(EXTRA_AUTO_RECREATE_COUNT, autoRecreateCount + 1)
+			recreate()
+		}
 	}
 
 	private fun revealForManualCompletion() {
@@ -343,12 +348,10 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		Log.d(TAG, "Automatic challenge needs user interaction; revealing the existing solver")
 	}
 
-	private suspend fun probeChallengeState(): String = suspendCancellableCoroutine { cont ->
-		viewBinding.webView.evaluateJavascript(org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.browserProbeScript()) { raw ->
-			if (cont.isActive) {
-				cont.resume(raw?.removeSurrounding("\"") ?: CF_STATE_WAIT)
-			}
-		}
+	private suspend fun probeChallengeState(): String = awaitChallengeProbe { callback ->
+		viewBinding.webView.evaluateJavascript(
+			org.koitharu.kotatsu.core.parser.updates.ProtectionRuntime.browserProbeScript(),
+		) { value -> callback(value) }
 	}
 
 	private fun finishSuccess() {
@@ -356,21 +359,25 @@ open class CloudFlareActivity : BaseBrowserActivity(), CloudFlareCallback {
 		pendingResult = RESULT_OK
 		resolveJob?.cancel()
 		autoSolveJob?.cancel()
+		val agent = viewBinding.webView.settings.userAgentString
+		val target = intent?.dataString?.toHttpUrlOrNull()
+		val current = viewBinding.webView.url?.toHttpUrlOrNull()
 		lifecycleScope.launch {
-			CookieManager.getInstance().flush()
+			BrowserCookiePersistence.request()
 			val repository = clearanceRepository
 			val configuration = clearanceConfiguration
-			val target = intent?.dataString?.toHttpUrlOrNull()
-			val current = viewBinding.webView.url?.toHttpUrlOrNull()
-			if (repository != null && configuration != null && target != null && current != null &&
-				configuration == repository.clearanceConfiguration() &&
-				current.scheme == target.scheme && current.host == target.host && current.port == target.port) {
-				cookieJar.loadForRequest(target).filter { isChallengeClearanceCookie(it.name) }
-					.minByOrNull { it.expiresAt }?.let { cookie ->
-						clearanceAgents.remember(repository.source, target, configuration,
-							viewBinding.webView.settings.userAgentString, cookie.expiresAt)
+			runCatchingCancellable {
+				withContext(Dispatchers.IO) {
+					if (repository != null && configuration != null && target != null && current != null &&
+						configuration == repository.clearanceConfiguration() &&
+						current.scheme == target.scheme && current.host == target.host && current.port == target.port) {
+						cookieJar.loadForRequest(target).filter { isChallengeClearanceCookie(it.name) }
+							.minByOrNull { it.expiresAt }?.let { cookie ->
+								clearanceAgents.remember(repository.source, target, configuration, agent, cookie.expiresAt)
+							}
 					}
-			}
+				}
+			}.onFailure { it.printStackTraceDebug() }
 			intent?.getStringExtra(AppRouter.KEY_SOURCE)?.let { source ->
 				runCatchingCancellable {
 					captchaHandler.discard(MangaSource(source))
