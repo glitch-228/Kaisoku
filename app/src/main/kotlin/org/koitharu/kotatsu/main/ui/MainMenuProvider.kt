@@ -27,6 +27,7 @@ class MainMenuProvider(
 		menu.findItem(R.id.action_discord_status)?.isVisible = settings.isDiscordRpcEnabled
 		val hasAppUpdate = viewModel.appUpdate.value != null
 		menu.findItem(R.id.action_app_update)?.isVisible = hasAppUpdate
+		menu.findItem(R.id.action_source_update_restart)?.isVisible = viewModel.sourceUpdateRestart.value
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {
@@ -47,6 +48,10 @@ class MainMenuProvider(
 
 		R.id.action_app_update -> {
 			router.openAppUpdate()
+			true
+		}
+		R.id.action_source_update_restart -> {
+			org.koitharu.kotatsu.core.parser.updates.SourceUpdateRestartActivity.restart(context)
 			true
 		}
 

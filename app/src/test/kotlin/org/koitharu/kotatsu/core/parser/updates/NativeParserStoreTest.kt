@@ -9,6 +9,16 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class NativeParserStoreTest {
+    @Test fun startupCheckCanFindANewReleaseWithinThePeriodicIntervalWithoutIgnoringCooldowns() {
+        val store = store()
+        store.trust(repo)
+        assertTrue(store.beginCheck(repo, 1_000_000L, false))
+        assertFalse(store.beginCheck(repo, 1_030_000L, true))
+        assertFalse(store.beginCheck(repo, 1_900_000L, false))
+        assertTrue(store.beginCheck(repo, 1_900_000L, true))
+        store.defer(repo, 1_900_000L, 300_000L)
+        assertFalse(store.beginCheck(repo, 2_000_000L, true))
+    }
     @get:Rule val folder = TemporaryFolder()
     private val repo get() = NativeParserFixture.repository
     private fun store() = NativeParserStore(File(folder.root, "code"), File(folder.root, "private/state.json"))

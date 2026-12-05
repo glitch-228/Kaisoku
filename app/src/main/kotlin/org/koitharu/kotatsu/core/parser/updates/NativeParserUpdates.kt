@@ -38,7 +38,10 @@ class NativeParserUpdates @Inject constructor(
     private val knownSources by lazy { MangaParserSource.entries.mapTo(HashSet()) { it.name } }
     private val reportValue = MutableStateFlow("")
     val report = reportValue.asStateFlow()
+    private val restartRequiredValue = MutableStateFlow(false)
+    val restartRequired = restartRequiredValue.asStateFlow()
     private var initialized = false
+    private val nativeEnabledAtStart = settings.isNativeParserUpdatesEnabled
 
     private val transport by lazy { NativeParserTransport(NativeParserTransport.strictClient(baseClient.get())) }
 
@@ -59,7 +62,7 @@ class NativeParserUpdates @Inject constructor(
                     }
                 }
             }
-            reschedule()
+            reschedule(onAppStart = true)
         }
     }
 
@@ -118,6 +121,7 @@ class NativeParserUpdates @Inject constructor(
             val modulesActive = NativeModuleRuntime.activate(modules,
                 reject = { bundle, error -> reject(bundle.repository, bundle.manifest, error) },
                 onFatal = { bundle -> store.rejected(bundle.repository, bundle.manifest.contract, bundle.manifest.version) })
+            restartRequiredValue.value = (!legacyActive && legacy.isNotEmpty()) || (!modulesActive && modules.isNotEmpty())
             val active = NativeModuleRuntime.catalogue()
             NativeModuleCatalogue.publish((active + cached).distinctBy { it.id })
             launchSafely {
@@ -153,6 +157,7 @@ class NativeParserUpdates @Inject constructor(
 
     internal suspend fun trust(repository: NativeParserRepository) = withContext(Dispatchers.IO) {
         store.trust(repository)
+        restartRequiredValue.value = true
         reschedule()
     }
 
@@ -160,17 +165,21 @@ class NativeParserUpdates @Inject constructor(
         if (repository.id in OfficialSourceFeed.repositories.map { it.id }) store.trust(repository.copy(enabled = false))
         else store.remove(repository.id)
         store.prune(contracts)
+        restartRequiredValue.value = true
         reschedule()
     }
 
     internal suspend fun prioritize(repository: NativeParserRepository) = withContext(Dispatchers.IO) {
         store.prioritize(repository.id)
+        restartRequiredValue.value = true
         publish("Repository priority saved; restart Kaisoku to apply it")
     }
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
         if (key == null || key == AppSettings.KEY_NATIVE_PARSER_UPDATES || key == AppSettings.KEY_NATIVE_PARSER_WIFI || key == AppSettings.KEY_AUTO_PLUGINS) {
             launchSafely {
+                if (key == AppSettings.KEY_NATIVE_PARSER_UPDATES &&
+                    settings.isNativeParserUpdatesEnabled != nativeEnabledAtStart) restartRequiredValue.value = true
                 workManager.cancelUniqueWork(NOW)
                 workManager.cancelUniqueWork(WORK)
                 reschedule()
@@ -178,7 +187,7 @@ class NativeParserUpdates @Inject constructor(
         }
     }
 
-    suspend fun reschedule() {
+    suspend fun reschedule(onAppStart: Boolean = false) {
         val nativeEnabled = Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled && store.repositories().any { it.enabled }
         if (!nativeEnabled && !settings.isAutoPluginsEnabled) {
             workManager.cancelUniqueWork(WORK)
@@ -187,7 +196,8 @@ class NativeParserUpdates @Inject constructor(
         }
         val constraints = constraints()
         workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints).build())
+            OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints)
+                .setInputData(workDataOf("force" to onAppStart)).build())
         workManager.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<NativeParserUpdateWorker>(6, TimeUnit.HOURS)
                 .setInitialDelay(6, TimeUnit.HOURS).setConstraints(constraints).build())
@@ -234,6 +244,7 @@ class NativeParserUpdates @Inject constructor(
                             currentCoroutineContext().ensureActive()
                             if (!settings.isNativeParserUpdatesEnabled) break
                             runInterruptible(Dispatchers.IO) { store.install(repository, manifest, envelope, temporary) }
+                            restartRequiredValue.value = true
                             results += "${repository.title}: update ready; restart Kaisoku to use it"
                         } finally { temporary.delete() }
                     } catch (error: CancellationException) { throw error }

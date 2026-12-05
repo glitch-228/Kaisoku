@@ -601,6 +601,14 @@
 				android:resource="@xml/widget_recent" />
 		</receiver>
 		<activity
+			android:name="org.koitharu.kotatsu.core.parser.updates.SourceUpdateRestartActivity"
+			android:exported="false"
+			android:excludeFromRecents="true"
+			android:noHistory="true"
+			android:process=":crash"
+			android:taskAffinity=""
+			android:theme="@android:style/Theme.NoDisplay" />
+		<activity
 			android:name="org.koitharu.kotatsu.core.crash.CrashDialogActivity"
 			android:excludeFromRecents="true"
 			android:exported="false"

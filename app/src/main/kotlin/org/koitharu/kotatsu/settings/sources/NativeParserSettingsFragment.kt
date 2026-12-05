@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.parser.updates.NativeParserRepository
 import org.koitharu.kotatsu.core.parser.updates.NativeParserUpdates
+import org.koitharu.kotatsu.core.parser.updates.SourceUpdateRestartActivity
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.BasePreferenceFragment
 import org.koitharu.kotatsu.core.util.ext.copyToClipboard
@@ -29,6 +30,7 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
     private lateinit var repositories: PreferenceCategory
     private lateinit var diagnostics: Preference
     private lateinit var check: Preference
+    private lateinit var restart: Preference
     private val jobs = ArrayList<Job>()
     private var dialog: AlertDialog? = null
     private var generation = 0
@@ -66,6 +68,12 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
             setOnPreferenceClickListener { updates.checkNow(); true }
         }
         preferenceScreen.addPreference(check)
+        restart = Preference(context).apply {
+            setTitle(R.string.native_parsers_restart_button)
+            isVisible = updates.restartRequired.value
+            setOnPreferenceClickListener { SourceUpdateRestartActivity.restart(requireContext()); true }
+        }
+        preferenceScreen.addPreference(restart)
         repositories = PreferenceCategory(context).apply {
             setTitle(R.string.native_parsers_repositories)
             setSummary(R.string.native_parsers_priority_summary)
@@ -96,6 +104,9 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         reload()
+        jobs += viewLifecycleOwner.lifecycleScope.launch {
+            updates.restartRequired.collect { restart.isVisible = it }
+        }
         jobs += viewLifecycleOwner.lifecycleScope.launch {
             updates.report.collect { text ->
                 diagnostics.summary = text.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }

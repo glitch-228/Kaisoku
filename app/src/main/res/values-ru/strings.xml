@@ -1445,4 +1445,5 @@
     <string name="community_nickname_saved">Никнейм сохранён</string>
     <string name="community_show_spoiler">Спойлер — нажмите, чтобы показать</string>
     <string name="community_load_more">Загрузить ещё комментарии</string>
+    <string name="native_parsers_restart_button">Перезапустить для применения обновления источников</string>
 </resources>

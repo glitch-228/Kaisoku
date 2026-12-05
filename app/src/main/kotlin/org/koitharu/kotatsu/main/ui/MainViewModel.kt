@@ -30,6 +30,7 @@ class MainViewModel @Inject constructor(
 	trackingRepository: TrackingRepository,
 	private val settings: AppSettings,
 	readingResumeEnabledUseCase: ReadingResumeEnabledUseCase,
+	parserUpdates: org.koitharu.kotatsu.core.parser.updates.NativeParserUpdates,
 ) : BaseViewModel() {
 
 	val onOpenReader = MutableEventFlow<Manga>()
@@ -44,6 +45,7 @@ class MainViewModel @Inject constructor(
 		)
 
 	val appUpdate = appUpdateRepository.observeAvailableUpdate()
+	val sourceUpdateRestart = parserUpdates.restartRequired
 
 	val feedCounter = trackingRepository.observeUnreadUpdatesCount()
 		.withErrorHandling()
@@ -69,6 +71,10 @@ class MainViewModel @Inject constructor(
 	init {
 		launchJob {
 			appUpdateRepository.fetchUpdate()
+		}
+		launchJob(Dispatchers.IO) {
+			// Shares the unique worker with cold-start/periodic checks; not run on browser returns.
+			parserUpdates.checkNow()
 		}
 		launchJob {
 			if (settings.isFirstLaunch) {

@@ -107,6 +107,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
     lateinit var settings: AppSettings
 
     private var barBlur: BarBlur? = null
+    private var sourceUpdateSnackbar: com.google.android.material.snackbar.Snackbar? = null
     private var barBlurStatusZone = 0f
 
 
@@ -176,6 +177,17 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         viewModel.isResumeEnabled.observe(this, this::onResumeEnabledChanged)
         viewModel.feedCounter.observe(this, ::onFeedCounterChanged)
         viewModel.appUpdate.observe(this, MenuInvalidator(this))
+        viewModel.sourceUpdateRestart.observe(this) { required ->
+            invalidateOptionsMenu()
+            sourceUpdateSnackbar?.dismiss()
+            sourceUpdateSnackbar = if (required) {
+                com.google.android.material.snackbar.Snackbar.make(viewBinding.container,
+                    R.string.native_parsers_restart_button, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                    .setAction(R.string.restart) {
+                        org.koitharu.kotatsu.core.parser.updates.SourceUpdateRestartActivity.restart(this)
+                    }.also { it.show() }
+            } else null
+        }
         viewModel.onFirstStart.observeEvent(this) { router.showWelcomeSheet() }
         viewModel.isBottomNavPinned.observe(this, ::setNavbarPinned)
         viewModel.bottomNavStyle.observe(this, ::setNavbarStyle)
@@ -204,6 +216,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         super.onRestoreInstanceState(savedInstanceState)
         adjustSearchUI(viewBinding.searchView.isShowing)
         navigationDelegate.syncSelectedItem()
+    }
+
+    override fun onDestroy() {
+        sourceUpdateSnackbar?.dismiss()
+        sourceUpdateSnackbar = null
+        super.onDestroy()
     }
 
     override fun onResume() {

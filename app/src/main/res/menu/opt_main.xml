@@ -13,6 +13,13 @@
 		app:showAsAction="ifRoom" />
 
 	<item
+		android:id="@+id/action_source_update_restart"
+		android:icon="@drawable/ic_app_update"
+		android:orderInCategory="2"
+		android:title="@string/native_parsers_restart_button"
+		android:visible="false"
+		app:showAsAction="ifRoom" />
+	<item
 		android:id="@+id/action_downloads"
 		android:icon="@drawable/ic_download"
 		android:orderInCategory="10"
