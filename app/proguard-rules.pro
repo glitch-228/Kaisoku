@@ -173,6 +173,9 @@
 -keep public interface org.koitharu.kotatsu.parsers.MangaParserAuthProvider { *; }
 -keep public class org.koitharu.kotatsu.parsers.core.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.model.** { public protected *; }
+# Reviewed shared ABI includes Kotlin-generated package-visible copy bridges.
+-keep class org.koitharu.kotatsu.parsers.model.search.MangaSearchQuery { *; }
+-keep class org.koitharu.kotatsu.parsers.ErrorMessages { *; }
 -keep public class org.koitharu.kotatsu.parsers.config.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.bitmap.** { public protected *; }
 -keep public class org.koitharu.kotatsu.parsers.network.** { public protected *; }
