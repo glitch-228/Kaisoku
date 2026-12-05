@@ -8,11 +8,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.*
 import org.koitharu.kotatsu.core.network.BaseHttpClient
+import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.UpdateCheckPolicy
 import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.parsers.NativeParserApi
 import org.koitharu.kotatsu.parsers.NativeModuleApiV2
@@ -31,8 +34,10 @@ class NativeParserUpdates @Inject constructor(
     private val workManager: WorkManager,
     @BaseHttpClient private val baseClient: Provider<OkHttpClient>,
     private val extensions: Provider<org.koitharu.kotatsu.settings.sources.manage.plugins.UpdatePluginsProvider>,
+    private val networkState: Provider<NetworkState>,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
     private val mutex = Mutex()
+    private val scheduleMutex = Mutex()
     private val store by lazy { NativeParserStore(File(context.noBackupFilesDir, "native-parsers"),
         File(context.noBackupFilesDir, "native-parser-trust.json"),
         legacyCodeRoot = File(context.codeCacheDir, "native-parsers"),
@@ -182,46 +187,58 @@ class NativeParserUpdates @Inject constructor(
     }
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
-        if (key == null || key == AppSettings.KEY_NATIVE_PARSER_UPDATES || key == AppSettings.KEY_NATIVE_PARSER_WIFI || key == AppSettings.KEY_AUTO_PLUGINS) {
+        if (key == null || key == AppSettings.KEY_NATIVE_PARSER_UPDATES || key == AppSettings.KEY_NATIVE_PARSER_WIFI ||
+            key == AppSettings.KEY_UPDATE_CHECKS_WIFI || key == AppSettings.KEY_AUTO_PLUGINS) {
             launchSafely {
                 if (key == AppSettings.KEY_NATIVE_PARSER_UPDATES &&
                     settings.isNativeParserUpdatesEnabled != nativeEnabledAtStart) restartRequiredValue.value = true
-                workManager.cancelUniqueWork(NOW)
-                workManager.cancelUniqueWork(WORK)
-                reschedule()
+                // Replace pending constraints atomically; cancel followed by KEEP can retain old Wi-Fi-only work.
+                reschedule(onAppStart = true, replacePending = true)
             }
         }
     }
 
-    suspend fun reschedule(onAppStart: Boolean = false) {
+    suspend fun reschedule(onAppStart: Boolean = false, replacePending: Boolean = false): Unit = scheduleMutex.withLock {
         val nativeEnabled = Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled && store.repositories().any { it.enabled }
         if (!nativeEnabled && !settings.isAutoPluginsEnabled) {
-            workManager.cancelUniqueWork(WORK)
-            workManager.cancelUniqueWork(NOW)
-            return
+            workManager.cancelUniqueWork(WORK).result.await()
+            workManager.cancelUniqueWork(NOW).result.await()
+            return@withLock
         }
         val constraints = constraints()
-        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
+        workManager.enqueueUniqueWork(NOW, if (replacePending) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints)
-                .setInputData(workDataOf("force" to onAppStart)).build())
+                .setInputData(workDataOf("force" to onAppStart)).build()).result.await()
         workManager.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<NativeParserUpdateWorker>(6, TimeUnit.HOURS)
-                .setInitialDelay(6, TimeUnit.HOURS).setConstraints(constraints).build())
+                .setInitialDelay(6, TimeUnit.HOURS).setConstraints(constraints).build()).result.await()
+        Unit
     }
 
     fun checkNow() {
-        if ((Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) && !settings.isAutoPluginsEnabled) return
-        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<NativeParserUpdateWorker>().setConstraints(constraints())
-                .setInputData(workDataOf("force" to true)).build())
+        launchSafely {
+            reschedule(onAppStart = true, replacePending = true)
+            refresh(force = true)
+        }
+    }
+
+    suspend fun checkOnAppStart() {
+        reschedule(onAppStart = true)
+        // Foreground checks need not wait for Android to dispatch its durable background job.
+        refresh(force = true)
     }
 
     private fun constraints(): Constraints = Constraints.Builder()
-        .setRequiredNetworkType(if (settings.isNativeParserUpdatesWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
+        .setRequiredNetworkType(if (settings.isUpdateChecksWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
+
+    private fun networkPermitted(): Boolean = networkState.get().let { network ->
+        network.value && UpdateCheckPolicy.allows(settings.isUpdateChecksWifiOnly, network.isMetered())
+    }
 
     suspend fun refresh(force: Boolean): Unit = withContext(Dispatchers.IO) {
         if ((Build.VERSION.SDK_INT < 26 || !settings.isNativeParserUpdatesEnabled) && !settings.isAutoPluginsEnabled) return@withContext
         mutex.withLock {
+            if (!networkPermitted()) return@withLock
             val results = ArrayList<String>()
             try { withTimeout(5 * 60_000L) {
                 if (settings.isAutoPluginsEnabled) {
@@ -231,7 +248,7 @@ class NativeParserUpdates @Inject constructor(
                 }
                 val repositories = if (Build.VERSION.SDK_INT >= 26 && settings.isNativeParserUpdatesEnabled) store.repositories() else emptyList()
                 for (repository in repositories.filter { it.enabled }) {
-                    if (!settings.isNativeParserUpdatesEnabled) break
+                    if (!settings.isNativeParserUpdatesEnabled || !networkPermitted()) break
                     if (!store.beginCheck(repository, System.currentTimeMillis(), force)) continue
                     try {
                         val envelope = transport.bytes(checkedParserUrl(repository.manifestUrl), NativeParserManifest.MAX_MANIFEST_BYTES)

@@ -14,7 +14,9 @@ import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.os.AppValidator
+import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.UpdateCheckPolicy
 import org.koitharu.kotatsu.core.util.ext.asArrayList
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.util.await
@@ -31,6 +33,7 @@ private const val CONTENT_TYPE_APK = "application/vnd.android.package-archive"
 class AppUpdateRepository @Inject constructor(
 	private val appValidator: AppValidator,
 	private val settings: AppSettings,
+	private val networkState: NetworkState,
 	@BaseHttpClient private val okHttp: OkHttpClient,
 	@ApplicationContext context: Context,
 ) {
@@ -98,7 +101,10 @@ class AppUpdateRepository @Inject constructor(
 		}
 	}
 
-	suspend fun fetchUpdate(): AppVersion? = withContext(Dispatchers.IO) {
+	suspend fun fetchUpdate(automatic: Boolean = false): AppVersion? = withContext(Dispatchers.IO) {
+        if (automatic && !UpdateCheckPolicy.allows(settings.isUpdateChecksWifiOnly, networkState.isMetered())) {
+            return@withContext null
+        }
 		android.util.Log.d("UPDATE_DEBUG", "=== Starting fetchUpdate ===")
 
 		if (!isUpdateSupported()) {

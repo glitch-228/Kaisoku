@@ -15,6 +15,11 @@
 		android:summary="@string/allow_unstable_updates_summary"
 		android:title="@string/allow_unstable_updates" />
 
+    <SwitchPreferenceCompat
+        android:key="update_checks_wifi"
+        android:summary="@string/update_checks_wifi_summary"
+        android:title="@string/wifi_only" />
+
 	<Preference
 		android:fragment="org.koitharu.kotatsu.settings.about.changelog.ChangelogFragment"
 		android:key="changelog"

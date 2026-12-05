@@ -34,6 +34,8 @@ class AboutSettingsFragment : BasePreferenceFragment(R.string.about) {
 
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
 		addPreferencesFromResource(R.xml.pref_about)
+        findPreference<SwitchPreferenceCompat>(AppSettings.KEY_UPDATE_CHECKS_WIFI)?.isChecked =
+            settings.isUpdateChecksWifiOnly
 		findPreference<Preference>(AppSettings.KEY_APP_VERSION)?.run {
 			title = getString(R.string.app_version, BuildConfig.VERSION_NAME)
 		}

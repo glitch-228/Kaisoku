@@ -70,11 +70,11 @@ class MainViewModel @Inject constructor(
 
 	init {
 		launchJob {
-			appUpdateRepository.fetchUpdate()
+			appUpdateRepository.fetchUpdate(automatic = true)
 		}
 		launchJob(Dispatchers.IO) {
 			// Shares the unique worker with cold-start/periodic checks; not run on browser returns.
-			parserUpdates.checkNow()
+			parserUpdates.checkOnAppStart()
 		}
 		launchJob {
 			if (settings.isFirstLaunch) {
