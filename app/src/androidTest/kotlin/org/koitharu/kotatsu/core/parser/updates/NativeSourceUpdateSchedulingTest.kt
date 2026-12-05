@@ -12,13 +12,11 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.util.concurrent.TimeUnit
 import javax.inject.Provider
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [26], application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class NativeSourceUpdateSchedulingTest {
     @Test fun disablingNativeUpdatesKeepsExtensionChecksWithoutInitializingNativeTrust() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Application>()
