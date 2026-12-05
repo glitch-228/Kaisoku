@@ -74,6 +74,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private var timeText = timeFormat.format(LocalTime.now())
 	private var batteryText = ""
 	private var isBatteryCharging = false
+	private var state: ReaderUiState? = null
 	private var text: String = ""
 	private var prevTextHeight: Int = 0
 
@@ -89,10 +90,38 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			invalidate()
 		}
 
-	var isTimeVisible: Boolean = true
+	var showSystemIndicators: Boolean = true
 		set(value) {
 			field = value
 			invalidate()
+		}
+
+	var showClock: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			invalidate()
+		}
+
+	var showBattery: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			invalidate()
+		}
+
+	var isScrollProgressVisible: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			update(state)
+		}
+
+	var isMangaProgressVisible: Boolean = true
+		set(value) {
+			if (field == value) return
+			field = value
+			update(state)
 		}
 
 	init {
@@ -138,18 +167,18 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		} else {
 			canvas.drawTextOutline(text, (paddingLeft + insetLeft).toFloat(), paddingTop + insetTop + ty)
 		}
-		if (isTimeVisible) {
+		if (showSystemIndicators) {
 			paint.textAlign = Paint.Align.RIGHT
 			var endX = (width - paddingRight - insetRight).toFloat()
-			if (drawBackground) {
-				canvas.drawText(timeText, endX, paddingTop + insetTop + ty, paint)
-			} else {
-				canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
+			if (showClock) {
+				if (drawBackground) {
+					canvas.drawText(timeText, endX, paddingTop + insetTop + ty, paint)
+				} else {
+					canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
+				}
+				endX -= paint.measureText(timeText) + h * 0.6f
 			}
-			if (batteryText.isNotEmpty()) {
-				paint.getTextBounds(timeText, 0, timeText.length, textBounds)
-				endX -= textBounds.width()
-				endX -= h * 0.6f
+			if (showBattery && batteryText.isNotEmpty()) {
 				if (drawBackground) {
 					canvas.drawText(batteryText, endX, paddingTop + insetTop + ty, paint)
 				} else {
@@ -244,6 +273,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 
 	@SuppressLint("StringFormatMatches")
 	fun update(state: ReaderUiState?) {
+		this.state = state
 		text = if (state != null) {
 			buildString {
 				append(context.getString(
@@ -253,11 +283,11 @@ class ReaderInfoBarView @JvmOverloads constructor(
 					state.currentPage + 1,
 					state.totalPages,
 				))
-				if (state.percent in 0f..1f) {
+				if (isMangaProgressVisible && state.percent in 0f..1f) {
 					append("     ")
 					append(context.getString(R.string.percent_string_pattern, (state.percent * 100).format()))
 				}
-				if (state.scrollProgress in 0f..1f) {
+				if (isScrollProgressVisible && state.scrollProgress in 0f..1f) {
 					append("  ↕")
 					append((state.scrollProgress * 100).toInt())
 					append('%')
@@ -356,7 +386,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 			}
 
 			timeText = timeFormat.format(LocalTime.now())
-			if (isTimeVisible) {
+			if (showSystemIndicators) {
 				invalidate()
 			}
 		}

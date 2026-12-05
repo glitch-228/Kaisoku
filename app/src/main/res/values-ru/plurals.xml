@@ -55,4 +55,10 @@
         <item quantity="many">%1$d источников</item>
         <item quantity="other">%1$d источников</item>
     </plurals>
+    <plurals name="pages">
+        <item quantity="one">%1$d страница</item>
+        <item quantity="few">%1$d страницы</item>
+        <item quantity="many">%1$d страниц</item>
+        <item quantity="other">%1$d страницы</item>
+    </plurals>
 </resources>

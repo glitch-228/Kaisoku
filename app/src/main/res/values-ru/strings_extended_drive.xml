@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="extended_drive_title">Расширенная синхронизация с Google Drive · Бета</string>
+    <string name="extended_drive_description">Дополнительно переносит отметки о прочтении отдельных глав, привязки к трекерам, сохранённые метаданные, ссылки на удалённые библиотеки и сведения об импорте из других приложений через область данных приложения в Google Drive. Перед включением выберите данные и проверьте аккаунт. Настройки обычной синхронизации не меняются.</string>
+    <string name="extended_drive_check">Проверить аккаунт Google Drive</string>
+    <string name="extended_drive_verified">%1$s · проверенный аккаунт: %2$s</string>
+    <string name="extended_drive_content">Данные для переноса</string>
+    <string name="extended_drive_enable">Включить расширенную синхронизацию с Google Drive</string>
+    <string name="extended_drive_status">Состояние расширенной синхронизации с Google Drive</string>
+    <string name="extended_drive_resume">Возобновить сохранённую отправку</string>
+    <string name="extended_drive_resume_description">Проверяет и завершает сохранённую отправку с исходными данными. Более свежие локальные изменения останутся на этом устройстве: их можно отправить позже кнопкой «Синхронизировать сейчас». Если нельзя сохранить порядок изменений или условия конфиденциальности для файла, отправка останется на паузе до проверки.</string>
+    <string name="extended_drive_automatic">Синхронизировать автоматически каждые шесть часов</string>
+    <string name="extended_drive_copy">Копировать данные диагностики</string>
+    <string name="extended_drive_ready">Аккаунт проверен, расширенная синхронизация с Google Drive включена</string>
+    <string name="extended_drive_running">Идёт расширенная синхронизация с Google Drive</string>
+    <string name="extended_drive_success">Выбранные данные синхронизированы</string>
+    <string name="extended_drive_signin">Проверьте выбранный аккаунт Google Drive</string>
+    <string name="extended_drive_stale">Изменился аккаунт, поставщик услуг или выданное разрешение</string>
+    <string name="extended_drive_recovery">Чтобы продолжить сохранённую отправку, нажмите «Возобновить»</string>
+    <string name="extended_drive_storage">Проверьте закрытые данные расширенной синхронизации с Google Drive</string>
+    <string name="extended_drive_network">Не удалось завершить подключение к Google Drive</string>
+    <string name="extended_drive_quota">Достигнут лимит размера файла или хранилища Google Drive</string>
+    <string name="extended_drive_review">Перед продолжением нужно проверить соответствие или конфиденциальность части данных</string>
+    <string name="extended_drive_action_failed">Не удалось выполнить действие. Проверьте аккаунт Google Drive, выданные разрешения и состояние синхронизации. Сохранённые отправки и существующие файлы не затронуты. В диагностике есть коды состояния, но нет токенов или содержимого прочитанных материалов.</string>
+    <string name="extended_drive_chapters">Отметки о прочтении отдельных глав</string>
+    <string name="extended_drive_links">Привязки к трекерам и выбор пока неактивных категорий</string>
+    <string name="extended_drive_metadata">Сохранённые изменения метаданных</string>
+    <string name="extended_drive_libraries">Ссылки на удалённые библиотеки</string>
+    <string name="extended_drive_imports">Сведения об импорте из других приложений</string>
+</resources>
