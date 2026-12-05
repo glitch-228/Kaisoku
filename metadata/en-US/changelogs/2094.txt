@@ -1,0 +1,4 @@
+Add a restart button for downloaded source updates.
+Check for source updates when Kaisoku starts.
+Improve OVH verification completion.
+Reduce freezes when returning from the browser.
