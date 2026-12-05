@@ -33,8 +33,10 @@ class NativeParserUpdates @Inject constructor(
     private val extensions: Provider<org.koitharu.kotatsu.settings.sources.manage.plugins.UpdatePluginsProvider>,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
     private val mutex = Mutex()
-    private val store by lazy { NativeParserStore(File(context.codeCacheDir, "native-parsers"),
-        File(context.noBackupFilesDir, "native-parser-trust.json"), { NativeParserRuntime.isMapped(it) || NativeModuleRuntime.isMapped(it) }) }
+    private val store by lazy { NativeParserStore(File(context.noBackupFilesDir, "native-parsers"),
+        File(context.noBackupFilesDir, "native-parser-trust.json"),
+        legacyCodeRoot = File(context.codeCacheDir, "native-parsers"),
+        isMapped = { NativeParserRuntime.isMapped(it) || NativeModuleRuntime.isMapped(it) }) }
     private val knownSources by lazy { MangaParserSource.entries.mapTo(HashSet()) { it.name } }
     private val reportValue = MutableStateFlow("")
     val report = reportValue.asStateFlow()

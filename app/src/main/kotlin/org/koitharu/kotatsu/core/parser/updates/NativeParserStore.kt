@@ -10,10 +10,11 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
-/** Device-local trust/rollback state and separately evictable executable cache. Call on IO, never on the UI thread. */
+/** Device-local signed code and trust/rollback state. Call on IO, never on the UI thread. */
 internal class NativeParserStore(
     private val codeRoot: File,
     private val stateFile: File,
+    private val legacyCodeRoot: File? = null,
     private val isMapped: (File) -> Boolean = { false },
 ) {
     private var state: JSONObject? = null
@@ -153,6 +154,8 @@ internal class NativeParserStore(
         if (current > 0 && !isRejected(repository, contract, current)) {
             try {
                 readInstalled(repository, contract, current)?.let { return it }
+            } catch (error: ParserStorageMigrationException) {
+                throw error // Storage failures must not quarantine an otherwise valid signed generation.
             } catch (error: IOException) {
                 if (previous <= 0) throw error
                 rejected(repository, contract, current)
@@ -266,7 +269,7 @@ internal class NativeParserStore(
                 }
             }
         codeRoot.listFiles()?.filter { it.isDirectory && it.name.matches(Regex("[0-9a-f]{64}")) }?.forEach { repo ->
-            repo.listFiles()?.filter { it.name.matches(Regex("v[0-9]+(\\.staging)?")) }?.forEach { version ->
+            repo.listFiles()?.filter { it.name.matches(Regex("v[0-9]+(\\.staging|\\.migrating)?")) }?.forEach { version ->
                 if (version.canonicalFile !in keep && !isMapped(version)) version.deleteRecursively()
             }
         }
@@ -274,8 +277,60 @@ internal class NativeParserStore(
 
     private fun readInstalled(repository: NativeParserRepository, contract: String, version: Long): Pair<NativeParserManifest, List<File>>? {
         val dir = directory(repository, contract, version)
+        if (!File(dir, "manifest.json").exists() && !dir.exists()) {
+            val legacy = legacyCodeRoot?.let { File(it, "${key(repository, contract)}/v$version") }
+            if (legacy != null) {
+                // Only a receipt-backed, signed and hash-checked version may leave the old cache.
+                val old = readInstalledDirectory(repository, contract, version, legacy)
+                if (old != null) try {
+                    val previous = receipt(repository, contract).optLong("previousHealthy", 0)
+                    if (previous > 0 && previous != version && !isRejected(repository, contract, previous)) {
+                        val previousDestination = directory(repository, contract, previous)
+                        val previousLegacy = File(requireNotNull(legacyCodeRoot), "${key(repository, contract)}/v$previous")
+                        if (!previousDestination.exists()) {
+                            readInstalledDirectory(repository, contract, previous, previousLegacy)?.let {
+                                migrate(previousLegacy, previousDestination, it.second)
+                            }
+                        }
+                    }
+                    migrate(legacy, dir, old.second)
+                } catch (error: Exception) {
+                    throw ParserStorageMigrationException(error)
+                }
+            }
+        }
+        return readInstalledDirectory(repository, contract, version, dir)
+    }
+
+    private fun migrate(legacy: File, destination: File, dex: List<File>) {
+        val staging = File(destination.parentFile, destination.name + ".migrating")
+        staging.deleteRecursively()
+        if (!staging.mkdirs()) throw IOException("Cannot create persistent parser storage")
+        try {
+            // Copy instead of moving: an older classloader may still have the original mapped.
+            for (file in dex + File(legacy, "manifest.json")) {
+                interrupted()
+                val target = File(staging, file.name)
+                FileOutputStream(target).use { output ->
+                    file.inputStream().use { input ->
+                        NativeParserTransport.copyBounded(input, file.length()) { bytes, count ->
+                            interrupted()
+                            output.write(bytes, 0, count)
+                        }
+                    }
+                    output.fd.sync()
+                }
+                if (!target.setReadOnly()) throw IOException("Cannot protect persistent parser code")
+            }
+            interrupted()
+            Files.move(staging.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } finally { staging.deleteRecursively() }
+    }
+
+    private fun readInstalledDirectory(repository: NativeParserRepository, contract: String, version: Long,
+                                       dir: File): Pair<NativeParserManifest, List<File>>? {
         val envelope = File(dir, "manifest.json")
-        if (!envelope.isFile) return null // Code-cache eviction is recoverable; trust/replay state survives it.
+        if (!envelope.isFile) return null
         require(envelope.length() <= NativeParserManifest.MAX_MANIFEST_BYTES)
         val manifest = NativeParserManifest.read(envelope.readBytes(), repository, contract,
             org.koitharu.kotatsu.parsers.model.MangaParserSource.entries.mapTo(HashSet()) { it.name })
@@ -297,9 +352,11 @@ internal class NativeParserStore(
     }
 
     @Synchronized
-    fun catalogue(repository: NativeParserRepository, contract: String): List<org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor> {
+    fun catalogue(repository: NativeParserRepository, contract: String, afterVersion: Long = 0): List<org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor> {
         checkTrusted(repository)
-        val file = catalogueFile(repository, contract, receipt(repository, contract).optLong("highest", 0))
+        val version = receipt(repository, contract).optLong("highest", 0)
+        if (version <= afterVersion) return emptyList()
+        val file = catalogueFile(repository, contract, version)
         if (!file.isFile) return emptyList()
         require(file.length() <= NativeParserManifest.MAX_MANIFEST_BYTES)
         val manifest = NativeParserManifest.read(file.readBytes(), repository, contract, emptySet())
@@ -393,3 +450,5 @@ internal class NativeParserStore(
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 }
+
+private class ParserStorageMigrationException(cause: Exception) : IOException("Cannot preserve downloaded source updates", cause)
