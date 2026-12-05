@@ -82,7 +82,10 @@ class NativeParserUpdates @Inject constructor(
         ensureOfficialRepositories()
         val catalogue = LinkedHashMap<String, org.koitharu.kotatsu.parsers.modules.api.SourceDescriptor>()
         for (repository in store.repositories().filter { it.enabled && it.format == 2 && it.kind == "sources" }) {
-            try { store.catalogue(repository, contract(repository)).forEach { catalogue.putIfAbsent(it.id, it) } }
+            try {
+                store.catalogue(repository, contract(repository), BundledSourceUpdates.version(repository, contract(repository)))
+                    .forEach { catalogue.putIfAbsent(it.id, it) }
+            }
             catch (error: Exception) { reportFailure(error) }
         }
         return catalogue.values.toList().also(NativeModuleCatalogue::publish)
@@ -102,6 +105,7 @@ class NativeParserUpdates @Inject constructor(
                     val installed = try { store.installed(repository, api) }
                     catch (error: Exception) { failures += "${repository.title}: ${error.message}"; break }
                     val (manifest, files) = installed ?: break
+                    if (BundledSourceUpdates.covers(repository, manifest)) break
                     if (!store.pendingAttempt(repository, api, manifest.version)) continue
                     try {
                         if (manifest.format == 1) legacy += NativeParserRuntime.Loaded(repository, manifest, files, context.classLoader)
@@ -233,6 +237,10 @@ class NativeParserUpdates @Inject constructor(
                         val envelope = transport.bytes(checkedParserUrl(repository.manifestUrl), NativeParserManifest.MAX_MANIFEST_BYTES)
                         val manifest = NativeParserManifest.read(envelope, repository, contract(repository), knownSources)
                         store.validateCandidate(repository, manifest)
+                        if (BundledSourceUpdates.covers(repository, manifest)) {
+                            results += "${repository.title}: included in this app version"
+                            continue
+                        }
                         val current = try { store.installed(repository, contract(repository)) } catch (_: Exception) { null }
                         if (current?.first?.version == manifest.version && current.first.payloadSha256 == manifest.payloadSha256) {
                             results += "${repository.title}: up to date"

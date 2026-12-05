@@ -161,6 +161,14 @@ def stripTsukiHostDuplicates = tasks.register('stripTsukiHostDuplicates', Zip) {
 	reproducibleFileOrder = true
 }
 
+// Every APK declares the signed official generations included by its pinned parser commit.
+// Changing the pin without reviewing the bundled source baseline fails before building.
+def bundledSources = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/bundled-sources.json'))
+def bundledParserPin = System.getProperty('parsersVersionOverride', libs.versions.parsers.get())
+if (!(bundledParserPin ==~ /[0-9a-f]{7,40}/) || !bundledSources.parserCommit.startsWith(bundledParserPin)) {
+    throw new GradleException('Review gradle/bundled-sources.json when changing the bundled parser pin')
+}
+
 android {
 	compileSdk = 36
 	buildToolsVersion = '35.0.0'
@@ -179,6 +187,16 @@ android {
 		targetSdk = 36
 		versionCode = 2094
 		versionName = '9.8.7-beta10'
+        buildConfigField 'String', 'BUNDLED_SOURCE_CONTRACT', groovy.json.JsonOutput.toJson(bundledSources.contract)
+        ['sources', 'protection'].each { role ->
+            def baseline = bundledSources.modules[role]
+            if (!(baseline.version instanceof Number) || baseline.version <= 0 ||
+                !(baseline.payloadSha256 ==~ /[0-9a-f]{64}/)) {
+                throw new GradleException('Invalid bundled source baseline: ' + role)
+            }
+            buildConfigField 'long', 'BUNDLED_' + role.toUpperCase(Locale.ROOT) + '_VERSION', baseline.version.toString() + 'L'
+            buildConfigField 'String', 'BUNDLED_' + role.toUpperCase(Locale.ROOT) + '_PAYLOAD', groovy.json.JsonOutput.toJson(baseline.payloadSha256)
+        }
 		generatedDensities = []
 		testInstrumentationRunner 'org.koitharu.kotatsu.HiltTestRunner'
 		ksp {
