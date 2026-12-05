@@ -1576,4 +1576,5 @@
     <string name="vault_restore">Recover encrypted vault</string>
     <string name="vault_restore_description">Merge the selected library sections into this device? This recovery stays local and does not sign in or upload anything.</string>
     <string name="vault_recovery_code_input">Recovery code</string>
+    <string name="update_checks_wifi_summary">Applies to automatic app and source updates.</string>
 </resources>

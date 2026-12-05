@@ -51,9 +51,10 @@ class NativeParserSettingsFragment : BasePreferenceFragment(R.string.native_pars
             }
         })
         preferenceScreen.addPreference(SwitchPreferenceCompat(context).apply {
-            key = AppSettings.KEY_NATIVE_PARSER_WIFI
+            key = AppSettings.KEY_UPDATE_CHECKS_WIFI
             setTitle(R.string.wifi_only)
-            setDefaultValue(true)
+            setSummary(R.string.update_checks_wifi_summary)
+            setDefaultValue(settings.isUpdateChecksWifiOnly)
             isEnabled = Build.VERSION.SDK_INT >= 26 || settings.isAutoPluginsEnabled
         })
         preferenceScreen.addPreference(Preference(context).apply {

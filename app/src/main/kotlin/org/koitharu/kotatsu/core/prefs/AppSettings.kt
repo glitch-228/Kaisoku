@@ -55,6 +55,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     init {
         migrateLegacyTranslationConfig()
+        UpdateCheckPolicy.migrate(prefs)
     }
 
     val isTrackerAutoMatchEnabled: Boolean
@@ -525,8 +526,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean(KEY_NATIVE_PARSER_UPDATES, true)
         set(value) = prefs.edit { putBoolean(KEY_NATIVE_PARSER_UPDATES, value) }
 
-    val isNativeParserUpdatesWifiOnly: Boolean
-        get() = prefs.getBoolean(KEY_NATIVE_PARSER_WIFI, true)
+    val isUpdateChecksWifiOnly: Boolean
+        get() = UpdateCheckPolicy.wifiOnly(prefs)
 
     var lastAutoPlugins: Long
         get() = prefs.getLong(KEY_LAST_AUTO_PLUGINS, 0L)
@@ -1365,6 +1366,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_AUTO_PLUGINS = "auto_plugins"
         const val KEY_NATIVE_PARSER_UPDATES = "native_parser_updates"
         const val KEY_NATIVE_PARSER_WIFI = "native_parser_updates_wifi"
+        const val KEY_UPDATE_CHECKS_WIFI = "update_checks_wifi"
         const val KEY_USE_ANDROID_EXTENSIONS = "use_android_installed_extensions"
         const val KEY_SHOW_PLUGIN_APK_HANDLER = "show_plugin_apk_handler"
         const val KEY_LAST_AUTO_PLUGINS = "last_auto_plugins"

@@ -1553,4 +1553,5 @@
     <string name="vault_restore_description">Объединить выбранные разделы библиотеки с данными на этом устройстве? Восстановление выполняется локально: вход в аккаунт и отправка данных не требуются.</string>
     <string name="vault_recovery_code_input">Код восстановления</string>
     <string name="native_parsers_restart_button">Перезапустить для применения обновления источников</string>
+    <string name="update_checks_wifi_summary">Общая настройка автоматических обновлений приложения и источников.</string>
 </resources>

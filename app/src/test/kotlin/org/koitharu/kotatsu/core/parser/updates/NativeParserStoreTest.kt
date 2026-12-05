@@ -37,6 +37,57 @@ class NativeParserStoreTest {
         return manifest
     }
 
+    @Test fun signedUpdatesMigrateOutOfCodeCacheAndSurviveAnApkUpgradeWithoutNetwork() {
+        val cache = File(folder.root, "code-cache")
+        val state = File(folder.root, "private/state.json")
+        val legacy = NativeParserStore(cache, state)
+        legacy.trust(repo)
+        install(legacy, 1)
+        legacy.pendingAttempt(repo, "test-api", 1)
+        legacy.healthy(repo, "test-api")
+        install(legacy, 2)
+        val original = legacy.installed(repo, "test-api")!!.second.single()
+        File(original.parentFile, "unrelated").writeText("must not migrate")
+        val root = File(folder.root, "private/native-parsers")
+        val persistent = NativeParserStore(root, state, legacyCodeRoot = cache)
+        val files = persistent.installed(repo, "test-api")!!.second
+        assertEquals(2L, persistent.installed(repo, "test-api")!!.first.version)
+        assertTrue(original.exists())
+        assertTrue(files.single().canonicalPath.startsWith(root.canonicalPath))
+        assertFalse(File(files.single().parentFile, "unrelated").exists())
+        cache.deleteRecursively() // Android clears this location during an APK/platform update.
+        val upgraded = NativeParserStore(root, state, legacyCodeRoot = cache)
+        assertEquals(2L, upgraded.installed(repo, "test-api")!!.first.version)
+        upgraded.rejected(repo, "test-api", 2)
+        assertEquals(1L, upgraded.installed(repo, "test-api")!!.first.version)
+        assertThrows(IllegalArgumentException::class.java) { install(upgraded, 1) }
+        assertThrows(IllegalArgumentException::class.java) { install(upgraded, 2) }
+    }
+
+    @Test fun damagedLegacyCodeIsNotMigratedOrAccepted() {
+        val cache = File(folder.root, "code-cache")
+        val state = File(folder.root, "private/state.json")
+        val legacy = NativeParserStore(cache, state)
+        legacy.trust(repo); install(legacy)
+        legacy.installed(repo, "test-api")!!.second.single().also { it.setWritable(true); it.writeBytes(byteArrayOf(1)) }
+        val root = File(folder.root, "private/native-parsers")
+        val persistent = NativeParserStore(root, state, legacyCodeRoot = cache)
+        assertThrows(IllegalArgumentException::class.java) { persistent.installed(repo, "test-api") }
+        assertFalse(root.exists())
+    }
+
+    @Test fun failedMigrationPreservesTheOriginalAndTrustReceipt() {
+        val cache = File(folder.root, "code-cache")
+        val state = File(folder.root, "private/state.json")
+        val legacy = NativeParserStore(cache, state)
+        legacy.trust(repo); install(legacy)
+        val root = File(folder.root, "private/native-parsers").apply { writeText("blocks directory creation") }
+        val persistent = NativeParserStore(root, state, legacyCodeRoot = cache)
+        assertThrows(java.io.IOException::class.java) { persistent.installed(repo, "test-api") }
+        assertEquals(1L, legacy.installed(repo, "test-api")!!.first.version)
+        assertEquals(listOf(repo), NativeParserStore(cache, state).repositories())
+    }
+
     @Test fun signedV2CatalogueSurvivesCodeEvictionAndPrunesSupersededMetadata() {
         val repository = repo.copy(format = 2)
         val store = store()
@@ -67,6 +118,8 @@ class NativeParserStoreTest {
         val recovered = store().catalogue(repository, "test-api").single()
         assertEquals("UNSHIPPED_SOURCE", recovered.id)
         assertEquals("Catalogue 8", recovered.title)
+        assertTrue(store().catalogue(repository, "test-api", afterVersion = 8).isEmpty())
+        assertEquals(recovered, store().catalogue(repository, "test-api", afterVersion = 7).single())
     }
 
     @Test fun signedInstallSurvivesRecreationAndDetectsPrivateCacheDamage() {
