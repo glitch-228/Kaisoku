@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_extended_title">Расширенная синхронизация с сервером · Бета</string>
+    <string name="server_extended_description">Дополнительно переносит отметки о прочтении отдельных глав, привязки к трекерам, метаданные, ссылки на удалённые библиотеки и сведения об импорте из других приложений через совместимый сервер. Перед включением выберите данные и проверьте подключение к серверу. Позиция чтения и настройки обычной синхронизации не меняются.</string>
+    <string name="server_extended_check">Проверить подключение</string>
+    <string name="server_extended_content">Данные для переноса</string>
+    <string name="server_extended_enable">Включить расширенную синхронизацию</string>
+    <string name="server_extended_status">Состояние расширенной синхронизации</string>
+    <string name="server_extended_identity">%1$s · аккаунт %2$s\n%3$s</string>
+    <string name="server_extended_review_action">Разобрать конфликты синхронизации</string>
+    <string name="server_extended_review_help">Перед повторной попыткой проверьте соответствие изданий, глав, записей трекеров или библиотек в соответствующих разделах. Устаревшую отправку можно проверить кнопкой «Возобновить незавершённую отправку». Если проверить отправку нельзя, она останется на паузе.</string>
+    <string name="server_extended_available">Поддерживаемые разделы: %1$d из %2$d</string>
+    <string name="server_extended_resume">Возобновить незавершённую отправку</string>
+    <string name="server_extended_resume_consent">Повторно отправить сохранённые данные без изменений? При конфликте данные будут сверены с текущим состоянием сервера. Для отправки новых изменений позже нажмите «Синхронизировать сейчас».</string>
+    <string name="server_extended_automatic">Синхронизировать автоматически каждые шесть часов</string>
+    <string name="server_extended_http">Разрешить HTTP для частных адресов</string>
+    <string name="server_extended_http_summary">По умолчанию выключено. Допускаются только явно указанные частные адреса или адреса обратной петли.</string>
+    <string name="server_extended_http_consent">HTTP передаёт токен входа и данные чтения без шифрования. Включайте только для доверенного сервера по частному адресу или адресу обратной петли. HTTPS доступен и без этой настройки.</string>
+    <string name="server_extended_chapters">Отметки о прочтении отдельных глав</string>
+    <string name="server_extended_links">Привязки к трекерам и выбор пока неактивных категорий</string>
+    <string name="server_extended_imports">Сведения об импорте из других приложений</string>
+    <string name="server_extended_metadata">Сохранённые изменения метаданных</string>
+    <string name="server_extended_libraries">Ссылки на удалённые библиотеки</string>
+    <string name="server_extended_ready">Подключение проверено, расширенная синхронизация включена</string>
+    <string name="server_extended_running">Идёт расширенная синхронизация</string>
+    <string name="server_extended_success">Выбранные данные синхронизированы</string>
+    <string name="server_extended_unsupported">Сервер или эта версия данных недоступны</string>
+    <string name="server_extended_signin">Войдите в настроенный аккаунт синхронизации</string>
+    <string name="server_extended_stale">Изменился аккаунт, сервер или выданное разрешение. Проверьте подключение снова.</string>
+    <string name="server_extended_recovery">Чтобы продолжить сохранённую отправку, нажмите «Возобновить»</string>
+    <string name="server_extended_quota">Сервер отклонил данные или достиг предела хранилища</string>
+    <string name="server_extended_storage">Проверьте хранилище расширенной синхронизации</string>
+    <string name="server_extended_network">Не удалось завершить подключение</string>
+    <string name="server_extended_review">Перед продолжением синхронизации нужно проверить часть данных</string>
+    <string name="server_extended_action_failed">Не удалось выполнить действие. Проверьте адрес сервера, вход в аккаунт, поддерживаемые данные и сохранённое состояние синхронизации. Недоступные данные не были включены автоматически.</string>
+</resources>

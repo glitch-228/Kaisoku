@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_library_title">Удалённые библиотеки · Бета</string>
+    <string name="remote_library_add">Добавить OPDS / Komga</string>
+    <string name="remote_library_intro">Подключите личную библиотеку по HTTPS. Просматривайте каталог, читайте поддерживаемые комиксы онлайн или скачивайте EPUB и CBZ для чтения без интернета. Прогресс чтения с сервером не синхронизируется.</string>
+    <string name="remote_library_name">Название подключения</string>
+    <string name="remote_library_url">URL каталога или базовый URL Komga</string>
+    <string name="remote_library_scope">URL каталога, которому разрешено передавать учётные данные</string>
+    <string name="remote_library_username">Имя пользователя (необязательно)</string>
+    <string name="remote_library_password">Пароль</string>
+    <string name="remote_library_password_keep">Пароль (оставьте пустым, чтобы не менять)</string>
+    <string name="remote_library_save">Сохранить подключение</string>
+    <string name="remote_library_enabled">Включить это подключение</string>
+    <string name="remote_library_scope_help">Учётные данные отправляются только по HTTPS на этот сервер и только по путям внутри указанного каталога. Для другого сервера или аккаунта создайте отдельное подключение. К материалам неизвестной категории применяются ограничения для смешанного содержимого.</string>
+    <string name="remote_library_unknown">Неизвестное содержимое</string>
+    <string name="remote_library_safe">Безопасное содержимое</string>
+    <string name="remote_library_mixed">Смешанное содержимое</string>
+    <string name="remote_library_adult">Содержимое для взрослых</string>
+    <string name="remote_library_cached">Показан сохранённый каталог</string>
+    <string name="remote_library_warning">Часть данных не удалось обновить. Нажмите для подробностей.</string>
+    <string name="remote_library_search">Поиск в этом каталоге</string>
+    <string name="remote_library_next">Следующая страница</string>
+    <string name="remote_library_read">Читать онлайн</string>
+    <string name="remote_library_acquire">Скачать %1$s для чтения без интернета</string>
+    <string name="remote_library_open_local">Открыть скачанную копию</string>
+    <string name="remote_library_details">Обновить сведения об издании</string>
+    <string name="remote_library_unsupported">Это издание недоступно для чтения онлайн или прямого скачивания в EPUB или CBZ. DRM, PDF, аудио и веб-читалки со скриптами здесь не поддерживаются.</string>
+    <string name="remote_library_anonymous_title">Скачать с другого сервера?</string>
+    <string name="remote_library_anonymous_message">Книга размещена за пределами адреса, которому разрешено передавать учётные данные: %1$s. Продолжить анонимно? Учётные данные библиотеки не будут отправлены.</string>
+    <string name="remote_library_downloading">Загрузка книги…</string>
+    <string name="remote_library_progress">Загружено %1$d КиБ</string>
+    <string name="remote_library_acquired">Книга сохранена на устройстве</string>
+    <string name="remote_library_error">Ошибка библиотеки</string>
+    <string name="remote_library_copy_error">Копировать полный текст ошибки</string>
+    <string name="remote_library_refresh">Обновить каталог</string>
+    <string name="remote_library_edit">Изменить подключение</string>
+    <string name="remote_library_empty">Страница каталога пуста или её издания скрыты ограничениями содержимого.</string>
+    <string name="remote_library_stop">Остановить</string>
+    <string name="remote_library_server_identity">Для другого сервера или аккаунта нужно создать новое подключение. Переименование сохраняет добавленные тайтлы и прогресс.</string>
+    <string name="remote_library_cleartext">Разрешить HTTP без шифрования для частного или локального IP-адреса</string>
+    <string name="remote_library_cleartext_warning">При использовании HTTP данные аккаунта и книг передаются по локальной сети без шифрования. Разрешение действует только для явно указанных частных или локальных IP-адресов. Общедоступные HTTP-адреса и недействительные сертификаты TLS останутся заблокированными.</string>
+</resources>

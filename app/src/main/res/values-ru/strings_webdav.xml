@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webdav_title">Резервные копии через WebDAV · Бета</string>
+    <string name="webdav_information">Загружайте и восстанавливайте резервные копии Kaisoku на своём сервере WebDAV. Подключения и учётные данные хранятся на этом устройстве. Загрузка по расписанию и удаление старых копий по умолчанию отключены. Сервер должен поддерживать PUT, MOVE и PROPFIND. Перенаправления на другие серверы не выполняются.</string>
+    <string name="webdav_configure">Настроить подключение</string>
+    <string name="webdav_not_configured">Подключение не настроено</string>
+    <string name="webdav_list">Проверить подключение и показать резервные копии</string>
+    <string name="webdav_upload">Загрузить резервную копию Kaisoku</string>
+    <string name="webdav_upload_confirmation">Отправить через это подключение резервную копию Kaisoku с библиотекой, прогрессом чтения, настройками и сохранёнными обложками? Материалы из источников и пароли подключений не включаются.</string>
+    <string name="webdav_schedule">Загрузка по расписанию</string>
+    <string name="webdav_off">Выкл.</string>
+    <string name="webdav_daily">Ежедневно</string>
+    <string name="webdav_weekly">Еженедельно</string>
+    <string name="webdav_wifi_only">Загружать по расписанию только через сеть без тарификации</string>
+    <string name="webdav_wifi_summary">При ручном просмотре списка, загрузке и восстановлении используется текущее подключение к сети.</string>
+    <string name="webdav_retention">Удалять старые копии, загруженные с этого устройства</string>
+    <string name="webdav_keep">Хранить последние проверенные копии: %1$d</string>
+    <string name="webdav_retention_confirmation">После успешной загрузки удаляются только старые копии этого подключения, если подтверждается, что их загрузило это устройство, и версия на сервере не изменилась. Копии с других устройств и изменённые копии сохраняются. Если сервер не поддерживает строгие ETag, сохраняются все копии.</string>
+    <string name="webdav_enable">Включить</string>
+    <string name="webdav_disconnect">Отключить</string>
+    <string name="webdav_disconnect_confirmation">Удалить сохранённое подключение и остановить загрузки по расписанию? Копии на сервере останутся.</string>
+    <string name="webdav_available_backups">Доступные резервные копии Kaisoku</string>
+    <string name="webdav_no_backups">В этом каталоге нет резервных копий Kaisoku</string>
+    <string name="webdav_working">Выполняется…</string>
+    <string name="webdav_idle">Готово</string>
+    <string name="webdav_cancelled">Отменено</string>
+    <string name="webdav_uploaded">Резервная копия загружена и проверена</string>
+    <string name="webdav_list_ready">Список резервных копий обновлён</string>
+    <string name="webdav_restore_choose">Выбрать разделы резервной копии</string>
+    <string name="webdav_restore_confirmation">Скачать %1$s? Перед восстановлением можно будет выбрать разделы и способ объединения данных в окне восстановления Kaisoku.</string>
+    <string name="webdav_download">Скачать</string>
+    <string name="webdav_name">Название подключения</string>
+    <string name="webdav_default_name">Мой сервер WebDAV</string>
+    <string name="webdav_endpoint">URL каталога (https://…/backups/)</string>
+    <string name="webdav_username">Имя пользователя</string>
+    <string name="webdav_password">Пароль или пароль приложения</string>
+    <string name="webdav_password_keep">Новый пароль (оставьте пустым, чтобы не менять сохранённый)</string>
+    <string name="webdav_clear_password">Удалить сохранённый пароль</string>
+    <string name="webdav_allow_lan">Разрешить HTTP без шифрования для этого адреса локальной сети</string>
+    <string name="webdav_save">Сохранить</string>
+    <string name="webdav_invalid_endpoint">Проверьте URL каталога WebDAV</string>
+</resources>
