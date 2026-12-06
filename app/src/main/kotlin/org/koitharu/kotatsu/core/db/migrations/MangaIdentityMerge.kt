@@ -27,57 +27,77 @@ object MangaIdentityMerge {
     }
 
     fun mergeDuplicateMangaByIdentity(db: SupportSQLiteDatabase): Map<Long, Long> {
-        db.execSQL("DROP TABLE IF EXISTS manga_identity_canonical")
+        db.execSQL("DROP TABLE IF EXISTS temp.manga_identity_canonical")
+        db.execSQL("DROP TABLE IF EXISTS temp.manga_identity_keys")
         db.execSQL("DROP TABLE IF EXISTS manga_identity_merge")
         db.execSQL("DROP TABLE IF EXISTS manga_identity_best_history")
         db.execSQL(
             """
-            CREATE TEMP TABLE manga_identity_canonical (
-                source TEXT NOT NULL,
-                identity_url TEXT NOT NULL,
-                new_id INTEGER NOT NULL,
-                PRIMARY KEY(source, identity_url)
-            )
-            """.trimIndent(),
-        )
-        db.execSQL(
-            """
-            INSERT OR IGNORE INTO manga_identity_canonical(source, identity_url, new_id)
-            SELECT ${identitySource("m")}, ${identityUrl("m")}, COALESCE(
-                (
-                    SELECT f.manga_id
-                    FROM favourites AS f
-                    INNER JOIN manga AS mf ON mf.manga_id = f.manga_id
-                    WHERE ${identitySource("mf")} = ${identitySource("m")} AND ${identityUrl("mf")} = ${identityUrl("m")} AND f.deleted_at = 0
-                    GROUP BY f.manga_id
-                    ORDER BY COUNT(*) DESC, MIN(f.created_at) ASC
-                    LIMIT 1
-                ),
-                (
-                    SELECT h.manga_id
-                    FROM history AS h
-                    INNER JOIN manga AS mh ON mh.manga_id = h.manga_id
-                    WHERE ${identitySource("mh")} = ${identitySource("m")} AND ${identityUrl("mh")} = ${identityUrl("m")} AND h.deleted_at = 0
-                    ORDER BY h.updated_at DESC
-                    LIMIT 1
-                ),
-                MIN(m.manga_id)
-            )
+            CREATE TEMP TABLE manga_identity_keys AS
+            SELECT m.manga_id, ${identitySource("m")} AS source, ${identityUrl("m")} AS identity_url
             FROM manga AS m
-            GROUP BY ${identitySource("m")}, ${identityUrl("m")}
-            HAVING COUNT(*) > 1
             """.trimIndent(),
         )
-        db.execSQL(
-            """
-            CREATE TEMP TABLE manga_identity_merge AS
-            SELECT m.manga_id AS old_id, c.new_id AS new_id
-            FROM manga AS m
-            INNER JOIN manga_identity_canonical AS c ON c.source = ${identitySource("m")} AND c.identity_url = ${identityUrl("m")}
-            WHERE m.manga_id != c.new_id
-            """.trimIndent(),
-        )
-        return mergePrepared(db)
+        try {
+            db.execSQL("CREATE INDEX manga_identity_keys_lookup ON manga_identity_keys(source, identity_url, manga_id)")
+            db.execSQL(
+                """
+                CREATE TEMP TABLE manga_identity_canonical (
+                    source TEXT NOT NULL,
+                    identity_url TEXT NOT NULL,
+                    new_id INTEGER NOT NULL,
+                    PRIMARY KEY(source, identity_url)
+                )
+                """.trimIndent(),
+            )
+            // Start each candidate search at the indexed identity to restrict it to the current group.
+            db.execSQL(
+                """
+                INSERT INTO manga_identity_canonical(source, identity_url, new_id)
+                SELECT m.source, m.identity_url, COALESCE(
+                    (
+                        SELECT f.manga_id
+                        FROM manga_identity_keys AS mf
+                        CROSS JOIN favourites AS f ON f.manga_id = mf.manga_id
+                        WHERE mf.source = m.source AND mf.identity_url = m.identity_url AND f.deleted_at = 0
+                        GROUP BY f.manga_id
+                        ORDER BY COUNT(*) DESC, MIN(f.created_at) ASC, f.manga_id ASC
+                        LIMIT 1
+                    ),
+                    (
+                        SELECT h.manga_id
+                        FROM manga_identity_keys AS mh
+                        CROSS JOIN history AS h ON h.manga_id = mh.manga_id
+                        WHERE mh.source = m.source AND mh.identity_url = m.identity_url AND h.deleted_at = 0
+                        ORDER BY h.updated_at DESC, h.manga_id ASC
+                        LIMIT 1
+                    ),
+                    MIN(m.manga_id)
+                )
+                FROM manga_identity_keys AS m
+                GROUP BY m.source, m.identity_url
+                HAVING COUNT(*) > 1
+                """.trimIndent(),
+            )
+            val hasDuplicates = db.query("SELECT 1 FROM manga_identity_canonical LIMIT 1").use { it.moveToFirst() }
+            if (!hasDuplicates) {
+                return emptyMap()
+            }
+            db.execSQL(
+                """
+                CREATE TEMP TABLE manga_identity_merge AS
+                SELECT m.manga_id AS old_id, c.new_id AS new_id
+                FROM manga_identity_canonical AS c
+                INNER JOIN manga_identity_keys AS m ON m.source = c.source AND m.identity_url = c.identity_url
+                WHERE m.manga_id != c.new_id
+                ORDER BY m.manga_id
+                """.trimIndent(),
+            )
+            return mergePrepared(db)
+        } finally {
+            db.execSQL("DROP TABLE IF EXISTS temp.manga_identity_canonical")
+            db.execSQL("DROP TABLE temp.manga_identity_keys")
+        }
     }
 
     private fun mergePrepared(db: SupportSQLiteDatabase): Map<Long, Long> {
@@ -186,13 +206,11 @@ object MangaIdentityMerge {
             """
             UPDATE favourites
             SET deleted_at = 0
-            WHERE EXISTS (
-                SELECT 1
-                FROM favourites AS f
-                INNER JOIN manga_identity_merge AS a ON a.old_id = f.manga_id
-                WHERE a.new_id = favourites.manga_id
-                    AND f.category_id = favourites.category_id
-                    AND f.deleted_at = 0
+            WHERE (manga_id, category_id) IN (
+                SELECT a.new_id, f.category_id
+                FROM manga_identity_merge AS a
+                CROSS JOIN favourites AS f ON f.manga_id = a.old_id
+                WHERE f.deleted_at = 0
             )
             """.trimIndent(),
         )

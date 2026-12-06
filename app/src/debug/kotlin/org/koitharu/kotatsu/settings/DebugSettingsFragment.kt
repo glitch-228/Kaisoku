@@ -7,17 +7,17 @@ import org.koitharu.kotatsu.KotatsuApp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.TestMangaSource
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.core.ui.BasePreferenceFragment
 import org.koitharu.kotatsu.settings.utils.SplitSwitchPreference
 import org.koitharu.workinspector.WorkInspector
 
-class DebugSettingsFragment : BasePreferenceFragment(R.string.debug), Preference.OnPreferenceChangeListener,
+class DebugSettingsFragment : BaseDebugSettingsFragment(), Preference.OnPreferenceChangeListener,
 	Preference.OnPreferenceClickListener {
 
 	private val application
 		get() = requireContext().applicationContext as KotatsuApp
 
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+		super.onCreatePreferences(savedInstanceState, rootKey)
 		addPreferencesFromResource(R.xml.pref_debug)
 		findPreference<SplitSwitchPreference>(KEY_LEAK_CANARY)?.let { pref ->
 			pref.isChecked = application.isLeakCanaryEnabled

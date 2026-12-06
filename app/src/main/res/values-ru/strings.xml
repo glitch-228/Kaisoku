@@ -166,6 +166,15 @@
     <string name="backup_restore">Резервное копирование и восстановление</string>
     <string name="create_backup">Создать резервную копию</string>
     <string name="restore_backup">Восстановить данные</string>
+    <string name="restore_performance_title">Производительность импорта</string>
+    <string name="restore_performance_empty">Замеров восстановления из ZIP пока нет.</string>
+    <string name="restore_performance_open_archive">Открытие ZIP-архива</string>
+    <string name="restore_performance_read_archive">Чтение структуры ZIP и пропуск разделов</string>
+    <string name="restore_performance_deduplicate">Объединение дубликатов манги</string>
+    <string name="restore_performance_total">Общее время — %1$s</string>
+    <string name="restore_performance_step">%1$s — %2$s</string>
+    <string name="restore_performance_millis">%1$.2f мс</string>
+    <string name="restore_performance_seconds">%1$.2f с</string>
     <string name="data_restored">Восстановлено</string>
     <string name="preparing_">Подготовка…</string>
     <string name="file_not_found">Файл не найден</string>

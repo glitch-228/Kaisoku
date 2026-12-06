@@ -367,6 +367,9 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private inner class SystemStateReceiver : BroadcastReceiver() {
 
 		override fun onReceive(context: Context, intent: Intent) {
+			val previousBattery = batteryText
+			val previousCharging = isBatteryCharging
+			val previousTime = timeText
 			val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
 			val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
 			if (level != -1 && scale > 0) {
@@ -381,12 +384,12 @@ class ReaderInfoBarView @JvmOverloads constructor(
 				if (charging != isBatteryCharging) {
 					isBatteryCharging = charging
 					refreshDrawableState()
-					invalidate()
 				}
 			}
 
 			timeText = timeFormat.format(LocalTime.now())
-			if (showSystemIndicators) {
+			if (showSystemIndicators && ((showClock && timeText != previousTime) ||
+				(showBattery && (batteryText != previousBattery || isBatteryCharging != previousCharging)))) {
 				invalidate()
 			}
 		}

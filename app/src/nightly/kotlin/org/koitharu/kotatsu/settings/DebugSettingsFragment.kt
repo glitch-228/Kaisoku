@@ -4,12 +4,12 @@ import android.os.Bundle
 import androidx.preference.Preference
 import leakcanary.LeakCanary
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.ui.BasePreferenceFragment
 import org.koitharu.kotatsu.settings.utils.SplitSwitchPreference
 
-class DebugSettingsFragment : BasePreferenceFragment(R.string.debug), Preference.OnPreferenceClickListener {
+class DebugSettingsFragment : BaseDebugSettingsFragment(), Preference.OnPreferenceClickListener {
 
 	override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+		super.onCreatePreferences(savedInstanceState, rootKey)
 		addPreferencesFromResource(R.xml.pref_debug)
 		findPreference<SplitSwitchPreference>(KEY_LEAK_CANARY)?.let { pref ->
 			pref.onContainerClickListener = this

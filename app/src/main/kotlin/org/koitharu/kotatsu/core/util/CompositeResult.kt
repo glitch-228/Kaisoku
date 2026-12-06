@@ -52,7 +52,7 @@ class CompositeResult private constructor(
 
 		val EMPTY = CompositeResult(0, emptyList())
 
-		fun success() = CompositeResult(1, emptyList())
+		fun success(count: Int = 1) = CompositeResult(count, emptyList())
 
 		fun failure(error: Throwable) = CompositeResult(0, listOf(error))
 	}

@@ -288,6 +288,15 @@
     <string name="backup_restore">Backup and restore</string>
     <string name="create_backup">Create data backup</string>
     <string name="restore_backup">Restore from backup</string>
+    <string name="restore_performance_title">Import performance</string>
+    <string name="restore_performance_empty">No ZIP backup restore has been measured yet.</string>
+    <string name="restore_performance_open_archive">Opening the ZIP</string>
+    <string name="restore_performance_read_archive">Reading the ZIP structure and skipping sections</string>
+    <string name="restore_performance_deduplicate">Merging duplicate manga</string>
+    <string name="restore_performance_total">Total time — %1$s</string>
+    <string name="restore_performance_step">%1$s — %2$s</string>
+    <string name="restore_performance_millis">%1$.2f ms</string>
+    <string name="restore_performance_seconds">%1$.2f s</string>
     <string name="import_mihon_backup">Import Mihon backup</string>
     <string name="mihon_backup_import_summary">Import library, chapters, progress, bookmarks, and tracking from a .tachibk file</string>
     <string name="mihon_backup_imported">Imported %1$d manga and %2$d chapters (%3$d tracking entries); %4$d sources are not installed</string>

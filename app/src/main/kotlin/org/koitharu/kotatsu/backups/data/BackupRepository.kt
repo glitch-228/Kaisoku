@@ -6,6 +6,8 @@ import androidx.collection.ArrayMap
 import androidx.room.withTransaction
 import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.asFlow
@@ -37,6 +39,9 @@ import org.koitharu.kotatsu.backups.data.model.SourceBackup
 import org.koitharu.kotatsu.backups.data.model.StatisticBackup
 import org.koitharu.kotatsu.backups.data.model.TrackBackup
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceReport
+import org.koitharu.kotatsu.backups.domain.RestorePerformanceTimer
+import org.koitharu.kotatsu.backups.domain.measureRestoreStep
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.db.migrations.MangaIdentityMerge
@@ -240,6 +245,7 @@ class BackupRepository @Inject constructor(
         preserveSettingsKeys: Set<String> = emptySet(),
         authoritativeRecords: Boolean = false,
         mergedMangaIds: MutableMap<Long, Long>? = null,
+        performanceTimer: RestorePerformanceTimer? = null,
     ): CompositeResult {
         progress?.emit(Progress.INDETERMINATE)
         var commonProgress = Progress(0, sections.size)
@@ -250,12 +256,13 @@ class BackupRepository @Inject constructor(
         var preferenceMetadataBytes = 0L
         var metadataSectionCount = 0
         var pendingMetadata: ByteArray? = null
-        var entry = input.nextEntry
+        var entry = performanceTimer.measureRestoreStep(RestorePerformanceReport.READ_ARCHIVE) { input.nextEntry }
         var result = CompositeResult.EMPTY
         while (entry != null) {
-            val section = BackupSection.of(entry)
-            if (section in sections) {
-                result += when (section) {
+            val section = BackupSection.of(entry)?.takeIf { it in sections }
+            val step = section?.entryName ?: RestorePerformanceReport.READ_ARCHIVE
+            val restored = performanceTimer.measureRestoreStep(step) {
+                val entryResult = when (section) {
                     BackupSection.INDEX -> CompositeResult.EMPTY // useless in our case
                     BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb {
                         upsertManga(it.manga)
@@ -271,15 +278,22 @@ class BackupRepository @Inject constructor(
                         categoryCreationWitnesses[it.categoryId.toLong()] = it.createdAt
                     }
 
-                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer()).restoreToDb {
-                        upsertManga(it.manga)
-                        val categoryId = categoryIdRemap[it.categoryId] ?: it.categoryId
-                        val incoming = it.toEntity(categoryId)
-                        val existing = getFavouritesDao().findForRestore(incoming.mangaId, incoming.categoryId)
-                        if (authoritativeRecords || !isMerge || existing == null || incoming.eventTimestamp > existing.eventTimestamp) {
-                            getFavouritesDao().upsert(incoming)
+                    BackupSection.FAVOURITES -> input.readJsonArray<FavouriteBackup>(serializer())
+                        .restoreToDbInBatches(useBatches = !authoritativeRecords) {
+                            upsertManga(it.manga)
+                            val categoryId = categoryIdRemap[it.categoryId] ?: it.categoryId
+                            val incoming = it.toEntity(categoryId)
+                            val dao = getFavouritesDao()
+                            val existing = if (isMerge && !authoritativeRecords) {
+                                dao.findForRestore(incoming.mangaId, incoming.categoryId)
+                            } else {
+                                null
+                            }
+                            if (existing == null || incoming.eventTimestamp > existing.eventTimestamp) {
+                                dao.upsert(incoming)
+                            }
                         }
-                    }
+
 
                     BackupSection.FAVORITE_ORDER -> input.readJsonArray<FavoriteOrderBackup>(serializer()).restoreToDb {
                         val scope = if (it.scopeId == 0L) 0L else categoryIdRemap[it.scopeId] ?: it.scopeId
@@ -395,13 +409,17 @@ class BackupRepository @Inject constructor(
                             org.koitharu.kotatsu.sync.extended.MetadataOverrideTransfer.MAX_BYTES).toByteArray(Charsets.UTF_8)
                     }
 
-                    null -> CompositeResult.EMPTY // skip unknown entries
+                    null -> null
                 }
+                input.closeEntry()
+                entryResult
+            }
+            if (restored != null) {
+                result += restored
                 commonProgress++
                 progress?.emit(commonProgress)
             }
-            input.closeEntry()
-            entry = input.nextEntry
+            entry = performanceTimer.measureRestoreStep(RestorePerformanceReport.READ_ARCHIVE) { input.nextEntry }
         }
         if (metadataSectionCount == 1 && pendingMetadata != null) {
             result += runCatchingCancellable { metadataOverrides.merge(requireNotNull(pendingMetadata)) }
@@ -449,15 +467,17 @@ class BackupRepository @Inject constructor(
             }
         }
         if (sections.any { it.canContainMangaIdentityDuplicates() }) {
-            result += runCatchingCancellable {
-                val mergedIds = database.withTransaction {
-                    MangaIdentityMerge.mergeDuplicateMangaByIdentity(database.openHelper.writableDatabase)
-                }
-                if (mergedMangaIds == null) {
-                    metadataRefreshSettings.copyMergedTitleFlags(mergedIds)
-                } else {
-                    // A caller with an enclosing transaction copies only after that transaction commits.
-                    mergedMangaIds.putAll(mergedIds)
+            result += performanceTimer.measureRestoreStep(RestorePerformanceReport.DEDUPLICATE) {
+                runCatchingCancellable {
+                    val mergedIds = database.withTransaction {
+                        MangaIdentityMerge.mergeDuplicateMangaByIdentity(database.openHelper.writableDatabase)
+                    }
+                    if (mergedMangaIds == null) {
+                        metadataRefreshSettings.copyMergedTitleFlags(mergedIds)
+                    } else {
+                        // A caller with an enclosing transaction copies only after that transaction commits.
+                        mergedMangaIds.putAll(mergedIds)
+                    }
                 }
             }
         }
@@ -630,6 +650,48 @@ class BackupRepository @Inject constructor(
         }
     }
 
+    private suspend inline fun <T> Sequence<T>.restoreToDbInBatches(
+        useBatches: Boolean,
+        crossinline block: suspend MangaDatabase.(T) -> Unit,
+    ): CompositeResult {
+        if (!useBatches) {
+            return restoreToDb(block)
+        }
+
+        val source = iterator()
+        val batch = ArrayList<T>(RESTORE_BATCH_SIZE)
+        var result = CompositeResult.EMPTY
+        do {
+            currentCoroutineContext().ensureActive()
+            batch.clear()
+            val read = runCatchingCancellable {
+                while (batch.size < RESTORE_BATCH_SIZE && source.hasNext()) {
+                    currentCoroutineContext().ensureActive()
+                    batch.add(source.next())
+                }
+            }
+            if (batch.isNotEmpty()) {
+                val write = runCatchingCancellable {
+                    database.withTransaction {
+                        for (item in batch) {
+                            currentCoroutineContext().ensureActive()
+                            database.block(item)
+                        }
+                        currentCoroutineContext().ensureActive()
+                    }
+                }
+                result += if (write.isSuccess) {
+                    CompositeResult.success(batch.size)
+                } else {
+                    batch.asSequence().restoreToDb(block)
+                }
+            }
+            // Restore the decoded prefix before reporting a malformed archive.
+            read.getOrThrow()
+        } while (batch.size == RESTORE_BATCH_SIZE)
+        return result
+    }
+
     private suspend inline fun <T> Sequence<T>.restoreWithoutTransaction(crossinline block: suspend (T) -> Unit): CompositeResult {
         return fold(CompositeResult.EMPTY) { result, item ->
             result + runCatchingCancellable {
@@ -665,6 +727,7 @@ class BackupRepository @Inject constructor(
     }
 
     private companion object {
+        const val RESTORE_BATCH_SIZE = 100
         const val MAX_CUSTOM_COVER_BYTES = 10 * 1024 * 1024
     }
 }
