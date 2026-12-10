@@ -1,0 +1,19 @@
+**Back up before updating. Returning to 9.8.6 requires a backup made on that version.**
+
+- Refreshed the interface, grouped settings and animated menus.
+- Added corner styles, motion controls, mascot illustrations and cover-color chapter backgrounds.
+- Added sliding details actions, inline favorite categories and synopsis translation.
+- Added personalized local recommendations, title-only suggestions and community similar titles.
+- Improved tracker lists, combined search, matching and reviewed progress imports.
+- Added category overview, independent manual ordering and Favorites appearance controls.
+- Added exact chapter read/unread tracking and improved reader resume.
+- Added configurable gestures, remembered zoom, haptics and reader info-bar controls.
+- Added visual matching for hidden pages, image smoothing and JPEG XL support.
+- Added EPUB import, PDF reading and password-protected archive support.
+- Added download pacing, concurrency controls and improved imported-folder handling.
+- Added WebDAV backups, OPDS/Komga libraries and optional extended synchronization.
+- Improved backup restoration, metadata preservation and extension compatibility.
+- Added automatic source updates, shared update controls and restart-to-apply actions.
+- Updated sources and improved captcha handling.
+- Added source-switch suggestions, temporary prompt muting and clearer copyable errors.
+- Updated translations and added Uyghur language selection.
