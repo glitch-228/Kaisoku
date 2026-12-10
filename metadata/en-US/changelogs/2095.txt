@@ -1,0 +1,8 @@
+- Refreshed the interface, menus and grouped settings.
+- Added corner styles, motion controls and optional mascot illustrations.
+- Added sliding details actions, inline favorite categories and cover-color chapter backgrounds.
+- Improved synopsis translation and editing.
+- Improved backup restore and reader info-bar controls.
+- Bundled source fixes and preserved downloaded source updates across app upgrades.
+- Shared app and source update network settings.
+- Fixed details, source replacement and chapter-menu crashes.
