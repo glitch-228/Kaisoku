@@ -49,7 +49,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val REDIRECT_URI = "kotatsu://mangabaka-auth"
+private const val REDIRECT_URI = "kaisoku://mangabaka-auth"
 private const val BASE_WEB_URL = "https://mangabaka.org"
 private const val BASE_API_URL = "https://api.mangabaka.org/v1"
 private const val OAUTH_URL = "$BASE_WEB_URL/auth/oauth2"

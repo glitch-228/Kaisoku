@@ -90,6 +90,7 @@ class ThemeChooserPreference @JvmOverloads constructor(
                 }.getOrNull()
             }
             val context = wallpaperPreview ?: customPreview ?: themed
+            org.koitharu.kotatsu.core.prefs.InterfaceCorners.apply(context)
             val item =
                 ItemColorSchemeBinding.inflate(LayoutInflater.from(context), binding.linear, false)
             if (binding.linear.isEmpty()) {

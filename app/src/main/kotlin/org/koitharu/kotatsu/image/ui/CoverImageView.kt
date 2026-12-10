@@ -13,6 +13,7 @@ import androidx.core.content.withStyledAttributes
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import coil3.network.HttpException
+import coil3.request.allowHardware
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -60,6 +61,7 @@ class CoverImageView @JvmOverloads constructor(
     private var aspectRationHeight: Int = 0
     private var aspectRationWidth: Int = 0
     var trimImage: Boolean = false
+    var needsReadablePixels: Boolean = false
 
     private val hasAspectRatio: Boolean
         get() = aspectRationHeight > 0 && aspectRationWidth > 0
@@ -161,6 +163,7 @@ class CoverImageView @JvmOverloads constructor(
     )
 
     private fun newRequestBuilder(applyTrim: Boolean) = super.newRequestBuilder().apply {
+        if (needsReadablePixels) allowHardware(false)
         if (trimImage && applyTrim) {
             transformations(listOf(TrimTransformation()))
         }

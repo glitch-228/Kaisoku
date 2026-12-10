@@ -3,140 +3,160 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/remote_sources">
-
-    <Preference
-        android:fragment="org.koitharu.kotatsu.settings.sources.NativeParserSettingsFragment"
-        android:key="native_parser_repositories"
-        android:summary="@string/native_parsers_summary"
-        android:title="@string/native_parsers_title" />
-
-    <ListPreference
-        android:key="sources_sort_order"
-        android:title="@string/sort_order"
-        app:useSimpleSummaryProvider="true" />
-
-    <ListPreference
-        android:defaultValue="AUTO"
-        android:entries="@array/default_browse_sort_entries"
-        android:entryValues="@array/default_browse_sort_values"
-        android:key="default_browse_sort"
-        android:summary="@string/default_browse_sort_summary"
-        android:title="@string/default_browse_sort" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="novel_sources_first"
-        android:summary="@string/novel_sources_first_summary"
-        android:title="@string/novel_sources_first" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="sources_grid"
-        android:title="@string/show_in_grid_view" />
-
     <PreferenceScreen
-        android:fragment="org.koitharu.kotatsu.settings.sources.manage.SourcesManageFragment"
-        android:key="remote_sources"
+        android:key="section_sources_browse"
+        android:title="@string/section_sources_browse_title"
+        android:summary="@string/section_sources_browse_summary"
         android:persistent="false"
-        android:title="@string/manage_sources" />
-
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <ListPreference
+            android:key="sources_sort_order"
+            android:title="@string/sort_order"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="AUTO"
+            android:entries="@array/default_browse_sort_entries"
+            android:entryValues="@array/default_browse_sort_values"
+            android:key="default_browse_sort"
+            android:summary="@string/default_browse_sort_summary"
+            android:title="@string/default_browse_sort" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="novel_sources_first"
+            android:summary="@string/novel_sources_first_summary"
+            android:title="@string/novel_sources_first" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="sources_grid"
+            android:title="@string/show_in_grid_view" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="sources_enabled_all"
+            android:summary="@string/enable_all_sources_summary"
+            android:title="@string/enable_all_sources"
+            app:allowDividerAbove="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mirror_switching"
+            android:summary="@string/mirror_switching_summary"
+            android:title="@string/mirror_switching"
+            app:allowDividerAbove="true" />
+        <SwitchPreferenceCompat
+            android:key="handle_links"
+            android:persistent="false"
+            android:summary="@string/handle_links_summary"
+            android:title="@string/handle_links" />
+    </PreferenceScreen>
     <PreferenceScreen
-        android:fragment="org.koitharu.kotatsu.settings.sources.manage.plugins.PluginsManageFragment"
-        android:key="plugins_manager"
+        android:key="section_sources_content"
+        android:title="@string/section_sources_content_title"
+        android:summary="@string/section_sources_content_summary"
         android:persistent="false"
-        android:title="@string/manage_plugins" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="auto_plugins"
-        android:summary="@string/auto_update_plugins_summary"
-        android:title="@string/auto_update_plugins" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="use_android_installed_extensions"
-        android:summary="@string/use_android_installed_extensions_summary"
-        android:title="@string/use_android_installed_extensions" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="show_plugin_apk_handler"
-        android:summary="@string/show_plugin_apk_handler_summary"
-        android:title="@string/show_plugin_apk_handler" />
-
-    <Preference
-        android:key="mihon_extension_errors"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="no_nsfw"
+            android:summary="@string/disable_nsfw_summary"
+            android:title="@string/disable_nsfw" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="source_content_classes_enabled"
+            android:summary="@string/source_content_classes_summary"
+            android:title="@string/source_content_classes_enabled" />
+        <MultiSelectListPreference
+            android:dependency="source_content_classes_enabled"
+            android:key="source_content_classes"
+            android:entries="@array/source_content_class_entries"
+            android:entryValues="@array/source_content_class_values"
+            android:title="@string/source_content_classes" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="sources_hide_broken"
+            android:summary="@string/hide_broken_sources_summary"
+            android:title="@string/hide_broken_sources" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="saved_metadata_unavailable_sources"
+            android:summary="@string/saved_metadata_unavailable_sources_summary"
+            android:title="@string/saved_metadata_unavailable_sources" />
+        <ListPreference
+            android:entries="@array/incognito_nsfw_options"
+            android:key="incognito_nsfw"
+            android:title="@string/incognito_for_nsfw"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_sources_installed"
+        android:title="@string/section_sources_installed_title"
+        android:summary="@string/section_sources_installed_summary"
         android:persistent="false"
-        android:summary="@string/mihon_extension_errors_summary"
-        android:title="@string/mihon_extension_errors" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="sources_enabled_all"
-        android:summary="@string/enable_all_sources_summary"
-        android:title="@string/enable_all_sources"
-        app:allowDividerAbove="true" />
-
-    <Preference
-        android:key="sources_catalog"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <PreferenceScreen
+            android:fragment="org.koitharu.kotatsu.settings.sources.manage.SourcesManageFragment"
+            android:key="remote_sources"
+            android:persistent="false"
+            android:title="@string/manage_sources" />
+        <PreferenceScreen
+            android:fragment="org.koitharu.kotatsu.settings.sources.manage.plugins.PluginsManageFragment"
+            android:key="plugins_manager"
+            android:persistent="false"
+            android:title="@string/manage_plugins" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="use_android_installed_extensions"
+            android:summary="@string/use_android_installed_extensions_summary"
+            android:title="@string/use_android_installed_extensions" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="show_plugin_apk_handler"
+            android:summary="@string/show_plugin_apk_handler_summary"
+            android:title="@string/show_plugin_apk_handler" />
+        <Preference
+            android:key="mihon_extension_errors"
+            android:persistent="false"
+            android:summary="@string/mihon_extension_errors_summary"
+            android:title="@string/mihon_extension_errors" />
+        <Preference
+            android:key="sources_catalog"
+            android:persistent="false"
+            android:title="@string/sources_catalog" />
+        <Preference
+            android:key="repair_broken_sources"
+            android:persistent="false"
+            android:summary="@string/repair_broken_sources_summary"
+            android:title="@string/repair_broken_sources" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_sources_updates"
+        android:title="@string/section_sources_updates_title"
+        android:summary="@string/section_sources_updates_summary"
         android:persistent="false"
-        android:title="@string/sources_catalog" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="no_nsfw"
-        android:summary="@string/disable_nsfw_summary"
-        android:title="@string/disable_nsfw" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="source_content_classes_enabled"
-        android:summary="@string/source_content_classes_summary"
-        android:title="@string/source_content_classes_enabled" />
-
-    <MultiSelectListPreference
-        android:dependency="source_content_classes_enabled"
-        android:key="source_content_classes"
-        android:entries="@array/source_content_class_entries"
-        android:entryValues="@array/source_content_class_values"
-        android:title="@string/source_content_classes" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="sources_hide_broken"
-        android:summary="@string/hide_broken_sources_summary"
-        android:title="@string/hide_broken_sources" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="saved_metadata_unavailable_sources"
-        android:summary="@string/saved_metadata_unavailable_sources_summary"
-        android:title="@string/saved_metadata_unavailable_sources" />
-
-	<Preference
-		android:key="repair_broken_sources"
-		android:persistent="false"
-		android:summary="@string/repair_broken_sources_summary"
-		android:title="@string/repair_broken_sources" />
-
-    <ListPreference
-        android:entries="@array/incognito_nsfw_options"
-        android:key="incognito_nsfw"
-        android:title="@string/incognito_for_nsfw"
-        app:useSimpleSummaryProvider="true" />
-
-
-    <SwitchPreferenceCompat
-        android:defaultValue="false"
-        android:key="mirror_switching"
-        android:summary="@string/mirror_switching_summary"
-        android:title="@string/mirror_switching"
-        app:allowDividerAbove="true" />
-
-    <SwitchPreferenceCompat
-        android:key="handle_links"
-        android:persistent="false"
-        android:summary="@string/handle_links_summary"
-        android:title="@string/handle_links" />
-
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <Preference
+            android:fragment="org.koitharu.kotatsu.settings.sources.NativeParserSettingsFragment"
+            android:key="native_parser_repositories"
+            android:summary="@string/native_parsers_summary"
+            android:title="@string/native_parsers_title" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="auto_plugins"
+            android:summary="@string/auto_update_plugins_summary"
+            android:title="@string/auto_update_plugins" />
+    </PreferenceScreen>
 </androidx.preference.PreferenceScreen>

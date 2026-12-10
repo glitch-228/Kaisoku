@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chapter_background">Chapter list background</string>
+    <string name="chapter_background_cover">Cover backdrop</string>
+    <string name="chapter_background_gradient">Cover-color gradient</string>
+    <string-array name="chapter_background_entries" translatable="false">
+        <item>@string/chapter_background_cover</item><item>@string/chapter_background_gradient</item>
+    </string-array>
+    <string-array name="chapter_background_values" translatable="false"><item>COVER</item><item>GRADIENT</item></string-array>
+</resources>

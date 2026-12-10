@@ -54,7 +54,8 @@ class OcrBottomSheet : BaseAdaptiveSheet<SheetOcrBinding>() {
 			is OcrSheetState.Done -> {
 				binding.groupProgress.isGone = true
 				binding.scrollViewResult.isVisible = true
-				binding.headerBar.title = getString(if (state.translated) R.string.translated_text else R.string.extract_text)
+				binding.headerBar.title = getString(if (state.translated) R.string.translated_text else R.string.extract_text) +
+                    if (state.translated) " ${getString(R.string.translation_display_marker)}" else ""
 				if (state.text.isBlank()) {
 					binding.textViewResult.setText(R.string.ocr_no_text)
 					toggleResultButtons(binding, visible = false)

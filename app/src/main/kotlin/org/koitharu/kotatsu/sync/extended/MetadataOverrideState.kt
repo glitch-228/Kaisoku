@@ -47,21 +47,31 @@ class MetadataOverrideJournal @Inject constructor(private val db: MangaDatabase)
     private val clock = ChapterReadRepository(db)
 
     suspend fun record(manga: MangaEntity, preferences: MangaPrefsEntity, explicitReset: Boolean = false) =
-        db.withTransaction {
-            require(manga.id == preferences.mangaId && manga.source.isNotBlank() && manga.url.isNotBlank())
-            val dao = db.getMetadataOverrideDao()
-            val old = dao.edition(manga.source, manga.url).filter { it.mangaId == manga.id }.associateBy { it.field }
-            val changed = preferences.metadataFields().filter { (field, value) ->
-                old[field]?.value?.let { it != value } ?: when {
-                    old.containsKey(field) -> value != null
-                    else -> value != null || explicitReset
-                }
-            }
-            if (changed.isEmpty()) return@withTransaction
-            val revision = clock.nextRevision(old.values.maxOfOrNull { it.revision })
-            dao.put(changed.map { (field, value) -> MetadataOverrideState(manga.id, manga.source, manga.url, field,
-                value, null, revision.wall, revision.logical, revision.actor) })
+        recordFields(manga, preferences, explicitReset, null)
+
+    suspend fun recordDescription(manga: MangaEntity, preferences: MangaPrefsEntity) =
+        recordFields(manga, preferences, true, setOf("description"))
+
+    private suspend fun recordFields(
+        manga: MangaEntity,
+        preferences: MangaPrefsEntity,
+        explicitReset: Boolean,
+        fields: Set<String>?,
+    ) = db.withTransaction {
+        require(manga.id == preferences.mangaId && manga.source.isNotBlank() && manga.url.isNotBlank())
+        val dao = db.getMetadataOverrideDao()
+        val old = dao.edition(manga.source, manga.url).filter { it.mangaId == manga.id }.associateBy { it.field }
+        val changed = preferences.metadataFields().filter { (field, value) ->
+            (fields == null || field in fields) && (old[field]?.value?.let { it != value } ?: when {
+                old.containsKey(field) -> value != null
+                else -> value != null || explicitReset
+            })
         }
+        if (changed.isEmpty()) return@withTransaction
+        val revision = clock.nextRevision(old.values.maxOfOrNull { it.revision })
+        dao.put(changed.map { (field, value) -> MetadataOverrideState(manga.id, manga.source, manga.url, field,
+            value, null, revision.wall, revision.logical, revision.actor) })
+    }
 
     /** Old clients can still sync mode/color settings without resurrecting superseded metadata. */
     suspend fun overlayOwned() = db.withTransaction {

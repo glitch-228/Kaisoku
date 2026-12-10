@@ -40,7 +40,7 @@ class SynopsisTranslationSheet : BaseAdaptiveSheet<SheetSynopsisTranslationBindi
         binding.textResult.isSaveEnabled = viewModel.controller.allowPersistentCache
         binding.buttonSettings.setOnClickListener {
             viewModel.controller.cancel()
-            router.openReaderSettings()
+            router.openReaderTranslationSettings()
         }
         binding.buttonTranslate.setOnClickListener {
             viewModel.refreshConfiguration()
@@ -125,7 +125,9 @@ class SynopsisTranslationSheet : BaseAdaptiveSheet<SheetSynopsisTranslationBindi
         binding.buttonOriginal.setText(
             if (state.showOriginal) R.string.synopsis_translation_result else R.string.synopsis_translation_original,
         )
-        val displayed = currentText().orEmpty()
+        val displayed = currentText().orEmpty().let { text ->
+            if (state.result != null && !state.showOriginal) "$text\n\n${getString(R.string.translation_display_marker)}" else text
+        }
         if (binding.textResult.text.toString() != displayed) binding.textResult.text = displayed
         binding.buttonTranslate.isVisible = !state.loading
         binding.buttonTranslate.isEnabled = !viewModel.unavailable &&

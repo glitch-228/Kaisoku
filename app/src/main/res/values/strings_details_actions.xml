@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translation_display_marker">(translated)</string>
+    <string name="details_action_side">Details action side</string>
+    <string-array name="details_action_side_entries"><item>Right</item><item>Left</item></string-array>
+    <string name="details_expand_actions">Show action names</string>
+    <string name="details_inline_translate_hint">Translate description; hold for translation settings</string>
+    <string-array name="details_action_side_values" translatable="false"><item>RIGHT</item><item>LEFT</item></string-array>
+    <string name="synopsis_translation_hold_settings">Hold for translation settings</string>
+    <string name="synopsis_edit">Edit description</string>
+    <string name="synopsis_edit_reset_hint">Clear to restore the source description, then save.</string>
+</resources>

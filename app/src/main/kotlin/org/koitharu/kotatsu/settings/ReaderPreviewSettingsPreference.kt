@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.settings
 
+import org.koitharu.kotatsu.core.util.ext.getThemeDimensionPixelSize
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
@@ -94,7 +95,10 @@ class ReaderPreviewSettingsPreference @JvmOverloads constructor(
 				lp.leftMargin = h
 				lp.rightMargin = h
 				lp.bottomMargin = gap
-				bar.radius = context.resources.getDimension(R.dimen.reader_toolbar_corner_radius)
+				bar.radius = context.getThemeDimensionPixelSize(
+				    R.attr.interfaceReaderToolbarRadius,
+				    context.resources.getDimensionPixelSize(R.dimen.reader_toolbar_corner_radius),
+				).toFloat()
 				bar.elevation = if (bgAlpha >= 255) {
 					context.resources.getDimension(R.dimen.reader_toolbar_float_elevation)
 				} else {

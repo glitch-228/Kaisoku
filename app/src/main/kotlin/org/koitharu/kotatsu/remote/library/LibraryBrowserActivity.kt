@@ -11,8 +11,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
+import com.google.android.material.button.MaterialButton as Button
+import com.google.android.material.checkbox.MaterialCheckBox as CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -53,7 +53,12 @@ class LibraryBrowserActivity : AppCompatActivity() {
     private var lastError: Throwable? = null
     private val navigation = ArrayList<String>()
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.apply(this)
         super.onCreate(savedInstanceState)
         connectionId = savedInstanceState?.getString(KEY_CONNECTION) ?: intent.getStringExtra(KEY_CONNECTION)
         navigation.addAll(savedInstanceState?.getStringArrayList(KEY_NAVIGATION).orEmpty())

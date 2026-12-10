@@ -21,10 +21,14 @@ class PopupMenuRevealTransition(
     attrs: AttributeSet,
 ) : Visibility(context, attrs) {
 
-    private val cornerRadius = context.resources.getDimension(R.dimen.optional_menu_corner_radius)
+    private val cornerRadius = when (org.koitharu.kotatsu.core.prefs.InterfaceCorners.read(context)) {
+        org.koitharu.kotatsu.core.prefs.InterfaceCorners.DEFAULT -> 16f
+        org.koitharu.kotatsu.core.prefs.InterfaceCorners.SQUIRCLE -> 8f
+        org.koitharu.kotatsu.core.prefs.InterfaceCorners.SQUARE -> 0f
+    } * context.resources.displayMetrics.density
 
     init {
-        mode = MODE_IN
+        mode = MODE_IN or MODE_OUT
     }
 
     override fun onAppear(
@@ -33,9 +37,17 @@ class PopupMenuRevealTransition(
         startValues: TransitionValues?,
         endValues: TransitionValues?,
     ): Animator {
+        return reveal(view, appearing = true)
+    }
+
+    override fun onDisappear(sceneRoot: ViewGroup, view: View, startValues: TransitionValues?,
+        endValues: TransitionValues?): Animator = reveal(view, appearing = false)
+
+    private fun reveal(view: View, appearing: Boolean): Animator {
         val epicenter = epicenter
-        val anchorX = (epicenter?.centerX() ?: view.width) - view.left
-        val anchorY = (epicenter?.centerY() ?: 0) - view.top
+        val anchorX = epicenter?.let { it.centerX() - view.left } ?:
+            if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0 else view.width
+        val anchorY = epicenter?.let { it.centerY() - view.top } ?: 0
         val growsFromLeft = anchorX <= view.width / 2f
         val growsFromTop = anchorY <= view.height / 2f
         val outlineProvider = RevealOutlineProvider(
@@ -43,7 +55,7 @@ class PopupMenuRevealTransition(
             growsFromLeft = growsFromLeft,
             growsFromTop = growsFromTop,
         ).apply {
-            setProgress(view.width, view.height, 0f)
+            setProgress(view.width, view.height, if (appearing) 0f else 1f)
         }
         val originalOutlineProvider = view.outlineProvider
         val wasClippingToOutline = view.clipToOutline
@@ -51,13 +63,19 @@ class PopupMenuRevealTransition(
         view.outlineProvider = outlineProvider
         view.clipToOutline = true
 
-        return ValueAnimator.ofFloat(0f, 1f).apply {
+        val savedAlpha = view.alpha
+        val savedY = view.translationY
+        val lift = (if (growsFromTop) -1 else 1) * 6f * view.resources.displayMetrics.density
+        return ValueAnimator.ofFloat(if (appearing) 0f else 1f, if (appearing) 1f else 0f).apply {
             addUpdateListener { animation ->
+                val progress = animation.animatedValue as Float
                 outlineProvider.setProgress(
                     width = view.width,
                     height = view.height,
-                    progress = animation.animatedValue as Float,
+                    progress = progress,
                 )
+                view.translationY = savedY + (1f - progress) * lift
+                view.alpha = savedAlpha * (.65f + .35f * progress)
                 view.invalidateOutline()
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -72,6 +90,8 @@ class PopupMenuRevealTransition(
                         return
                     }
                     restored = true
+                    view.translationY = savedY
+                    view.alpha = savedAlpha
                     view.outlineProvider = originalOutlineProvider
                     view.clipToOutline = wasClippingToOutline
                     view.invalidateOutline()
@@ -104,7 +124,8 @@ class PopupMenuRevealTransition(
             progress: Float,
         ) {
             val diameter = minOf(cornerRadius * 2f, width.toFloat(), height.toFloat())
-            val revealedWidth = diameter + (width - diameter) * progress
+            val widthProgress = 1f - (1f - progress) * (1f - progress)
+            val revealedWidth = diameter + (width - diameter) * widthProgress
             val revealedHeight = diameter + (height - diameter) * progress
             bounds.set(
                 if (growsFromLeft) 0f else width - revealedWidth,

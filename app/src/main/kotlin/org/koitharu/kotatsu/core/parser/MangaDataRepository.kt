@@ -128,6 +128,24 @@ class MangaDataRepository @Inject constructor(
         }
     }
 
+    suspend fun setDescriptionOverride(manga: Manga, description: String?) {
+        require(!withContext(Dispatchers.IO) { org.koitharu.kotatsu.core.archive.ArchivePrivacy.isSensitive(manga) }) {
+            "Protected archive metadata cannot be saved as a plaintext override"
+        }
+        db.withTransaction {
+            val existing = db.getMangaDao().find(manga.id)?.manga
+            require(existing == null || (existing.source == manga.source.name && existing.url == manga.url)) {
+                "The title edition changed"
+            }
+            storeManga(manga.copy(chapters = null), replaceExisting = false)
+            val dao = db.getPreferencesDao()
+            val before = dao.find(manga.id) ?: newEntity(manga.id)
+            val after = before.copy(descriptionOverride = description?.nullIfEmpty())
+            dao.upsert(after)
+            metadataJournal.recordDescription(requireNotNull(db.getMangaDao().find(manga.id)).manga, after)
+        }
+    }
+
     fun observeColorFilter(mangaId: Long): Flow<ReaderColorFilter?> {
         return db.getPreferencesDao().observe(mangaId)
             .map { it?.getColorFilterOrNull() }

@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.settings.ReaderSettingsFragment
 import org.koitharu.kotatsu.settings.ServicesSettingsFragment
 import org.koitharu.kotatsu.settings.StorageAndNetworkSettingsFragment
 import org.koitharu.kotatsu.settings.SuggestionsSettingsFragment
+import org.koitharu.kotatsu.settings.SettingsSections
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
 import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import org.koitharu.kotatsu.settings.sources.SourcesSettingsFragment
@@ -125,6 +126,7 @@ class SettingsSearchHelper @Inject constructor(
                     title = pref.title ?: return@repeat,
                     breadcrumbs = breadcrumbs,
                     fragmentClass = fragmentClass,
+                    sectionKey = SettingsSections.containing(pref)?.key,
                 ),
             )
         }

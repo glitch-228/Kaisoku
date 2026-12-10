@@ -1,465 +1,515 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge
-	xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto"
-	xmlns:tools="http://schemas.android.com/tools"
-	tools:parentTag="androidx.constraintlayout.widget.ConstraintLayout">
-
-	<LinearLayout
-		android:id="@+id/meta_table"
-		android:layout_width="0dp"
-		android:layout_height="wrap_content"
-		android:layout_marginHorizontal="@dimen/screen_padding"
-		android:layout_marginTop="@dimen/margin_normal"
-		android:orientation="vertical"
-		app:layout_constraintEnd_toEndOf="parent"
-		app:layout_constraintStart_toStartOf="parent"
-		app:layout_constraintTop_toBottomOf="@id/barrier_header">
-
-		<!-- Row 1: Source | Translation -->
-		<LinearLayout
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:baselineAligned="false"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp">
-
-			<LinearLayout
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_manga_source"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_source_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/source"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_source"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:background="@drawable/custom_selectable_item_background"
-						android:drawablePadding="6dp"
-						android:pointerIcon="hand"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="MangaSource" />
-				</LinearLayout>
-			</LinearLayout>
-
-			<LinearLayout
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_language"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_translation_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/translation"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_translation"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:drawablePadding="6dp"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="English" />
-				</LinearLayout>
-			</LinearLayout>
-		</LinearLayout>
-
-		<!-- Row 2: Author | State -->
-		<LinearLayout
-			android:id="@+id/meta_author_state_row"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:baselineAligned="false"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp">
-
-			<LinearLayout
-				android:id="@+id/meta_author_cell"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_user"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_author_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/author"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_author"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:ellipsize="end"
-						android:maxLines="2"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="Author name" />
-				</LinearLayout>
-			</LinearLayout>
-
-			<LinearLayout
-				android:id="@+id/meta_state_cell"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_play"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_state_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/state"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_state"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="Ongoing" />
-				</LinearLayout>
-			</LinearLayout>
-		</LinearLayout>
-
-		<!-- Row 3: Rating | On device -->
-		<LinearLayout
-			android:id="@+id/meta_rating_local_row"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:baselineAligned="false"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp">
-
-			<LinearLayout
-				android:id="@+id/meta_rating_cell"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_star_small"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_rating_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/rating"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<RatingBar
-						android:id="@+id/ratingBar_rating"
-						style="?ratingBarStyleSmall"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:isIndicator="true"
-						android:numStars="5"
-						android:stepSize="0.5" />
-				</LinearLayout>
-			</LinearLayout>
-
-			<LinearLayout
-				android:id="@+id/meta_local_cell"
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:gravity="center_vertical"
-				android:orientation="horizontal"
-				android:visibility="gone"
-				tools:visibility="visible">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_storage"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_local_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/on_device"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_local"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:background="@drawable/custom_selectable_item_background"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="25 Mb" />
-				</LinearLayout>
-			</LinearLayout>
-		</LinearLayout>
-
-		<!-- Row 4: Favourite Date -->
-		<LinearLayout
-			android:id="@+id/meta_favourite_row"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:baselineAligned="false"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp"
-			android:visibility="gone"
-			tools:visibility="visible">
-
-			<LinearLayout
-				android:id="@+id/meta_favourite_cell"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:gravity="center_vertical"
-				android:orientation="horizontal">
-
-				<ImageView
-					android:layout_width="16dp"
-					android:layout_height="16dp"
-					android:contentDescription="@null"
-					android:src="@drawable/ic_heart_outline"
-					app:tint="?colorPrimary" />
-
-				<LinearLayout
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="10dp"
-					android:layout_weight="1"
-					android:orientation="vertical">
-
-					<TextView
-						android:id="@+id/textView_favourite_label"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:letterSpacing="0.08"
-						android:singleLine="true"
-						android:text="@string/added_to_favourites"
-						android:textAppearance="?textAppearanceLabelSmall"
-						android:textColor="?android:textColorSecondary" />
-
-					<TextView
-						android:id="@+id/textView_favourite_date"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceBodyMedium"
-						tools:text="05.09.2026" />
-				</LinearLayout>
-			</LinearLayout>
-		</LinearLayout>
-
-		<!-- Row 5: Chapters (full width) -->
-		<LinearLayout
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp">
-
-			<ImageView
-				android:layout_width="16dp"
-				android:layout_height="16dp"
-				android:contentDescription="@null"
-				android:src="@drawable/ic_book_page"
-				app:tint="?colorPrimary" />
-
-			<LinearLayout
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_marginStart="10dp"
-				android:layout_weight="1"
-				android:orientation="vertical">
-
-				<TextView
-					android:id="@+id/textView_chapters_label"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:letterSpacing="0.08"
-					android:singleLine="true"
-					android:text="@string/chapters"
-					android:textAppearance="?textAppearanceLabelSmall"
-					android:textColor="?android:textColorSecondary" />
-
-				<TextView
-					android:id="@+id/textView_chapters"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:singleLine="true"
-					android:textAppearance="?textAppearanceBodyMedium"
-					tools:text="42 of 256" />
-			</LinearLayout>
-		</LinearLayout>
-
-		<!-- Row 5: Progress (full width with bar) -->
-		<LinearLayout
-			android:id="@+id/meta_progress_row"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:orientation="horizontal"
-			android:paddingVertical="10dp">
-
-			<ImageView
-				android:layout_width="16dp"
-				android:layout_height="16dp"
-				android:layout_marginTop="2dp"
-				android:contentDescription="@null"
-				android:src="@drawable/ic_history"
-				app:tint="?colorPrimary" />
-
-			<LinearLayout
-				android:layout_width="0dp"
-				android:layout_height="wrap_content"
-				android:layout_marginStart="10dp"
-				android:layout_weight="1"
-				android:orientation="vertical">
-
-				<TextView
-					android:id="@+id/textView_progress_label"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:letterSpacing="0.08"
-					android:singleLine="true"
-					android:text="@string/progress"
-					android:textAppearance="?textAppearanceLabelSmall"
-					android:textColor="?android:textColorSecondary" />
-
-				<LinearLayout
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
-
-					<com.google.android.material.progressindicator.LinearProgressIndicator
-						android:id="@+id/progress"
-						style="?linearProgressIndicatorStyle"
-						android:layout_width="0dp"
-						android:layout_height="wrap_content"
-						android:layout_weight="1"
-						android:indeterminate="false"
-						android:max="100"
-						app:trackColor="?android:colorBackground"
-						tools:progress="49" />
-
-					<TextView
-						android:id="@+id/textView_progress"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:layout_marginStart="8dp"
-						android:singleLine="true"
-						android:textAppearance="?textAppearanceLabelMedium"
-						tools:text="49%" />
-				</LinearLayout>
-			</LinearLayout>
-		</LinearLayout>
-
-	</LinearLayout>
-
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:parentTag="androidx.constraintlayout.widget.ConstraintLayout">
+    <LinearLayout
+        android:id="@+id/refined_primary_actions"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:baselineAligned="false"
+        android:visibility="gone"
+        android:layout_marginEnd="16dp"
+        app:layout_constraintTop_toTopOf="@id/meta_table"
+        app:layout_constraintEnd_toEndOf="parent">
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/refined_download"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/download"
+            app:srcCompat="@drawable/ic_download"
+            app:tint="?attr/colorPrimary"
+            android:visibility="gone" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/refined_share"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/share"
+            app:srcCompat="?attr/actionModeShareDrawable"
+            app:tint="?attr/colorPrimary"
+            android:visibility="gone" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/details_expand_actions"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/details_expand_actions"
+            app:srcCompat="@drawable/ic_details_actions_expand"
+            app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/meta_table"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_padding"
+        android:layout_marginTop="0dp"
+        android:orientation="vertical"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/barrier_header">
+        <LinearLayout
+            android:id="@+id/details_metadata_fields"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_manga_source"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_source_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/source"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_source"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/custom_selectable_item_background"
+                            android:drawablePadding="6dp"
+                            android:pointerIcon="hand"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="MangaSource"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_language"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_translation_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/translation"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_translation"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:drawablePadding="6dp"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="English"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/refined_source_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:baselineAligned="false"
+                android:visibility="gone">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/refined_replace_source"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/replace_source"
+                    android:gravity="start|center_vertical"
+                    android:paddingStart="28dp"
+                    android:singleLine="false"
+                    android:visibility="gone"
+                    style="@style/Widget.Kaisoku.Refined.Button.Compact" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/refined_public_match"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/recommendation_public_match"
+                    android:gravity="start|center_vertical"
+                    android:paddingStart="28dp"
+                    android:singleLine="false"
+                    android:visibility="gone"
+                    style="@style/Widget.Kaisoku.Refined.Button.Compact" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/meta_author_state_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp">
+                <LinearLayout
+                    android:id="@+id/meta_author_cell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_user"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_author_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/author"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_author"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="Author name" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/meta_state_cell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_play"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_state_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/state"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_state"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="Ongoing"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/meta_rating_local_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp">
+                <LinearLayout
+                    android:id="@+id/meta_rating_cell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_star_small"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_rating_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/rating"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <RatingBar
+                            android:id="@+id/ratingBar_rating"
+                            style="?ratingBarStyleSmall"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:isIndicator="true"
+                            android:numStars="5"
+                            android:stepSize="0.5" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/meta_local_cell"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_storage"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_local_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/on_device"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_local"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/custom_selectable_item_background"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="25 Mb"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/meta_favourite_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+                <LinearLayout
+                    android:id="@+id/meta_favourite_cell"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_heart_outline"
+                        app:tint="?colorPrimary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/textView_favourite_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/added_to_favourites"
+                            android:textAppearance="?textAppearanceLabelSmall"
+                            android:textColor="?android:textColorSecondary"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                        <TextView
+                            android:id="@+id/textView_favourite_date"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?textAppearanceBodyMedium"
+                            tools:text="05.09.2026"
+                            android:maxLines="3"
+                            android:ellipsize="end" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingVertical="4dp"
+            android:id="@+id/details_chapters_row">
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_book_page"
+                app:tint="?colorPrimary" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/textView_chapters_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="@string/chapters"
+                    android:textAppearance="?textAppearanceLabelSmall"
+                    android:textColor="?android:textColorSecondary"
+                    android:maxLines="3"
+                    android:ellipsize="end" />
+                <TextView
+                    android:id="@+id/textView_chapters"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?textAppearanceBodyMedium"
+                    tools:text="42 of 256"
+                    android:maxLines="3"
+                    android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/meta_progress_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingVertical="4dp">
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginTop="2dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_history"
+                app:tint="?colorPrimary" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/textView_progress_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="@string/progress"
+                    android:textAppearance="?textAppearanceLabelSmall"
+                    android:textColor="?android:textColorSecondary"
+                    android:maxLines="3"
+                    android:ellipsize="end" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progress"
+                        style="?linearProgressIndicatorStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:indeterminate="false"
+                        android:max="100"
+                        app:trackColor="?android:colorBackground"
+                        tools:progress="49" />
+                    <TextView
+                        android:id="@+id/textView_progress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textAppearance="?textAppearanceLabelMedium"
+                        tools:text="49%"
+                        android:maxLines="3"
+                        android:ellipsize="end" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/refined_statistics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/statistics"
+            android:gravity="center"
+            android:singleLine="false"
+            android:visibility="gone"
+            style="@style/Widget.Kaisoku.Refined.Button.Text" />
+    </LinearLayout>
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/details_metadata_bottom"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="bottom"
+        app:barrierAllowsGoneWidgets="false"
+        app:constraint_referenced_ids="meta_table,refined_primary_actions" />
 </merge>

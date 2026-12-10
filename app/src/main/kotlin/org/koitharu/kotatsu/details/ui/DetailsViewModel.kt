@@ -93,6 +93,7 @@ class DetailsViewModel @Inject constructor(
     statsRepository: StatsRepository,
     private val metadataRefreshSettings: MetadataRefreshSettings,
     private val mangaDataRepository: MangaDataRepository,
+    synopsisTranslationRepository: org.koitharu.kotatsu.details.translation.SynopsisTranslationRepository,
     private val readerRepositoryFactory: org.koitharu.kotatsu.core.parser.MangaRepository.Factory,
 ) : ChaptersPagesViewModel(
     appContext = context,
@@ -104,6 +105,15 @@ class DetailsViewModel @Inject constructor(
     deleteLocalMangaUseCase = deleteLocalMangaUseCase,
     localStorageChanges = localStorageChanges,
 ) {
+
+    internal val inlineSynopsis = org.koitharu.kotatsu.details.translation.InlineSynopsisTranslation(
+        synopsisTranslationRepository.service, viewModelScope,
+    ) { org.koitharu.kotatsu.reader.translate.TextTranslationConfig.capture(settings) }
+
+    override fun onCleared() {
+        inlineSynopsis.close()
+        super.onCleared()
+    }
 
     private val intent = MangaIntent(savedStateHandle)
     private val archiveSessionRetired = AtomicBoolean(false)
@@ -130,6 +140,7 @@ class DetailsViewModel @Inject constructor(
         }
 
     internal fun retireArchiveSession() {
+        inlineSynopsis.close()
         synchronized(archiveDisplayLock) {
             archiveSessionRetired.set(true)
             mangaDetails.value = null

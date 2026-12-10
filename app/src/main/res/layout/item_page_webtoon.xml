@@ -30,6 +30,20 @@
 		android:scaleType="fitCenter"
 		android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/translation_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|top"
+        android:layout_margin="8dp"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp"
+        android:text="@string/translation_display_marker"
+        android:textAppearance="?attr/textAppearanceLabelSmall"
+        android:textColor="?attr/colorOnSurface"
+        android:background="?attr/colorSurface"
+        android:visibility="gone" />
+
 	<include layout="@layout/layout_page_info" />
 
 </org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonFrameLayout>

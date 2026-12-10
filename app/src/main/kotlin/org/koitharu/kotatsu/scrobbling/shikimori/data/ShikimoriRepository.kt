@@ -46,7 +46,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val DOMAIN = "shikimori.io"
-internal const val REDIRECT_URI = "kotatsu://shikimori-auth"
+internal const val REDIRECT_URI = "kaisoku://shikimori-auth"
 private const val BASE_URL = "https://$DOMAIN/"
 private const val MANGA_PAGE_SIZE = 10
 

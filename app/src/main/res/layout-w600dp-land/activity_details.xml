@@ -1,415 +1,449 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-	xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto"
-	xmlns:tools="http://schemas.android.com/tools"
-	android:layout_width="match_parent"
-	android:layout_height="match_parent"
-	tools:context=".details.ui.DetailsActivity"
-	tools:ignore="ViewBindingType"
-	tools:viewBindingType="android.view.ViewGroup">
+<org.koitharu.kotatsu.details.ui.DetailsGestureLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".details.ui.DetailsActivity"
+    tools:ignore="ViewBindingType"
+    tools:viewBindingType="android.view.ViewGroup">
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appbar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:elevation="0dp"
+        android:fitsSystemWindows="true"
+        app:elevation="0dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_max="420dp"
+        app:layout_constraintWidth_percent="0.5"
+        app:liftOnScroll="false">
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </com.google.android.material.appbar.AppBarLayout>
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipeRefreshLayout"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="@id/appbar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/appbar">
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:scrollIndicators="top"
+            android:scrollbars="vertical">
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingBottom="@dimen/margin_normal">
+                <FrameLayout
+                    android:id="@+id/backdrop_container"
+                    android:layout_width="0dp"
+                    android:layout_height="180dp"
+                    android:background="?colorSurfaceContainer"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+                    <org.koitharu.kotatsu.image.ui.CoverImageView
+                        android:id="@+id/backdrop"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
+                        app:allowRgb565="true"
+                        app:useExistingDrawable="true"
+                        tools:background="@tools:sample/backgrounds/scenic[6]"
+                        tools:ignore="UnusedAttribute" />
+                    <View
+                        android:id="@+id/backdrop_scrim"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no" />
+                    <View
+                        android:id="@+id/backdrop_click_area"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless" />
+                </FrameLayout>
+                <org.koitharu.kotatsu.image.ui.CoverImageView
+                    android:id="@+id/imageView_cover"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:background="?colorSecondaryContainer"
+                    android:clipToOutline="true"
+                    android:foreground="?selectableItemBackground"
+                    android:scaleType="centerCrop"
+                    app:allowRgb565="false"
+                    app:aspectRationHeight="0"
+                    app:aspectRationWidth="0"
+                    app:layout_constraintDimensionRatio="H,13:18"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintWidth_percent="0.3"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Kotatsu.Cover"
+                    app:useExistingDrawable="true"
+                    tools:background="@tools:sample/backgrounds/scenic[5]"
+                    tools:ignore="ContentDescription,UnusedAttribute" />
+                <TextView
+                    android:id="@+id/textView_nsfw_16"
+                    style="@style/Widget.Kotatsu.TextView.Badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/card_indicator_offset"
+                    android:backgroundTint="@color/nsfw_16"
+                    android:text="@string/nsfw_16"
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="@id/imageView_cover"
+                    app:layout_constraintEnd_toEndOf="@id/imageView_cover"
+                    tools:visibility="visible" />
+                <TextView
+                    android:id="@+id/textView_nsfw_18"
+                    style="@style/Widget.Kotatsu.TextView.Badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="@dimen/card_indicator_offset"
+                    android:backgroundTint="@color/nsfw_18"
+                    android:text="@string/nsfw"
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="@id/imageView_cover"
+                    app:layout_constraintEnd_toEndOf="@id/imageView_cover" />
+                <org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
+                    android:id="@+id/textView_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:ellipsize="end"
+                    android:maxLines="5"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textIsSelectable="true"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/imageView_cover"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:text="@tools:sample/lorem" />
+                <org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
+                    android:id="@+id/textView_subtitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
+                    android:ellipsize="end"
+                    android:maxLines="3"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textIsSelectable="true"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/imageView_cover"
+                    app:layout_constraintTop_toBottomOf="@id/textView_title"
+                    tools:text="@tools:sample/lorem[12]" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_favorite"
+                    style="@style/Widget.Kotatsu.Chip.Dropdown"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="8dp"
+                    app:chipIcon="@drawable/ic_heart_outline"
+                    app:layout_constraintStart_toEndOf="@id/imageView_cover"
+                    app:layout_constraintTop_toBottomOf="@id/textView_subtitle"
+                    tools:text="@string/add_to_favourites"
+                    android:layout_marginEnd="16dp"
+                    app:layout_constraintEnd_toEndOf="parent" />
+                <androidx.constraintlayout.widget.Barrier
+                    android:id="@+id/barrier_header"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    app:barrierDirection="bottom"
+                    app:barrierMargin="@dimen/margin_normal"
+                    app:constraint_referenced_ids="imageView_cover,chip_favorite" />
+                <include
+                    layout="@layout/layout_details_table" />
+                <TextView
+                    android:id="@+id/textView_description_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/margin_small"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="@dimen/grid_spacing"
+                    android:singleLine="false"
+                    android:text="@string/description"
+                    android:textAppearance="?textAppearanceTitleSmall"
+                    app:layout_constraintEnd_toStartOf="@id/refined_translate_synopsis"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/details_metadata_bottom"
+                    android:minHeight="48dp" />
+                <Button
+                    android:id="@+id/button_description_more"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:text="@string/more"
+                    android:textAllCaps="false"
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textColor="?colorPrimary"
+                    app:layout_constraintBaseline_toBaselineOf="@id/textView_description_title"
+                    app:layout_constraintEnd_toEndOf="parent" />
+                <androidx.constraintlayout.widget.Barrier
+                    android:id="@+id/refined_description_header_bottom"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:barrierDirection="bottom"
+                    app:barrierAllowsGoneWidgets="false"
+                    app:constraint_referenced_ids="textView_description_title,button_description_more,refined_translate_synopsis,refined_edit_metadata" />
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/refined_translate_synopsis"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:padding="12dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/details_inline_translate_hint"
+                    android:visibility="gone"
+                    app:srcCompat="@drawable/ic_translate"
+                    app:tint="?attr/colorPrimary"
+                    app:layout_constraintEnd_toStartOf="@id/refined_edit_metadata"
+                    app:layout_constraintTop_toTopOf="@id/textView_description_title" />
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/refined_edit_metadata"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:padding="12dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/synopsis_edit"
+                    android:visibility="gone"
+                    app:srcCompat="@drawable/ic_edit"
+                    app:tint="?attr/colorPrimary"
+                    app:layout_constraintEnd_toStartOf="@id/button_description_more"
+                    app:layout_constraintTop_toTopOf="@id/textView_description_title" />
+                <LinearLayout
+                    android:id="@+id/refined_description_actions"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:baselineAligned="false"
+                    android:visibility="gone"
+                    android:layout_marginHorizontal="16dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/refined_description_header_bottom"
+                    android:gravity="center_vertical">
 
-	<com.google.android.material.appbar.AppBarLayout
-		android:id="@+id/appbar"
-		android:layout_width="0dp"
-		android:layout_height="wrap_content"
-		android:background="@android:color/transparent"
-		android:elevation="0dp"
-		android:fitsSystemWindows="true"
-		app:elevation="0dp"
-		app:layout_constraintEnd_toEndOf="parent"
-		app:layout_constraintHorizontal_bias="0"
-		app:layout_constraintStart_toStartOf="parent"
-		app:layout_constraintTop_toTopOf="parent"
-		app:layout_constraintWidth_max="420dp"
-		app:layout_constraintWidth_percent="0.5"
-		app:liftOnScroll="false">
-
-		<com.google.android.material.appbar.MaterialToolbar
-			android:id="@id/toolbar"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content" />
-
-	</com.google.android.material.appbar.AppBarLayout>
-
-	<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-		android:id="@+id/swipeRefreshLayout"
-		android:layout_width="0dp"
-		android:layout_height="0dp"
-		app:layout_constraintBottom_toBottomOf="parent"
-		app:layout_constraintEnd_toEndOf="@id/appbar"
-		app:layout_constraintStart_toStartOf="parent"
-		app:layout_constraintTop_toBottomOf="@id/appbar">
-
-		<androidx.core.widget.NestedScrollView
-			android:id="@+id/scrollView"
-			android:layout_width="match_parent"
-			android:layout_height="match_parent"
-			android:clipToPadding="false"
-			android:scrollIndicators="top"
-			android:scrollbars="vertical">
-
-			<androidx.constraintlayout.widget.ConstraintLayout
-				android:layout_width="match_parent"
-				android:layout_height="match_parent"
-				android:paddingBottom="@dimen/margin_normal">
-
-				<FrameLayout
-					android:id="@+id/backdrop_container"
-					android:layout_width="0dp"
-					android:layout_height="180dp"
-					android:background="?colorSurfaceContainer"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toTopOf="parent">
-
-					<org.koitharu.kotatsu.image.ui.CoverImageView
-						android:id="@+id/backdrop"
-						android:layout_width="match_parent"
-						android:layout_height="match_parent"
-						android:contentDescription="@null"
-						android:scaleType="centerCrop"
-						app:allowRgb565="true"
-						app:useExistingDrawable="true"
-						tools:background="@tools:sample/backgrounds/scenic[6]"
-						tools:ignore="UnusedAttribute" />
-
-					<View
-						android:id="@+id/backdrop_scrim"
-						android:layout_width="match_parent"
-						android:layout_height="match_parent"
-						android:importantForAccessibility="no" />
-
-					<View
-						android:id="@+id/backdrop_click_area"
-						android:layout_width="match_parent"
-						android:layout_height="match_parent"
-						android:background="?attr/selectableItemBackgroundBorderless" />
-
-				</FrameLayout>
-
-				<org.koitharu.kotatsu.image.ui.CoverImageView
-					android:id="@+id/imageView_cover"
-					android:layout_width="0dp"
-					android:layout_height="0dp"
-					android:layout_marginStart="16dp"
-					android:layout_marginTop="16dp"
-					android:background="?colorSecondaryContainer"
-					android:clipToOutline="true"
-					android:foreground="?selectableItemBackground"
-					android:scaleType="centerCrop"
-					app:allowRgb565="false"
-					app:aspectRationHeight="0"
-					app:aspectRationWidth="0"
-					app:layout_constraintDimensionRatio="H,13:18"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintHorizontal_bias="0"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toTopOf="parent"
-					app:layout_constraintWidth_percent="0.3"
-					app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Kotatsu.Cover"
-					app:useExistingDrawable="true"
-					tools:background="@tools:sample/backgrounds/scenic[5]"
-					tools:ignore="ContentDescription,UnusedAttribute" />
-
-				<TextView
-					android:id="@+id/textView_nsfw_16"
-					style="@style/Widget.Kotatsu.TextView.Badge"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_margin="@dimen/card_indicator_offset"
-					android:backgroundTint="@color/nsfw_16"
-					android:text="@string/nsfw_16"
-					android:visibility="gone"
-					app:layout_constraintBottom_toBottomOf="@id/imageView_cover"
-					app:layout_constraintEnd_toEndOf="@id/imageView_cover"
-					tools:visibility="visible" />
-
-				<TextView
-					android:id="@+id/textView_nsfw_18"
-					style="@style/Widget.Kotatsu.TextView.Badge"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_margin="@dimen/card_indicator_offset"
-					android:backgroundTint="@color/nsfw_18"
-					android:text="@string/nsfw"
-					android:visibility="gone"
-					app:layout_constraintBottom_toBottomOf="@id/imageView_cover"
-					app:layout_constraintEnd_toEndOf="@id/imageView_cover" />
-
-				<org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
-					android:id="@+id/textView_title"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="16dp"
-					android:layout_marginTop="16dp"
-					android:layout_marginEnd="16dp"
-					android:ellipsize="end"
-					android:maxLines="5"
-					android:textAppearance="?attr/textAppearanceHeadlineSmall"
-					android:textIsSelectable="true"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toEndOf="@id/imageView_cover"
-					app:layout_constraintTop_toTopOf="parent"
-					tools:text="@tools:sample/lorem" />
-
-				<org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
-					android:id="@+id/textView_subtitle"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="16dp"
-					android:layout_marginTop="4dp"
-					android:layout_marginEnd="16dp"
-					android:ellipsize="end"
-					android:maxLines="3"
-					android:textAppearance="?attr/textAppearanceBodyMedium"
-					android:textIsSelectable="true"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toEndOf="@id/imageView_cover"
-					app:layout_constraintTop_toBottomOf="@id/textView_title"
-					tools:text="@tools:sample/lorem[12]" />
-				<com.google.android.material.chip.Chip
-					android:id="@+id/chip_favorite"
-					style="@style/Widget.Kotatsu.Chip.Dropdown"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="16dp"
-					android:layout_marginTop="8dp"
-					app:chipIcon="@drawable/ic_heart_outline"
-					app:layout_constraintStart_toEndOf="@id/imageView_cover"
-					app:layout_constraintTop_toBottomOf="@id/textView_subtitle"
-					tools:text="@string/add_to_favourites" />
-
-				<androidx.constraintlayout.widget.Barrier
-					android:id="@+id/barrier_header"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					app:barrierDirection="bottom"
-					app:barrierMargin="@dimen/margin_normal"
-					app:constraint_referenced_ids="imageView_cover,chip_favorite" />
-				<include layout="@layout/layout_details_table" />
-
-				<TextView
-					android:id="@+id/textView_description_title"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="@dimen/margin_small"
-					android:layout_marginTop="@dimen/margin_normal"
-					android:gravity="center_vertical|start"
-					android:padding="@dimen/grid_spacing"
-					android:singleLine="true"
-					android:text="@string/description"
-					android:textAppearance="?textAppearanceTitleSmall"
-					app:layout_constraintEnd_toStartOf="@id/button_description_more"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/meta_table" />
-
-				<Button
-					android:id="@+id/button_description_more"
-					style="?attr/borderlessButtonStyle"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_marginEnd="8dp"
-					android:minWidth="0dp"
-					android:minHeight="0dp"
-					android:paddingHorizontal="6dp"
-					android:paddingVertical="2dp"
-					android:text="@string/more"
-					android:textAllCaps="false"
-					android:textAppearance="?attr/textAppearanceLabelMedium"
-					android:textColor="?colorPrimary"
-					app:layout_constraintBaseline_toBaselineOf="@id/textView_description_title"
-					app:layout_constraintEnd_toEndOf="parent" />
-
-				<org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
-					android:id="@+id/textView_description"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="@dimen/margin_normal"
-					android:layout_marginTop="@dimen/margin_small"
-					android:layout_marginEnd="@dimen/margin_normal"
-					android:ellipsize="end"
-					android:lineSpacingMultiplier="1.2"
-					android:maxLines="@integer/details_description_lines"
-					android:textAppearance="?attr/textAppearanceBodyMedium"
-					android:textIsSelectable="true"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/textView_description_title"
-					tools:ignore="UnusedAttribute"
-					tools:text="@tools:sample/lorem/random" />
-
-				<org.koitharu.kotatsu.core.ui.widgets.ChipsView
-					android:id="@+id/chips_tags"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginHorizontal="@dimen/screen_padding"
-					android:layout_marginTop="@dimen/margin_small"
-					app:chipSpacingHorizontal="6dp"
-					app:chipSpacingVertical="6dp"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@+id/textView_description" />
-
-				<TextView
-					android:id="@+id/textView_scrobbling_title"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="@dimen/margin_small"
-					android:layout_marginTop="@dimen/margin_normal"
-					android:layout_weight="1"
-					android:gravity="center_vertical|start"
-					android:padding="@dimen/grid_spacing"
-					android:singleLine="true"
-					android:text="@string/tracking"
-					android:textAppearance="?textAppearanceTitleSmall"
-					app:layout_constraintEnd_toStartOf="@id/button_scrobbling_more"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/chips_tags" />
-
-				<Button
-					android:id="@+id/button_scrobbling_more"
-					style="@style/Widget.Kotatsu.Button.More"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_marginEnd="8dp"
-					android:text="@string/manage"
-					app:layout_constraintBaseline_toBaselineOf="@id/textView_scrobbling_title"
-					app:layout_constraintEnd_toEndOf="parent" />
-
-				<androidx.recyclerview.widget.RecyclerView
-					android:id="@+id/recyclerView_scrobbling"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="16dp"
-					android:layout_marginEnd="16dp"
-					android:layout_marginBottom="12dp"
-					android:nestedScrollingEnabled="false"
-					android:orientation="vertical"
-					android:overScrollMode="never"
-					android:scrollbars="none"
-					android:visibility="gone"
-					app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/textView_scrobbling_title"
-					tools:itemCount="2"
-					tools:listitem="@layout/item_scrobbling_info"
-					tools:visibility="visible" />
-
-				<com.google.android.material.progressindicator.LinearProgressIndicator
-					android:id="@+id/progressBar"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:indeterminate="true"
-					android:visibility="gone"
-					app:hideAnimationBehavior="outward"
-					app:layout_constraintBottom_toTopOf="parent"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toTopOf="parent"
-					app:showAnimationBehavior="inward"
-					app:trackCornerRadius="0dp"
-					tools:visibility="visible" />
-
-				<androidx.constraintlayout.widget.Group
-					android:id="@+id/group_scrobbling"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:visibility="gone"
-					app:constraint_referenced_ids="recyclerView_scrobbling,textView_scrobbling_title,button_scrobbling_more"
-					tools:visibility="visible" />
-
-				<TextView
-					android:id="@+id/textView_related_title"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginStart="@dimen/margin_small"
-					android:layout_marginTop="@dimen/margin_small"
-					android:layout_weight="1"
-					android:gravity="center_vertical|start"
-					android:padding="@dimen/grid_spacing"
-					android:singleLine="true"
-					android:text="@string/related_manga"
-					android:textAppearance="?textAppearanceTitleSmall"
-					app:layout_constraintEnd_toStartOf="@id/button_recommendation_error_details"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/recyclerView_scrobbling" />
-
-				<Button
-					android:id="@+id/button_related_more"
-					style="@style/Widget.Kotatsu.Button.More"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:layout_marginEnd="8dp"
-					android:text="@string/show_all"
-					android:visibility="gone"
-					app:layout_constraintBaseline_toBaselineOf="@id/textView_related_title"
-					app:layout_constraintEnd_toEndOf="parent" />
-
-				<androidx.recyclerview.widget.RecyclerView
-					android:id="@+id/recyclerView_related"
-					android:layout_width="0dp"
-					android:layout_height="wrap_content"
-					android:layout_marginBottom="6dp"
-					android:clipToPadding="false"
-					android:nestedScrollingEnabled="false"
-					android:orientation="horizontal"
-					android:paddingStart="12dp"
-					android:paddingEnd="12dp"
-					app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-					app:layout_constraintEnd_toEndOf="parent"
-					app:layout_constraintStart_toStartOf="parent"
-					app:layout_constraintTop_toBottomOf="@id/related_header_bottom"
-					tools:listitem="@layout/item_manga_grid" />
-
+                    <TextView
+                        android:id="@+id/synopsis_inline_status"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceLabelMedium"
+                        android:accessibilityLiveRegion="polite" />
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/synopsis_inline_error"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:padding="12dp"
+                        android:visibility="gone"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/synopsis_translation_copy_error"
+                        app:srcCompat="@drawable/ic_alert_outline"
+                        app:tint="?attr/colorError" />
+                </LinearLayout>
+                <org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
+                    android:id="@+id/textView_description"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/margin_normal"
+                    android:layout_marginTop="@dimen/margin_small"
+                    android:layout_marginEnd="@dimen/margin_normal"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.2"
+                    android:maxLines="@integer/details_description_lines"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textIsSelectable="true"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/refined_description_actions"
+                    tools:ignore="UnusedAttribute"
+                    tools:text="@tools:sample/lorem/random" />
+                <org.koitharu.kotatsu.core.ui.widgets.ChipsView
+                    android:id="@+id/chips_tags"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/screen_padding"
+                    android:layout_marginTop="@dimen/margin_small"
+                    app:chipSpacingHorizontal="6dp"
+                    app:chipSpacingVertical="6dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@+id/textView_description" />
+                <TextView
+                    android:id="@+id/textView_scrobbling_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/margin_small"
+                    android:layout_marginTop="@dimen/margin_normal"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical|start"
+                    android:padding="@dimen/grid_spacing"
+                    android:singleLine="true"
+                    android:text="@string/tracking"
+                    android:textAppearance="?textAppearanceTitleSmall"
+                    app:layout_constraintEnd_toStartOf="@id/button_scrobbling_more"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/chips_tags" />
+                <Button
+                    android:id="@+id/button_scrobbling_more"
+                    style="@style/Widget.Kotatsu.Button.More"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/manage"
+                    app:layout_constraintBaseline_toBaselineOf="@id/textView_scrobbling_title"
+                    app:layout_constraintEnd_toEndOf="parent" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerView_scrobbling"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="12dp"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="vertical"
+                    android:overScrollMode="never"
+                    android:scrollbars="none"
+                    android:visibility="gone"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/textView_scrobbling_title"
+                    tools:itemCount="2"
+                    tools:listitem="@layout/item_scrobbling_info"
+                    tools:visibility="visible" />
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progressBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:indeterminate="true"
+                    android:visibility="gone"
+                    app:hideAnimationBehavior="outward"
+                    app:layout_constraintBottom_toTopOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:showAnimationBehavior="inward"
+                    app:trackCornerRadius="0dp"
+                    tools:visibility="visible" />
+                <androidx.constraintlayout.widget.Group
+                    android:id="@+id/group_scrobbling"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:constraint_referenced_ids="recyclerView_scrobbling,textView_scrobbling_title,button_scrobbling_more"
+                    tools:visibility="visible" />
+                <TextView
+                    android:id="@+id/textView_related_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/margin_small"
+                    android:layout_marginTop="@dimen/margin_small"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical|start"
+                    android:padding="@dimen/grid_spacing"
+                    android:singleLine="true"
+                    android:text="@string/related_manga"
+                    android:textAppearance="?textAppearanceTitleSmall"
+                    app:layout_constraintEnd_toStartOf="@id/button_recommendation_error_details"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/recyclerView_scrobbling" />
+                <Button
+                    android:id="@+id/button_related_more"
+                    style="@style/Widget.Kotatsu.Button.More"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/show_all"
+                    android:visibility="gone"
+                    app:layout_constraintBaseline_toBaselineOf="@id/textView_related_title"
+                    app:layout_constraintEnd_toEndOf="parent" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerView_related"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toBottomOf="@id/related_header_bottom"
+                    tools:listitem="@layout/item_manga_grid" />
                 <androidx.appcompat.widget.AppCompatImageButton
                     android:id="@+id/button_recommendation_error_details"
-                    android:layout_width="48dp" android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless" android:padding="12dp"
-                    android:contentDescription="@string/recommendation_sources_with_errors" android:visibility="gone"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="12dp"
+                    android:contentDescription="@string/recommendation_sources_with_errors"
+                    android:visibility="gone"
                     android:tooltipText="@string/recommendation_sources_with_errors"
-                    app:srcCompat="@drawable/ic_alert_outline" app:tint="?attr/colorError"
+                    app:srcCompat="@drawable/ic_alert_outline"
+                    app:tint="?attr/colorError"
                     app:layout_constraintEnd_toStartOf="@id/button_related_more"
                     app:layout_constraintTop_toTopOf="@id/textView_related_title" />
-
                 <androidx.constraintlayout.widget.Barrier
                     android:id="@+id/related_header_bottom"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    app:barrierDirection="bottom" app:barrierAllowsGoneWidgets="false"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:barrierDirection="bottom"
+                    app:barrierAllowsGoneWidgets="false"
                     app:constraint_referenced_ids="textView_related_title,button_related_more,button_recommendation_error_details" />
-
-				<androidx.constraintlayout.widget.Group
-					android:id="@+id/group_related"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:visibility="gone"
-					app:constraint_referenced_ids="recyclerView_related,textView_related_title,button_related_more"
-					tools:visibility="visible" />
-
-			</androidx.constraintlayout.widget.ConstraintLayout>
-
-		</androidx.core.widget.NestedScrollView>
-
-	</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-
-	<com.google.android.material.card.MaterialCardView
-		android:id="@+id/card_chapters"
-		android:layout_width="0dp"
-		android:layout_height="0dp"
-		android:layout_marginTop="@dimen/grid_spacing_outer"
-		android:layout_marginEnd="@dimen/side_card_offset"
-		android:layout_marginBottom="@dimen/side_card_offset"
-		app:layout_constraintBottom_toBottomOf="parent"
-		app:layout_constraintEnd_toEndOf="parent"
-		app:layout_constraintStart_toEndOf="@id/appbar"
-		app:layout_constraintTop_toTopOf="parent">
-
-		<androidx.fragment.app.FragmentContainerView
-			android:id="@+id/container_side"
-			android:name="org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet"
-			android:layout_width="match_parent"
-			android:layout_height="match_parent" />
-
-	</com.google.android.material.card.MaterialCardView>
-</androidx.constraintlayout.widget.ConstraintLayout>
+                <androidx.constraintlayout.widget.Group
+                    android:id="@+id/group_related"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:constraint_referenced_ids="recyclerView_related,textView_related_title,button_related_more"
+                    tools:visibility="visible" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
+        </androidx.core.widget.NestedScrollView>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_chapters"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/grid_spacing_outer"
+        android:layout_marginEnd="@dimen/side_card_offset"
+        android:layout_marginBottom="@dimen/side_card_offset"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/appbar"
+        app:layout_constraintTop_toTopOf="parent">
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/container_side"
+            android:name="org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </com.google.android.material.card.MaterialCardView>
+</org.koitharu.kotatsu.details.ui.DetailsGestureLayout>

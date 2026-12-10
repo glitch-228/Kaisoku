@@ -3,56 +3,21 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:title="@string/services">
-
     <PreferenceScreen
-        android:fragment="org.koitharu.kotatsu.settings.SyncSettingsFragment"
-        android:key="sync_settings"
-        android:title="@string/sync" />
-
-    <Preference
-        android:key="remote_libraries_beta"
+        android:key="section_services_tracking"
+        android:title="@string/section_services_tracking_title"
+        android:summary="@string/section_services_tracking_summary"
         android:persistent="false"
-        android:title="@string/remote_library_title"
-        android:summary="@string/remote_library_summary" />
-
-    <PreferenceScreen
-        android:fragment="org.koitharu.kotatsu.settings.CommunitySettingsFragment"
-        android:key="community"
-        android:summary="@string/community_summary"
-        android:title="@string/community"
-        app:allowDividerAbove="true" />
-
-    <PreferenceScreen
-        android:fragment="org.koitharu.kotatsu.settings.SuggestionsSettingsFragment"
-        android:key="suggestions"
-        android:title="@string/suggestions"
-        app:allowDividerAbove="true" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="related_manga"
-        android:summary="@string/related_manga_summary"
-        android:title="@string/related_manga" />
-
-    <org.koitharu.kotatsu.settings.utils.SplitSwitchPreference
-        android:defaultValue="false"
-        android:key="stats_on"
-        android:title="@string/reading_stats"
-        app:allowDividerAbove="true" />
-
-    <SwitchPreferenceCompat
-        android:defaultValue="true"
-        android:key="reading_time"
-        android:summary="@string/reading_time_estimation_summary"
-        android:title="@string/reading_time_estimation" />
-
-    <PreferenceCategory android:title="@string/tracking">
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
         <SwitchPreferenceCompat
             android:key="combined_tracker_search"
             android:defaultValue="false"
             android:title="@string/combined_tracker_search_beta"
             android:summary="@string/combined_tracker_search_summary" />
-
         <Preference
             android:key="tracker_link_review"
             android:persistent="false"
@@ -67,51 +32,143 @@
             android:key="tracker_tools_beta"
             android:title="@string/tracker_tools_beta"
             android:summary="@string/tracker_tools_summary" />
-
         <SwitchPreferenceCompat
             android:key="tracker_auto_match"
             android:defaultValue="false"
             android:title="@string/tracker_auto_match_beta"
             android:summary="@string/tracker_auto_match_summary" />
-
         <Preference
             android:key="anilist"
             android:summary="@string/loading_"
             android:title="@string/anilist"
             app:icon="@drawable/ic_anilist" />
-
         <Preference
             android:key="kitsu"
             android:summary="@string/loading_"
             android:title="@string/kitsu"
             app:icon="@drawable/ic_kitsu" />
-
         <Preference
             android:key="mal"
             android:summary="@string/loading_"
             android:title="@string/mal"
             app:icon="@drawable/ic_mal" />
-
         <Preference
             android:key="mangabaka"
             android:summary="@string/loading_"
             android:title="@string/mangabaka"
             app:icon="@drawable/ic_sync" />
-
         <Preference
             android:key="shikimori"
             android:summary="@string/loading_"
             android:title="@string/shikimori"
             app:icon="@drawable/ic_shikimori" />
-
-    </PreferenceCategory>
-
-    <Preference
-        android:fragment="org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment"
-        android:key="discord_rpc"
-        android:summary="@string/discord_rpc_summary"
-        android:title="@string/discord_rpc"
-        app:allowDividerAbove="true"
-        app:icon="@drawable/ic_discord" />
-
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_recommendations"
+        android:title="@string/section_services_recommendations_title"
+        android:summary="@string/section_services_recommendations_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <PreferenceScreen
+            android:fragment="org.koitharu.kotatsu.settings.SuggestionsSettingsFragment"
+            android:key="suggestions"
+            android:title="@string/suggestions"
+            app:allowDividerAbove="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="related_manga"
+            android:summary="@string/related_manga_summary"
+            android:title="@string/related_manga" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_community"
+        android:title="@string/section_services_community_title"
+        android:summary="@string/section_services_community_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <PreferenceScreen
+            android:fragment="org.koitharu.kotatsu.settings.CommunitySettingsFragment"
+            android:key="community"
+            android:summary="@string/community_summary"
+            android:title="@string/community"
+            app:allowDividerAbove="true" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_statistics"
+        android:title="@string/section_services_statistics_title"
+        android:summary="@string/section_services_statistics_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <org.koitharu.kotatsu.settings.utils.SplitSwitchPreference
+            android:defaultValue="false"
+            android:key="stats_on"
+            android:title="@string/reading_stats"
+            app:allowDividerAbove="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="reading_time"
+            android:summary="@string/reading_time_estimation_summary"
+            android:title="@string/reading_time_estimation" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_sync"
+        android:title="@string/section_services_sync_title"
+        android:summary="@string/section_services_sync_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <PreferenceScreen
+            android:fragment="org.koitharu.kotatsu.settings.SyncSettingsFragment"
+            android:key="sync_settings"
+            android:title="@string/sync" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_libraries"
+        android:title="@string/section_services_libraries_title"
+        android:summary="@string/section_services_libraries_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <Preference
+            android:key="remote_libraries_beta"
+            android:persistent="false"
+            android:title="@string/remote_library_title"
+            android:summary="@string/remote_library_summary" />
+    </PreferenceScreen>
+    <PreferenceScreen
+        android:key="section_services_discord"
+        android:title="@string/section_services_discord_title"
+        android:summary="@string/section_services_discord_summary"
+        android:persistent="false"
+        app:iconSpaceReserved="false"
+        android:widgetLayout="@layout/preference_widget_section">
+        <extra
+            android:name="kaisoku_settings_section"
+            android:value="true" />
+        <Preference
+            android:fragment="org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment"
+            android:key="discord_rpc"
+            android:summary="@string/discord_rpc_summary"
+            android:title="@string/discord_rpc"
+            app:allowDividerAbove="true"
+            app:icon="@drawable/ic_discord" />
+    </PreferenceScreen>
 </PreferenceScreen>

@@ -53,6 +53,7 @@ class ChaptersFragment :
 
 	private val viewModel by ChaptersPagesViewModel.ActivityVMLazy(this)
 
+	private var chapterBackground: java.io.Closeable? = null
 	private var chaptersAdapter: ChaptersAdapter? = null
 	private var selectionController: ListSelectionController? = null
 
@@ -102,7 +103,18 @@ class ChaptersFragment :
 		}
 	}
 
+	override fun onStart() {
+		super.onStart()
+		if (chapterBackground == null) {
+			// Restored fragments may create their view before the activity sets up its backdrop.
+			val owner = activity as? org.koitharu.kotatsu.details.ui.ChapterBackgroundOwner
+			recyclerView?.let { chapterBackground = owner?.attachChapterBackground(it) }
+		}
+	}
+
 	override fun onDestroyView() {
+		chapterBackground?.close()
+		chapterBackground = null
 		chaptersAdapter = null
 		selectionController = null
 		super.onDestroyView()

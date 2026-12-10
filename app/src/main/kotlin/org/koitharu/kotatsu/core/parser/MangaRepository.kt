@@ -300,7 +300,7 @@ interface MangaRepository {
         private fun createRepository(source: MangaSource): MangaRepository? {
             if (source is MangaParserSource || source is org.koitharu.kotatsu.core.parser.novel.NativeNovelSource ||
                 source is org.koitharu.kotatsu.core.model.ModuleMangaSource) {
-                return org.koitharu.kotatsu.core.parser.updates.NativeSourceDispatcher(source, SourceSettings(context, source), contentCache,
+                return org.koitharu.kotatsu.core.parser.updates.NativeSourceDispatcher.create(source, SourceSettings(context, source), contentCache,
                     fallback = { createLegacyRepository(source) ?: EmptyMangaRepository(source) },
                     updated = { createModuleRepository(source) })
             }
@@ -310,7 +310,7 @@ interface MangaRepository {
         private fun createModuleRepository(source: MangaSource): MangaRepository? {
             val bundle = org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.selected(source.name) ?: return null
             return try {
-                org.koitharu.kotatsu.core.parser.updates.ModuleMangaRepository(source, bundle,
+                org.koitharu.kotatsu.core.parser.updates.ModuleMangaRepository.create(source, bundle,
                     bundle.client(source.name, moduleHost), contentCache, appSettings, mirrorSwitcher, loaderContext.httpClient)
             } catch (error: kotlinx.coroutines.CancellationException) { throw error }
             catch (error: Exception) { org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.quarantine(bundle, error); null }

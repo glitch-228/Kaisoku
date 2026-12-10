@@ -93,7 +93,12 @@ class BrowserSourceActivity : AppCompatActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityBrowserSourceBinding.inflate(layoutInflater)
         setContentView(binding.root)

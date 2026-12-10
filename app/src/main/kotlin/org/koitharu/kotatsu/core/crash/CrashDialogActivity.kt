@@ -19,6 +19,7 @@ class CrashDialogActivity : AppCompatActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		setTheme(R.style.Theme_Kotatsu)
+		org.koitharu.kotatsu.core.prefs.InterfaceCorners.apply(this)
 		super.onCreate(savedInstanceState)
 		report = intent.toCrashReportData() ?: run {
 			finishAndRemoveTask()

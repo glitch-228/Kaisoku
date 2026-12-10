@@ -415,7 +415,9 @@ abstract class MangaListFragment :
             }
 
             R.id.action_fix -> {
-                router.openSourceReplacement(selectedItemsIds)
+                val single = selectedItems.singleOrNull()
+                if (single != null) router.openSourceReplacement(single)
+                else router.openSourceReplacement(selectedItemsIds)
                 mode?.finish()
                 true
             }

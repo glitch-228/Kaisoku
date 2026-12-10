@@ -2,11 +2,19 @@
 <resources>
     <dimen name="optional_menu_corner_radius">20dp</dimen>
     <style name="ThemeOverlay.Kaisoku.AnimatedMenus" parent="">
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Kaisoku.MotionDialog</item>
         <item name="popupWindowStyle">@style/Widget.Kaisoku.AnimatedPopupWindow</item>
         <item name="android:popupWindowStyle">@style/Widget.Kaisoku.AnimatedPopupWindow</item>
     </style>
     <style name="Widget.Kaisoku.AnimatedPopupWindow" parent="Widget.AppCompat.PopupWindow">
         <item name="android:popupEnterTransition">@transition/optional_popup_enter</item>
-        <item name="android:popupExitTransition">@android:transition/fade</item>
+        <item name="android:popupExitTransition">@transition/optional_popup_exit</item>
+    </style>
+    <style name="ThemeOverlay.Kaisoku.MotionDialog" parent="ThemeOverlay.Kotatsu.AlertDialog">
+        <item name="android:windowAnimationStyle">@style/Animation.Kaisoku.MenuDialog</item>
+    </style>
+    <style name="Animation.Kaisoku.MenuDialog" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/interface_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/interface_dialog_exit</item>
     </style>
 </resources>

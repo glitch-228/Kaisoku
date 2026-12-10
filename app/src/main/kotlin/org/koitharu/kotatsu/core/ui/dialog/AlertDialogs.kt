@@ -23,7 +23,6 @@ import com.hannesdorfmann.adapterdelegates4.ListDelegationAdapter
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.databinding.DialogCheckboxBinding
 import org.koitharu.kotatsu.databinding.ViewDialogAutocompleteBinding
-import com.google.android.material.R as materialR
 
 inline fun buildAlertDialog(
     @UiContext context: Context,
@@ -31,7 +30,7 @@ inline fun buildAlertDialog(
     block: MaterialAlertDialogBuilder.() -> Unit,
 ): AlertDialog = MaterialAlertDialogBuilder(
     context,
-    if (isCentered) materialR.style.ThemeOverlay_Material3_MaterialAlertDialog_Centered else 0,
+    if (isCentered) R.style.ThemeOverlay_Kaisoku_Refined_AlertDialog_Centered else 0,
 ).apply(block).create()
 
 fun <B : AlertDialog.Builder> B.setCheckbox(

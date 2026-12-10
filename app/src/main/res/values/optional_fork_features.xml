@@ -8,7 +8,7 @@
     <string name="community_similar_summary">Add a manual Details action for similar titles. Sends the selected title’s source and identifier to the Community service; history and statistics stay on this device. Separate from local suggestions; inactive in Legacy mode. Source selection is always manual.</string>
     <string name="community_similar_empty">No compatible titles were returned. Availability depends on the Community service and your content filters.</string>
     <string name="animated_menus">Animated menus · Beta</string>
-    <string name="animated_menus_summary">Reveal popup menus with a rounded animation. Follows the system animation setting.</string>
+    <string name="animated_menus_summary">Animate menus, navigation highlights and the launch mark. Follows the system animation setting.</string>
     <string name="bar_blur">Blur behind bars · Beta</string>
     <string name="bar_blur_summary">Blur only the main screen content behind the status bar and floating navigation bar. Requires Android 13 or newer; uses extra graphics processing.</string>
     <string name="tv_launcher">Show in TV launcher · Beta</string>

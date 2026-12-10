@@ -1,41 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu
-	xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto">
-
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_open_chapter_browser"
         android:title="@string/reader_open_chapter_browser"
         app:showAsAction="never" />
-
-	<item
-		android:id="@+id/action_chapters"
-		android:icon="@drawable/ic_list"
-		android:title="@string/chapters"
-		app:showAsAction="always" />
-
-	<item
-		android:id="@+id/action_settings"
-		android:title="@string/novel_reader_settings"
-		app:showAsAction="never" />
-
-    <item android:id="@+id/action_novel_sleep_timer" android:title="@string/novel_speech_sleep_timer"
-        android:visible="false" app:showAsAction="never" />
-    <item android:id="@+id/action_novel_speech_pause"
-        android:title="@string/novel_speech_pause" android:visible="false" app:showAsAction="never" />
-	<item android:id="@+id/action_novel_translate"
-		android:title="@string/novel_translate_chapter" app:showAsAction="never" />
-    <item android:id="@+id/action_novel_read_aloud"
-        android:title="@string/novel_read_aloud" app:showAsAction="never" />
-	<item android:id="@+id/action_novel_translation_settings"
-		android:title="@string/novel_translation_settings" app:showAsAction="never" />
-	<item android:id="@+id/action_novel_source_settings"
-		android:title="@string/novel_source_settings" app:showAsAction="never" />
-
-	<item
-		android:id="@+id/action_bookmark"
-		android:title="@string/bookmark_add"
-		android:visible="false"
-		app:showAsAction="never" />
-
+    <item
+        android:id="@+id/action_chapters"
+        android:icon="@drawable/ic_list"
+        android:title="@string/chapters"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/novel_reader_settings"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_novel_sleep_timer"
+        android:title="@string/novel_speech_sleep_timer"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_novel_speech_pause"
+        android:title="@string/novel_speech_pause"
+        android:visible="false"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_novel_translate"
+        android:title="@string/novel_translate_chapter"
+        app:showAsAction="ifRoom"
+        android:icon="@drawable/ic_translate" />
+    <item
+        android:id="@+id/action_novel_read_aloud"
+        android:title="@string/novel_read_aloud"
+        app:showAsAction="ifRoom"
+        android:icon="@drawable/ic_play" />
+    <item
+        android:id="@+id/action_novel_translation_settings"
+        android:title="@string/novel_translation_settings"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_novel_source_settings"
+        android:title="@string/novel_source_settings"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_bookmark"
+        android:title="@string/bookmark_add"
+        android:visible="false"
+        app:showAsAction="never" />
 </menu>

@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.ui.categories
 
+import org.koitharu.kotatsu.core.util.ext.getThemeDimensionPixelSize
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -19,7 +20,10 @@ import com.google.android.material.R as materialR
 class CategoriesSelectionDecoration(context: Context) : AbstractSelectionItemDecoration() {
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-	private val radius = context.resources.getDimension(R.dimen.list_selector_corner)
+	private val radius = context.getThemeDimensionPixelSize(
+	    R.attr.interfaceSelectionRadius,
+	    context.resources.getDimensionPixelSize(R.dimen.list_selector_corner),
+	).toFloat()
 	private val strokeColor = context.getThemeColor(appcompatR.attr.colorPrimary, Color.RED)
 	private val fillColor = ColorUtils.setAlphaComponent(
 		ColorUtils.blendARGB(strokeColor, context.getThemeColor(materialR.attr.colorSurface), 0.8f),

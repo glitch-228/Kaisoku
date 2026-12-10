@@ -4,6 +4,8 @@
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:title="@string/about">
 
+    <Preference android:key="about_mascot" android:layout="@layout/preference_mascot"
+        android:selectable="false" android:persistent="false" />
 	<Preference
 		android:key="app_version"
 		android:persistent="false"

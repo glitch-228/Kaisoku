@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="refined_show_mascot">Показывать маскота</string>
+    <string name="refined_show_mascot_summary">Иллюстрации в приветствии, подсказках и пустых списках</string>
+    <string name="refined_title_tools">Действия с произведением</string>
+    <string name="refined_source_tools">Действия с источником</string>
+    <string name="refined_archive_tools">Действия с архивом</string>
+    <string name="section_appearance_themes_title">Темы и цвета</string>
+    <string name="section_appearance_themes_summary">Цветовая схема, цвета обоев, светлая и тёмная тема</string>
+    <string name="section_appearance_lists_title">Списки и обложки</string>
+    <string name="section_appearance_lists_summary">Обложки, сетка, категории и индикаторы чтения</string>
+    <string name="section_appearance_details_title">Страница произведения</string>
+    <string name="section_appearance_details_summary">Главы, описание и миниатюры страниц</string>
+    <string name="section_appearance_navigation_title">Навигация</string>
+    <string name="section_appearance_navigation_summary">Вкладки, ярлыки и плавающая панель навигации</string>
+    <string name="section_appearance_interface_title">Интерфейс и конфиденциальность</string>
+    <string name="section_appearance_interface_summary">Язык, меню, защита экрана и значок запуска</string>
+    <string name="section_appearance_grid_title">Сетка и выделение</string>
+    <string name="section_appearance_grid_summary">Режим списка, столбцы и длительное нажатие</string>
+    <string name="section_appearance_favorites_title">Категории избранного</string>
+    <string name="section_appearance_favorites_summary">Обзор, порядок категорий и поиск по ним</string>
+    <string name="section_appearance_indicators_title">Индикаторы чтения</string>
+    <string name="section_appearance_indicators_summary">Счётчики глав, быстрые фильтры и значки</string>
+    <string name="section_reader_layout_title">Расположение и масштаб</string>
+    <string name="section_reader_layout_summary">Направление чтения, масштаб и интервалы страниц</string>
+    <string name="section_reader_controls_title">Управление и жесты</string>
+    <string name="section_reader_controls_summary">Области нажатия, кнопки, панели и переходы между главами</string>
+    <string name="section_reader_images_title">Изображения и производительность</string>
+    <string name="section_reader_images_summary">Предзагрузка, цвета, анимация страниц и апскейл</string>
+    <string name="section_reader_translation_title">Перевод</string>
+    <string name="section_reader_translation_summary">Провайдеры, языки, наложение и ограничения запросов</string>
+    <string name="section_reader_hidden_title">Скрытые страницы</string>
+    <string name="section_reader_hidden_summary">Повторяющиеся изображения, заглушки и сохранённые правила</string>
+    <string name="section_reader_prompts_title">Подсказки о смене источника</string>
+    <string name="section_reader_prompts_summary">Предложения замены и временное отключение подсказок</string>
+    <string name="section_reader_archives_title">Блокировка архивов</string>
+    <string name="section_reader_archives_summary">Сеансы разблокировки и зашифрованные материалы</string>
+    <string name="section_reader_eink_title">Электронные чернила</string>
+    <string name="section_reader_eink_summary">Цвет и частота очистки экрана</string>
+    <string name="section_reader_gestures_title">Кнопки и жесты</string>
+    <string name="section_reader_gestures_summary">Области нажатия, анимация страниц и кнопки громкости</string>
+    <string name="section_reader_holdscroll_title">Прокрутка удержанием</string>
+    <string name="section_reader_holdscroll_summary">Включение и настройка областей по краям</string>
+    <string name="section_reader_bars_title">Панели читалки</string>
+    <string name="section_reader_bars_summary">Информация, прозрачность и номера страниц</string>
+    <string name="section_reader_display_title">Экран и отклик</string>
+    <string name="section_reader_display_summary">Ориентация, поведение экрана и отклик при смене главы</string>
+    <string name="section_sources_browse_title">Просмотр источников</string>
+    <string name="section_sources_browse_summary">Порядок источников, сортировка и обработка ссылок</string>
+    <string name="section_sources_content_title">Видимость содержимого</string>
+    <string name="section_sources_content_summary">Ограничения содержимого и данные недоступных источников</string>
+    <string name="section_sources_installed_title">Установленные источники и расширения</string>
+    <string name="section_sources_installed_summary">Управление источниками, плагинами и ошибками загрузки</string>
+    <string name="section_sources_updates_title">Репозитории и обновления</string>
+    <string name="section_sources_updates_summary">Репозитории источников и автоматическое обновление плагинов</string>
+    <string name="section_services_tracking_title">Трекеры и аккаунты</string>
+    <string name="section_services_tracking_summary">Аккаунты, сопоставление, категории и поиск трекеров</string>
+    <string name="section_services_recommendations_title">Рекомендации</string>
+    <string name="section_services_recommendations_summary">Персональные рекомендации и похожие произведения</string>
+    <string name="section_services_community_title">Сообщество</string>
+    <string name="section_services_community_summary">Подключение к сообществу и уведомления</string>
+    <string name="section_services_statistics_title">Статистика</string>
+    <string name="section_services_statistics_summary">Статистика чтения и оценка времени</string>
+    <string name="section_services_sync_title">Синхронизация</string>
+    <string name="section_services_sync_summary">Синхронизация с сервером и Google Диском</string>
+    <string name="section_services_libraries_title">Удалённые библиотеки</string>
+    <string name="section_services_libraries_summary">Подключение к библиотекам и их просмотр</string>
+    <string name="section_services_discord_title">Discord</string>
+    <string name="section_services_discord_summary">Статус Discord и подключение</string>
+    <string name="source_replacement_input_missing">Выбранные произведения больше недоступны. Вернитесь к списку и выберите их заново.</string>
+    <string name="source_replacement_input_partial">Недоступные произведения пропущены: %1$d.</string>
+    <string name="interface_corners_title">Форма углов</string>
+    <string-array name="interface_corners_entries">
+        <item>По умолчанию</item>
+        <item>Скруглённый квадрат</item>
+        <item>Квадрат</item>
+    </string-array>
+</resources>

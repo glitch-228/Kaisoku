@@ -2,7 +2,7 @@
 <resources>
 
 	<style name="Base.V31.Kotatsu" parent="Base.V27.Kotatsu">
-		<item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash</item>
+		<item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
 		<item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
 		<item name="android:windowSplashScreenBackground">@color/m3_sys_color_dynamic_dark_surface</item>
 	</style>

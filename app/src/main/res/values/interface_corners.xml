@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="interfaceControlCornerSize" format="dimension|fraction" />
+    <attr name="interfaceControlRadius" format="dimension" />
+    <attr name="interfaceCardRadius" format="dimension" />
+    <attr name="interfaceDialogRadius" format="dimension" />
+    <attr name="interfaceSheetRadius" format="dimension" />
+    <attr name="interfaceCoverRadius" format="dimension" />
+    <attr name="interfaceLargeCoverRadius" format="dimension" />
+    <attr name="interfaceSmallCoverRadius" format="dimension" />
+    <attr name="interfaceMediumCoverRadius" format="dimension" />
+    <attr name="interfaceReaderToolbarRadius" format="dimension" />
+    <attr name="interfaceSelectionRadius" format="dimension" />
+    <attr name="interfaceChipCornerSize" format="dimension|fraction" />
+    <attr name="interfaceToggleCornerSize" format="dimension|fraction" />
+    <attr name="interfaceInputCornerSize" format="dimension|fraction" />
+    <attr name="interfaceListRowCornerSize" format="dimension|fraction" />
+    <attr name="interfaceTwoLineCornerSize" format="dimension|fraction" />
+    <attr name="interfaceExploreCornerSize" format="dimension|fraction" />
+    <attr name="interfacePopupCornerSize" format="dimension|fraction" />
+    <attr name="interfaceIndicatorCornerSize" format="dimension|fraction" />
+    <attr name="interfaceUrlBarCornerSize" format="dimension|fraction" />
+    <style name="ThemeOverlay.Kaisoku.Corners.Default" parent="">
+        <item name="interfaceControlCornerSize">50%</item>
+        <item name="interfaceControlRadius">28dp</item>
+        <item name="interfaceCardRadius">12dp</item>
+        <item name="interfaceDialogRadius">28dp</item>
+        <item name="interfaceSheetRadius">28dp</item>
+        <item name="interfaceCoverRadius">12dp</item>
+        <item name="interfaceLargeCoverRadius">20dp</item>
+        <item name="interfaceSmallCoverRadius">4dp</item>
+        <item name="interfaceMediumCoverRadius">8dp</item>
+        <item name="interfaceReaderToolbarRadius">20dp</item>
+        <item name="interfaceSelectionRadius">12dp</item>
+        <item name="interfaceChipCornerSize">8dp</item>
+        <item name="interfaceToggleCornerSize">12dp</item>
+        <item name="interfaceInputCornerSize">4dp</item>
+        <item name="interfaceListRowCornerSize">50%</item>
+        <item name="interfaceTwoLineCornerSize">16dp</item>
+        <item name="interfaceExploreCornerSize">28dp</item>
+        <item name="interfacePopupCornerSize">16dp</item>
+        <item name="interfaceIndicatorCornerSize">16dp</item>
+        <item name="interfaceUrlBarCornerSize">18dp</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Material3.SmallComponent</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Material3.MediumComponent</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Material3.LargeComponent</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Material3.Corner.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Material3.Corner.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Material3.Corner.Large</item>
+    </style>
+    <style name="ThemeOverlay.Kaisoku.Corners.Squircle" parent="ThemeOverlay.Kaisoku.Corners.Default">
+        <item name="interfaceControlCornerSize">@dimen/refined_control_radius</item>
+        <item name="interfaceControlRadius">@dimen/refined_control_radius</item>
+        <item name="interfaceCardRadius">@dimen/refined_card_radius</item>
+        <item name="interfaceDialogRadius">12dp</item>
+        <item name="interfaceSheetRadius">@dimen/refined_sheet_radius</item>
+        <item name="interfaceCoverRadius">8dp</item>
+        <item name="interfaceLargeCoverRadius">8dp</item>
+        <item name="interfaceReaderToolbarRadius">12dp</item>
+        <item name="interfaceSelectionRadius">8dp</item>
+        <item name="interfaceChipCornerSize">8dp</item>
+        <item name="interfaceToggleCornerSize">8dp</item>
+        <item name="interfaceInputCornerSize">8dp</item>
+        <item name="interfaceListRowCornerSize">8dp</item>
+        <item name="interfaceTwoLineCornerSize">8dp</item>
+        <item name="interfaceExploreCornerSize">8dp</item>
+        <item name="interfacePopupCornerSize">8dp</item>
+        <item name="interfaceIndicatorCornerSize">8dp</item>
+        <item name="interfaceUrlBarCornerSize">8dp</item>
+            <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+    </style>
+    <style name="ThemeOverlay.Kaisoku.Corners.Square" parent="ThemeOverlay.Kaisoku.Corners.Default">
+        <item name="interfaceControlCornerSize">0dp</item>
+        <item name="interfaceControlRadius">0dp</item>
+        <item name="interfaceCardRadius">0dp</item>
+        <item name="interfaceDialogRadius">0dp</item>
+        <item name="interfaceSheetRadius">0dp</item>
+        <item name="interfaceCoverRadius">0dp</item>
+        <item name="interfaceLargeCoverRadius">0dp</item>
+        <item name="interfaceSmallCoverRadius">0dp</item>
+        <item name="interfaceMediumCoverRadius">0dp</item>
+        <item name="interfaceReaderToolbarRadius">0dp</item>
+        <item name="interfaceSelectionRadius">0dp</item>
+        <item name="interfaceChipCornerSize">0dp</item>
+        <item name="interfaceToggleCornerSize">0dp</item>
+        <item name="interfaceInputCornerSize">0dp</item>
+        <item name="interfaceListRowCornerSize">0dp</item>
+        <item name="interfaceTwoLineCornerSize">0dp</item>
+        <item name="interfaceExploreCornerSize">0dp</item>
+        <item name="interfacePopupCornerSize">0dp</item>
+        <item name="interfaceIndicatorCornerSize">0dp</item>
+        <item name="interfaceUrlBarCornerSize">0dp</item>
+            <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+    </style>
+    <string name="interface_corners_title">Corner style</string>
+    <string-array name="interface_corners_entries">
+        <item>Default</item>
+        <item>Squircle</item>
+        <item>Square</item>
+    </string-array>
+    <string-array name="interface_corners_values" translatable="false">
+        <item>DEFAULT</item>
+        <item>SQUIRCLE</item>
+        <item>SQUARE</item>
+    </string-array>
+</resources>

@@ -6,13 +6,13 @@ import org.koitharu.kotatsu.core.prefs.SourceSettings
 import org.koitharu.kotatsu.parsers.model.*
 
 /** Properties never wait on startup IO; the first operation binds this repository for its lifetime. */
-internal class NativeSourceDispatcher(
+internal open class NativeSourceDispatcher protected constructor(
     override val source: MangaSource,
     private val configuration: SourceSettings,
     cache: org.koitharu.kotatsu.core.cache.MemoryContentCache,
     private val fallback: () -> MangaRepository,
     private val updated: () -> MangaRepository?,
-) : CachingMangaRepository(cache), NativeSourceRepository, ChapterTextRepository {
+) : CachingMangaRepository(cache), NativeSourceRepository {
     private val bundled by lazy(fallback)
     private var bound: MangaRepository? = null
     @Synchronized private fun current(): MangaRepository {
@@ -20,7 +20,7 @@ internal class NativeSourceDispatcher(
         if (!NativeModuleRuntime.isReady) return bundled
         return (updated() ?: bundled).also { bound = it }
     }
-    private suspend fun <T> operation(block: suspend (MangaRepository) -> T): T {
+    protected suspend fun <T> operation(block: suspend (MangaRepository) -> T): T {
         NativeModuleRuntime.awaitReady()
         return block(current())
     }
@@ -69,9 +69,31 @@ internal class NativeSourceDispatcher(
     override val supportsRelatedDiscovery get() = current().supportsRelatedDiscovery
     override val supportsGenreDiscovery get() = current().supportsGenreDiscovery
     override suspend fun discoverRelated(seed: Manga) = operation { it.discoverRelated(seed) }
-    override suspend fun getChapterHtml(chapter: MangaChapter) = operation {
-        (it as? ChapterTextRepository)?.getChapterHtml(chapter)
-            ?: throw UnsupportedOperationException("This source does not provide chapter text")
+    companion object {
+        fun create(
+            source: MangaSource,
+            configuration: SourceSettings,
+            cache: org.koitharu.kotatsu.core.cache.MemoryContentCache,
+            fallback: () -> MangaRepository,
+            updated: () -> MangaRepository?,
+        ): NativeSourceDispatcher = if (source.hasChapterText()) {
+            TextDispatcher(source, configuration, cache, fallback, updated)
+        } else NativeSourceDispatcher(source, configuration, cache, fallback, updated)
     }
-    override suspend fun getImageHeaders() = operation { (it as? ChapterTextRepository)?.getImageHeaders() ?: emptyMap() }
+
+    private class TextDispatcher(
+        source: MangaSource,
+        configuration: SourceSettings,
+        cache: org.koitharu.kotatsu.core.cache.MemoryContentCache,
+        fallback: () -> MangaRepository,
+        updated: () -> MangaRepository?,
+    ) : NativeSourceDispatcher(source, configuration, cache, fallback, updated), ChapterTextRepository {
+        override suspend fun getChapterHtml(chapter: MangaChapter) = operation {
+            (it as? ChapterTextRepository)?.getChapterHtml(chapter)
+                ?: throw UnsupportedOperationException("This source does not provide chapter text")
+        }
+        override suspend fun getImageHeaders() = operation {
+            (it as? ChapterTextRepository)?.getImageHeaders() ?: emptyMap()
+        }
+    }
 }

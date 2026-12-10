@@ -9,17 +9,17 @@ import org.koitharu.kotatsu.parsers.MangaParserAuthProvider
 import org.koitharu.kotatsu.parsers.model.*
 import org.koitharu.kotatsu.parsers.modules.api.SourceClientV2
 
-internal class ModuleMangaRepository(
+internal open class ModuleMangaRepository protected constructor(
     override val source: MangaSource,
     private val bundle: NativeModuleRuntime.Loaded,
-    private val client: SourceClientV2,
+    protected val client: SourceClientV2,
     cache: MemoryContentCache,
     private val settings: AppSettings,
     private val mirrors: MirrorSwitcher,
     private val imageClient: okhttp3.OkHttpClient,
-) : CachingMangaRepository(cache), NativeSourceRepository, ChapterTextRepository {
+) : CachingMangaRepository(cache), NativeSourceRepository {
     private fun <T> property(block: () -> T) = NativeModuleRuntime.property(bundle, block)
-    private suspend fun <T> operation(block: suspend () -> T) = NativeModuleRuntime.operation(bundle, block)
+    protected suspend fun <T> operation(block: suspend () -> T) = NativeModuleRuntime.operation(bundle, block)
     override val sortOrders get() = property { client.sortOrders.also { require(it.isNotEmpty()) } }
     override val filterCapabilities get() = property { client.filterCapabilities }
     override var defaultSortOrder: SortOrder
@@ -57,8 +57,34 @@ internal class ModuleMangaRepository(
     override suspend fun discoverRelated(seed: Manga) = if (supportsRelatedDiscovery) operation { client.getRelated(seed) } else emptyList()
     override suspend fun getChapterUrl(manga: Manga, chapter: MangaChapter) = resolveChapterWebUrl(domain, chapter.url,
         mangaDex = source.name == "MANGADEX")
-    override suspend fun getChapterHtml(chapter: MangaChapter) = operation { client.getChapterHtml(chapter) }
     override fun getImageClient() = imageClient
-    override suspend fun getImageHeaders() = getRequestHeaders().toMap()
     suspend fun resolveLink(link: okhttp3.HttpUrl): Manga? = operation { client.resolveLink(link) }
+
+    companion object {
+        fun create(
+            source: MangaSource,
+            bundle: NativeModuleRuntime.Loaded,
+            client: SourceClientV2,
+            cache: MemoryContentCache,
+            settings: AppSettings,
+            mirrors: MirrorSwitcher,
+            imageClient: okhttp3.OkHttpClient,
+        ): ModuleMangaRepository = if (requireNotNull(bundle.descriptors[source.name]).isTextNovel) {
+            TextRepository(source, bundle, client, cache, settings, mirrors, imageClient)
+        } else ModuleMangaRepository(source, bundle, client, cache, settings, mirrors, imageClient)
+    }
+
+    private class TextRepository(
+        source: MangaSource,
+        bundle: NativeModuleRuntime.Loaded,
+        client: SourceClientV2,
+        cache: MemoryContentCache,
+        settings: AppSettings,
+        mirrors: MirrorSwitcher,
+        imageClient: okhttp3.OkHttpClient,
+    ) : ModuleMangaRepository(source, bundle, client, cache, settings, mirrors, imageClient), ChapterTextRepository {
+        override suspend fun getChapterHtml(chapter: MangaChapter) = operation { client.getChapterHtml(chapter) }
+        override suspend fun getImageHeaders() = getRequestHeaders().toMap()
+    }
+
 }

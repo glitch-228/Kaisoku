@@ -28,6 +28,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.os.AppShortcutManager
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ColorScheme
+import org.koitharu.kotatsu.core.prefs.InterfaceCorners
 import org.koitharu.kotatsu.core.prefs.ImportedThemeFile
 import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.prefs.ProgressIndicatorMode
@@ -175,6 +176,7 @@ class AppearanceSettingsFragment :
             AppSettings.KEY_COLOR_THEME,
             AppSettings.KEY_THEME_AMOLED,
             AppSettings.KEY_ANIMATED_MENUS,
+            InterfaceCorners.KEY,
                 -> {
                 bindWallpaperStatus()
                 postRestart()

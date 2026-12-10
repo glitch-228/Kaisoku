@@ -10,14 +10,19 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import coil3.ImageLoader
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.alternatives.domain.AlternativeSourceScope
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
@@ -33,7 +38,10 @@ import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.list.ui.adapter.buttonFooterAD
 import org.koitharu.kotatsu.list.ui.adapter.loadingFooterAD
 import org.koitharu.kotatsu.list.ui.adapter.loadingStateAD
+import org.koitharu.kotatsu.list.ui.adapter.errorStateListAD
 import org.koitharu.kotatsu.list.ui.model.ListModel
+import org.koitharu.kotatsu.list.ui.model.LoadingState
+import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.parsers.model.Manga
 import javax.inject.Inject
 
@@ -45,7 +53,21 @@ class SourceReplacementActivity : BaseActivity<ActivitySourceReplacementBinding>
 	@Inject
 	lateinit var coil: ImageLoader
 
-	private val viewModel by viewModels<SourceReplacementViewModel>()
+	@Inject
+	lateinit var input: SourceReplacementInput
+
+	@Inject
+	lateinit var mangaDataRepository: MangaDataRepository
+
+	private val viewModelDelegate = viewModels<SourceReplacementViewModel>()
+	private val viewModel by viewModelDelegate
+	private var inputReady = false
+	private var inputJob: Job? = null
+	private val inputAdapter by lazy {
+		BaseListAdapter<ListModel>()
+			.addDelegate(ListItemType.STATE_LOADING, loadingStateAD())
+			.addDelegate(ListItemType.STATE_ERROR, errorStateListAD(this))
+	}
 	private var sourceMenuItem: MenuItem? = null
 	private var sourceScopeMenuItem: MenuItem? = null
 	private var presetScopeMenuItem: MenuItem? = null
@@ -61,6 +83,37 @@ class SourceReplacementActivity : BaseActivity<ActivitySourceReplacementBinding>
 		supportActionBar?.setDisplayHomeAsUpEnabled(true)
 		viewBinding.progressSources.isVisible = false
 		viewBinding.scrollViewSummary.isVisible = false
+		loadInput()
+	}
+
+	private fun loadInput() {
+		if (inputJob?.isActive == true) return
+		viewBinding.recyclerView.adapter = inputAdapter
+		inputAdapter.items = listOf(LoadingState)
+		inputJob = lifecycleScope.launch {
+			try {
+				if (!input.load(intent.extras, mangaDataRepository::findMangaByIds)) {
+					Toast.makeText(this@SourceReplacementActivity, R.string.source_replacement_input_missing, Toast.LENGTH_LONG).show()
+					finishAfterTransition()
+					return@launch
+				}
+			} catch (error: CancellationException) {
+				throw error
+			} catch (error: Exception) {
+				inputAdapter.items = listOf(error.toErrorState(secondaryAction = R.string.details))
+				return@launch
+			}
+			if (input.missingCount > 0) {
+				Toast.makeText(this@SourceReplacementActivity,
+					getString(R.string.source_replacement_input_partial, input.missingCount), Toast.LENGTH_LONG).show()
+			}
+			inputReady = true
+			bindReplacement()
+			invalidateOptionsMenu()
+		}
+	}
+
+	private fun bindReplacement() {
 		val listAdapter = BaseListAdapter<ListModel>()
 			.addDelegate(ListItemType.MANGA_LIST_DETAILED, alternativeAD(coil, this, this))
 			.addDelegate(ListItemType.SOURCE_REPLACEMENT, sourceReplacementAD(viewModel::selectSource))
@@ -168,13 +221,15 @@ class SourceReplacementActivity : BaseActivity<ActivitySourceReplacementBinding>
 
 	override fun onStop() {
 		if (isFinishing) {
-			viewModel.cancelPendingChecks()
+			inputJob?.cancel()
+			if (viewModelDelegate.isInitialized()) viewModel.cancelPendingChecks()
 		}
 		super.onStop()
 	}
 
 	override fun onCreateOptionsMenu(menu: Menu): Boolean {
 		super.onCreateOptionsMenu(menu)
+		if (!inputReady) return false
 		menuInflater.inflate(R.menu.opt_source_replacement, menu)
 		sourceMenuItem = menu.findItem(R.id.action_choose_source)
 		searchMenuItem = menu.add(Menu.NONE, R.id.action_search, Menu.NONE, R.string.search).apply {
@@ -299,7 +354,13 @@ class SourceReplacementActivity : BaseActivity<ActivitySourceReplacementBinding>
 		}
 	}
 
-	override fun onRetryClick(error: Throwable) = viewModel.retry()
+	override fun onRetryClick(error: Throwable) {
+		if (inputReady) viewModel.retry() else loadInput()
+	}
+
+	override fun onSecondaryErrorActionClick(error: Throwable) {
+		router.showErrorDialog(error)
+	}
 
 	override fun onEmptyActionClick() {
 		if (viewModel.selectedSource.value == null) {

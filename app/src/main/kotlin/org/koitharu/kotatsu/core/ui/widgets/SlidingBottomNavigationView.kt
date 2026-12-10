@@ -12,6 +12,7 @@ import android.os.Parcel
 import android.os.Parcelable
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
 import android.view.ViewPropertyAnimator
 import androidx.annotation.AttrRes
@@ -19,6 +20,7 @@ import androidx.annotation.StyleRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.customview.view.AbsSavedState
 import androidx.interpolator.view.animation.FastOutLinearInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
@@ -56,6 +58,34 @@ class SlidingBottomNavigationView @JvmOverloads constructor(
 	@StyleRes defStyleRes: Int = materialR.style.Widget_Design_BottomNavigationView,
 ) : NavigationBarView(context, attrs, defStyleAttr, defStyleRes),
 	CoordinatorLayout.AttachedBehavior {
+
+    private val selectionMotion by lazy { NavigationSelectionMotion(this) }
+    private var motionLifecycle: androidx.lifecycle.Lifecycle? = null
+    private val motionObserver = object : androidx.lifecycle.DefaultLifecycleObserver {
+        override fun onStart(owner: androidx.lifecycle.LifecycleOwner) { selectionMotion.setActive(true) }
+        override fun onStop(owner: androidx.lifecycle.LifecycleOwner) { selectionMotion.setActive(false) }
+    }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        selectionMotion.configure()
+        motionLifecycle = findViewTreeLifecycleOwner()?.lifecycle
+        motionLifecycle?.addObserver(motionObserver)
+    }
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        selectionMotion.draw(canvas)
+        super.dispatchDraw(canvas)
+    }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != View.VISIBLE) selectionMotion.stop()
+    }
+    override fun onDetachedFromWindow() {
+        motionLifecycle?.removeObserver(motionObserver)
+        motionLifecycle = null
+        selectionMotion.stop()
+        currentAnimator?.cancel()
+        super.onDetachedFromWindow()
+    }
 
 	private var currentAnimator: ViewPropertyAnimator? = null
 

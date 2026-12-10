@@ -13,7 +13,6 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
-import androidx.preference.get
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -30,6 +29,8 @@ import org.koitharu.kotatsu.core.util.ext.parentView
 import org.koitharu.kotatsu.core.util.ext.start
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.settings.SettingsActivity
+import org.koitharu.kotatsu.settings.SettingsSections
+import org.koitharu.kotatsu.settings.PreferenceSummaryText
 import javax.inject.Inject
 import com.google.android.material.R as materialR
 
@@ -48,6 +49,28 @@ abstract class BasePreferenceFragment(@StringRes private val titleId: Int) :
 	override val recyclerView: RecyclerView?
 		get() = listView
 
+	override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+		// Keep the full tree attached to PreferenceManager. Cross-page dependencies and existing
+		// callbacks still resolve through findPreference; only the displayed adapter is scoped.
+		val screen = displayedScreen()
+		if (screen !== preferenceScreen) {
+			arguments?.putString(SettingsSections.ARG_SECTION, screen.key)
+		}
+		return super.onCreateAdapter(screen)
+	}
+
+	private fun displayedScreen(): PreferenceScreen = SettingsSections.resolve(
+		preferenceScreen,
+		arguments?.getString(SettingsSections.ARG_SECTION),
+		arguments?.getString(SettingsActivity.ARG_PREF_KEY),
+	)
+
+	protected fun isPreferenceDisplayed(preference: Preference): Boolean {
+		val section = SettingsSections.containing(preference)
+		val screen = displayedScreen()
+		return if (screen === preferenceScreen) section == null else section === screen
+	}
+
 	override fun onAttach(context: Context) {
 		super.onAttach(context)
 		val entryPoint = EntryPointAccessors.fromApplication<BaseActivityEntryPoint>(context)
@@ -60,6 +83,12 @@ abstract class BasePreferenceFragment(@StringRes private val titleId: Int) :
 		val themedContext = (view.parentView ?: view).context
 		view.setBackgroundColor(themedContext.getThemeColor(android.R.attr.colorBackground))
 		listView.clipToPadding = false
+		PreferenceSummaryText.attachTo(listView)
+	}
+
+	override fun onDestroyView() {
+		PreferenceSummaryText.detachFrom(listView)
+		super.onDestroyView()
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -77,7 +106,8 @@ abstract class BasePreferenceFragment(@StringRes private val titleId: Int) :
 
 	override fun onResume() {
 		super.onResume()
-		setTitle(if (titleId != 0) getString(titleId) else null)
+		val screen = displayedScreen()
+		setTitle(if (screen !== preferenceScreen) screen.title else if (titleId != 0) getString(titleId) else null)
 		arguments?.getString(SettingsActivity.ARG_PREF_KEY)?.let {
 			focusPreference(it)
 			arguments?.remove(SettingsActivity.ARG_PREF_KEY)
@@ -105,17 +135,16 @@ abstract class BasePreferenceFragment(@StringRes private val titleId: Int) :
 		// not exist yet. Re-determine the index after the pending layout pass, and use the adapter's
 		// flattened position (the old walk only saw top-level children, so keys inside
 		// PreferenceCategory never highlighted).
-		listView.post {
-			val i = preferenceScreen.indexOf(key)
-			val view = if (i >= 0) listView.findViewHolderForAdapterPosition(i)?.itemView else null
-			view?.context?.getThemeDrawable(materialR.attr.colorTertiaryContainer)?.let {
-				view.background = it
+		val recycler = listView
+		val content = view
+		recycler.post {
+			if (view !== content) return@post
+			val i = (recycler.adapter as? PreferenceGroup.PreferencePositionCallback)
+				?.getPreferenceAdapterPosition(key) ?: return@post
+			val row = if (i >= 0) recycler.findViewHolderForAdapterPosition(i)?.itemView else null
+			row?.context?.getThemeDrawable(materialR.attr.colorTertiaryContainer)?.let {
+				row.background = it
 			}
 		}
 	}
-
-	private fun PreferenceScreen.indexOf(key: String): Int =
-		(listView.adapter as? PreferenceGroup.PreferencePositionCallback)
-			?.getPreferenceAdapterPosition(key)
-			?.takeIf { it >= 0 } ?: (0 until preferenceCount).firstOrNull { get(it).key == key } ?: -1
 }

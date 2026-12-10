@@ -136,6 +136,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        org.koitharu.kotatsu.core.ui.util.LaunchMarkMotion.install(this)
         setContentView(ActivityMainBinding.inflate(layoutInflater))
         setSupportActionBar(viewBinding.searchBar)
 

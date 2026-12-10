@@ -61,7 +61,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
-internal const val REDIRECT_URI = "kotatsu://anilist-auth"
+internal const val REDIRECT_URI = "kaisoku://anilist-auth"
 private const val BASE_URL = "https://anilist.co/api/v2/"
 private const val ENDPOINT = "https://graphql.anilist.co"
 private const val MANGA_PAGE_SIZE = 10

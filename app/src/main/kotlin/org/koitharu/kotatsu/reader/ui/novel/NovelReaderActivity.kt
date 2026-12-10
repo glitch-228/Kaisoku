@@ -386,10 +386,18 @@ class NovelReaderActivity :
         viewBinding.layoutLoading.isVisible = isLoading
     }
 
+    private var translatedSubtitle: Boolean? = null
+
     private fun updateProgressUi() {
         val anchor = continuousAnchor()
         val index = anchor?.first ?: lastLoadedChapterIndex
         val chapter = viewModel.chapters.value.getOrNull(index) ?: return
+        val translated = viewModel.isChapterTranslated(index)
+        if (translatedSubtitle != translated) {
+            translatedSubtitle = translated
+            supportActionBar?.subtitle = getString(R.string.novel_reader_beta) +
+                if (translated) " ${getString(R.string.translation_display_marker)}" else ""
+        }
         val view = continuousChapterView()
         val count = if (isScrollMode) view?.pageCount(scrollViewportHeight()) ?: 1
             else viewBinding.readerView.getDisplayPageCount().coerceAtLeast(1)
@@ -713,7 +721,7 @@ class NovelReaderActivity :
                     R.id.action_novel_sleep_timer -> { speechController.showSleepTimer(this@NovelReaderActivity); true }
                     R.id.action_novel_speech_pause -> { speechController.toggle(); true }
                     R.id.action_novel_translate -> { toggleChapterTranslation(); true }
-                    R.id.action_novel_translation_settings -> { router.openReaderSettings(); true }
+                    R.id.action_novel_translation_settings -> { router.openReaderTranslationSettings(); true }
                     R.id.action_novel_source_settings -> {
                         viewModel.readingSource.value?.let { router.openSourceSettings(it) }
                         true

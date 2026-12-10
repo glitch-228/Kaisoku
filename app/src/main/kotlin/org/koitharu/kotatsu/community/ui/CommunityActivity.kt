@@ -5,8 +5,8 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.CheckBox
+import com.google.android.material.button.MaterialButton as Button
+import com.google.android.material.checkbox.MaterialCheckBox as CheckBox
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -54,7 +54,12 @@ class CommunityActivity : AppCompatActivity() {
 	private val displayedComments = mutableListOf<CommunityComment>()
 	private var restoringRating = false
 
+	override fun attachBaseContext(newBase: android.content.Context) {
+		super.attachBaseContext(org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.wrap(newBase))
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
+		org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.apply(this)
 		super.onCreate(savedInstanceState)
 		manga = intent.getParcelableExtraCompat<ParcelableManga>(AppRouter.KEY_MANGA)?.manga ?: run {
 			finish()

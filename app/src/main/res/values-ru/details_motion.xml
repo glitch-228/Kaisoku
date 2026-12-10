@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chapter_background">Фон списка глав</string>
+    <string name="chapter_background_cover">Обложка</string>
+    <string name="chapter_background_gradient">Градиент из цветов обложки</string>
+</resources>

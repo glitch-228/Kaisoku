@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.download.ui.list
 
+import org.koitharu.kotatsu.core.util.ext.getThemeDimensionPixelSize
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -29,7 +30,10 @@ class DownloadsSelectionDecoration(context: Context) : AbstractSelectionItemDeco
 		ColorUtils.blendARGB(strokeColor, context.getThemeColor(materialR.attr.colorSurface), 0.8f),
 		0x74,
 	)
-	private val defaultRadius = context.resources.getDimension(R.dimen.list_selector_corner)
+	private val defaultRadius = context.getThemeDimensionPixelSize(
+	    R.attr.interfaceSelectionRadius,
+	    context.resources.getDimensionPixelSize(R.dimen.list_selector_corner),
+	).toFloat()
 
 	init {
 		hasBackground = false

@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
-import kotlinx.coroutines.runBlocking
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.alternatives.domain.AlternativeSourceScope
 import org.koitharu.kotatsu.alternatives.domain.AlternativesUseCase
@@ -23,7 +22,6 @@ import org.koitharu.kotatsu.alternatives.domain.MigrateUseCase
 import org.koitharu.kotatsu.alternatives.domain.SourceReplacementPlan
 import org.koitharu.kotatsu.alternatives.domain.SourceReplacementPlannerUseCase
 import org.koitharu.kotatsu.core.model.chaptersCount
-import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
@@ -31,7 +29,6 @@ import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
 import org.koitharu.kotatsu.core.util.ext.call
-import org.koitharu.kotatsu.core.util.ext.require
 import org.koitharu.kotatsu.list.domain.MangaListMapper
 import org.koitharu.kotatsu.list.ui.model.ButtonFooter
 import org.koitharu.kotatsu.list.ui.model.ListModel
@@ -52,17 +49,10 @@ class SourceReplacementViewModel @Inject constructor(
 	private val replacementPlanner: SourceReplacementPlannerUseCase,
 	private val migrateUseCase: MigrateUseCase,
 	private val mangaListMapper: MangaListMapper,
+	input: SourceReplacementInput,
 ) : BaseViewModel() {
 
-	private val loadedManga: List<Manga> = savedStateHandle.get<LongArray>(AppRouter.KEY_MANGA_IDS)
-		?.takeIf(LongArray::isNotEmpty)
-		?.let { ids -> runBlocking(Dispatchers.IO) { mangaDataRepository.findMangaByIds(ids) } }
-		?.takeIf(List<Manga>::isNotEmpty)
-		?: savedStateHandle.get<List<ParcelableManga>>(AppRouter.KEY_MANGA_LIST)
-		?.map(ParcelableManga::manga)
-		?.distinctBy(Manga::id)
-		?.takeIf(List<Manga>::isNotEmpty)
-		?: listOf(savedStateHandle.require<ParcelableManga>(AppRouter.KEY_MANGA).manga)
+	private val loadedManga: List<Manga> = input.titles
 	private val completedIds = (savedStateHandle.get<LongArray>(KEY_COMPLETED_IDS) ?: longArrayOf()).toMutableSet()
 	private val skippedIds = (savedStateHandle.get<LongArray>(KEY_SKIPPED_IDS) ?: longArrayOf()).toMutableSet()
 	private val isRestoredComplete = loadedManga.all { it.id in completedIds || it.id in skippedIds }

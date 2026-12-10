@@ -99,6 +99,7 @@ abstract class BasePageHolder<B : ViewBinding>(
         )
     }
     private var translationJob: Job? = null
+    private val translationLabel: View? by lazy { itemView.findViewById(R.id.translation_label) }
     private var translatedPage: org.koitharu.kotatsu.reader.translate.PageTranslationState.Done? = null
     private var animationListener: AnimatedImageListener? = null
     private var animationRequestUri: Uri? = null
@@ -248,6 +249,7 @@ abstract class BasePageHolder<B : ViewBinding>(
     }
 
     private fun showTranslatedPage(state: org.koitharu.kotatsu.reader.translate.PageTranslationState.Done) {
+        translationLabel?.isVisible = true
         translationMarkers?.showMarkers(ssiv, state.overflow) { number ->
             (context.findActivity() as? org.koitharu.kotatsu.reader.ui.ReaderActivity)
                 ?.showTranslatedText(boundData?.id ?: return@showMarkers, number)
@@ -270,6 +272,7 @@ abstract class BasePageHolder<B : ViewBinding>(
         ssiv.isVisible = true
         stopAnimation()
         translatedPage = null
+        translationLabel?.isVisible = false
         translationMarkers?.showMarkers(ssiv, emptyList()) {}
         listenToPageTouches()
         viewModel.onBind(data.toMangaPage())
@@ -293,6 +296,7 @@ abstract class BasePageHolder<B : ViewBinding>(
                     is org.koitharu.kotatsu.reader.translate.PageTranslationState.Failed -> {
                         if (translatedPage != null) {
                             translatedPage = null
+                            translationLabel?.isVisible = false
                             translationMarkers?.showMarkers(ssiv, emptyList()) {}
                             listenToPageTouches()
                             reloadImage(preserveState = true)
@@ -364,6 +368,7 @@ abstract class BasePageHolder<B : ViewBinding>(
         translationJob?.cancel()
         translationJob = null
         translatedPage = null
+        translationLabel?.isVisible = false
         clearUpscale()
         viewModel.onRecycle()
         ssiv.recycle()

@@ -31,7 +31,6 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.os.AppShortcutManager
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.util.ext.isHttpUrl
-import org.koitharu.kotatsu.details.translation.SynopsisTranslationSheet
 import org.koitharu.kotatsu.core.archive.ArchiveAccess
 import org.koitharu.kotatsu.core.archive.ArchiveUnlockDialog
 import org.koitharu.kotatsu.core.archive.EncryptedArchiveExportDialog
@@ -104,7 +103,7 @@ class DetailsMenuProvider(
         menu.findItem(R.id.action_delete).isVisible = manga?.source == LocalMangaSource
         menu.findItem(R.id.action_browser).isVisible = manga?.publicUrl?.isHttpUrl() == true
         menu.findItem(R.id.action_alternatives).isVisible = manga?.source != LocalMangaSource
-        menu.findItem(R.id.action_replace_source).isVisible = manga?.source != LocalMangaSource && manga?.id != 0L
+        menu.findItem(R.id.action_replace_source).isVisible = manga != null && manga.source != LocalMangaSource && manga.id != 0L
         menu.findItem(R.id.action_shortcut).isVisible = ShortcutManagerCompat.isRequestPinShortcutSupported(activity)
         menu.findItem(R.id.action_scrobbling).isVisible = viewModel.isScrobblingAvailable
         menu.findItem(R.id.action_online).isVisible = viewModel.remoteManga.value != null
@@ -115,6 +114,8 @@ class DetailsMenuProvider(
         }
         menu.findItem(R.id.action_translate_synopsis).isVisible =
             !viewModel.mangaDetails.value?.description.isNullOrBlank()
+        menu.findItem(R.id.action_edit_override).isVisible = manga != null
+        menu.findItem(R.id.action_edit_synopsis).isVisible = manga != null && !protectedArchive
         menu.findItem(R.id.action_archive_unlock).apply {
             isVisible = protectedArchive && archiveFile != null
             title = activity.getString(if (archiveFile?.let { ArchiveAccess.sessions.isUnlocked(it) } == true)
@@ -184,7 +185,7 @@ class DetailsMenuProvider(
             }
 
             R.id.action_replace_source -> {
-                router.openSourceReplacement(listOf(manga.id))
+                router.openSourceReplacement(manga)
             }
 
             R.id.action_stats -> {
@@ -209,10 +210,14 @@ class DetailsMenuProvider(
                 activityForResultLauncher.launch(intent)
             }
 
+            R.id.action_edit_synopsis -> {
+                if (!protectedArchive) org.koitharu.kotatsu.details.translation.SynopsisEditSheet.show(
+                    activity.supportFragmentManager,
+                )
+            }
+
             R.id.action_translate_synopsis -> {
-                val text = viewModel.mangaDetails.value?.description?.toString()?.takeIf { it.isNotBlank() }
-                    ?: return false
-                SynopsisTranslationSheet.show(activity.supportFragmentManager, text, allowPersistentCache = !protectedArchive)
+                viewModel.inlineSynopsis.tap(allowPersistentCache = !protectedArchive)
             }
 
             R.id.action_archive_unlock -> {

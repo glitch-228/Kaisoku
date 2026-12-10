@@ -1,44 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
-	xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:app="http://schemas.android.com/apk/res-auto"
-	android:layout_width="match_parent"
-	android:layout_height="match_parent">
-
-	<com.google.android.material.appbar.AppBarLayout
-		android:id="@+id/appbar"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:fitsSystemWindows="false"
-		app:elevation="0dp"
-		app:liftOnScroll="false">
-
-		<com.google.android.material.appbar.MaterialToolbar
-			android:id="@id/toolbar"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			app:layout_scrollFlags="scroll|enterAlways" />
-
-        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                <com.google.android.material.chip.Chip android:id="@+id/chipReadingSource" style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/enabled_sources" />
-                <com.google.android.material.chip.Chip android:id="@+id/chipTracker" style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tracker_search_provider" />
-                <ImageButton android:id="@+id/buttonSearchWarning" android:layout_width="48dp" android:layout_height="48dp"
-                    android:src="@drawable/ic_alert_outline" android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/tracker_search_warnings" android:visibility="gone" />
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fitsSystemWindows="false"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_scrollFlags="scroll|enterAlways" />
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipReadingSource"
+                    style="@style/Widget.Kotatsu.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/enabled_sources" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipTracker"
+                    style="@style/Widget.Kotatsu.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tracker_search_provider" />
+                <ImageButton
+                    android:id="@+id/buttonSearchWarning"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:src="@drawable/ic_alert_outline"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/tracker_search_warnings"
+                    android:visibility="gone" />
             </LinearLayout>
         </HorizontalScrollView>
-
-	</com.google.android.material.appbar.AppBarLayout>
-
-	<org.koitharu.kotatsu.core.ui.list.fastscroll.FastScrollRecyclerView
-		android:id="@id/recyclerView"
-		android:layout_width="match_parent"
-		android:layout_height="match_parent"
-		android:orientation="vertical"
-		app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-		app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior" />
-
+    </com.google.android.material.appbar.AppBarLayout>
+    <org.koitharu.kotatsu.core.ui.list.fastscroll.FastScrollRecyclerView
+        android:id="@id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

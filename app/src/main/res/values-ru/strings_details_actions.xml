@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translation_display_marker">(переведено)</string>
+    <string name="details_action_side">Сторона действий на странице произведения</string>
+    <string-array name="details_action_side_entries"><item>Справа</item><item>Слева</item></string-array>
+    <string name="details_expand_actions">Показать названия действий</string>
+    <string name="details_inline_translate_hint">Перевести описание; удерживайте для настроек перевода</string>
+    <string name="synopsis_translation_hold_settings">Удерживайте для настроек перевода</string>
+    <string name="synopsis_edit">Изменить описание</string>
+    <string name="synopsis_edit_reset_hint">Очистите поле и сохраните, чтобы вернуть описание источника.</string>
+</resources>

@@ -9,17 +9,17 @@ import org.koitharu.kotatsu.scrobbling.shikimori.data.REDIRECT_URI as shikimoriR
 class ScrobblerOAuthRedirectUriTest {
 
 	@Test
-	fun `anilist oauth redirect uses registered kotatsu scheme`() {
-		assertTrue(anilistRedirectUri.startsWith("kotatsu://"))
+	fun `anilist oauth redirect uses isolated preview scheme`() {
+		assertTrue(anilistRedirectUri.startsWith("kaisoku://"))
 	}
 
 	@Test
-	fun `mal oauth redirect uses registered kotatsu scheme`() {
-		assertTrue(malRedirectUri.startsWith("kotatsu://"))
+	fun `mal oauth redirect uses isolated preview scheme`() {
+		assertTrue(malRedirectUri.startsWith("kaisoku://"))
 	}
 
 	@Test
-	fun `shikimori oauth redirect uses registered kotatsu scheme`() {
-		assertTrue(shikimoriRedirectUri.startsWith("kotatsu://"))
+	fun `shikimori oauth redirect uses isolated preview scheme`() {
+		assertTrue(shikimoriRedirectUri.startsWith("kaisoku://"))
 	}
 }

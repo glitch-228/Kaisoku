@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.list.ui.adapter
 
 import androidx.core.view.isVisible
+import org.koitharu.kotatsu.R
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.core.util.ext.setTextAndVisible
 import org.koitharu.kotatsu.databinding.ItemEmptyStateBinding
@@ -25,6 +26,9 @@ fun emptyStateListAD(
 			binding.icon.isVisible = true
 			binding.icon.setImageAsync(item.icon)
 		}
+        binding.mascot.setPose(if (item.actionStringRes != 0) R.drawable.refined_mascot_offline
+            else R.drawable.refined_mascot_question)
+		binding.mascot.bindFallback(binding.icon, item.icon != 0)
 		binding.textPrimary.setText(item.textPrimary)
 		binding.textSecondary.setTextAndVisible(item.textSecondary)
 		if (listener != null) {

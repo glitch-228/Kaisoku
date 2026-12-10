@@ -125,6 +125,7 @@ class ServicesSettingsFragment : BasePreferenceFragment(R.string.services),
         scrobblerService: ScrobblerService
     ) {
         val pref = findPreference<Preference>(key) ?: return
+        if (!isPreferenceDisplayed(pref)) return
         if (!scrobblerAuthHelper.isAuthorized(scrobblerService)) {
             pref.setSummary(R.string.disabled)
             return

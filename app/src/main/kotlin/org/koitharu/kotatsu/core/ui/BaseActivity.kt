@@ -14,8 +14,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.Toolbar
-import com.google.android.material.color.DynamicColors
-import com.google.android.material.color.DynamicColorsOptions
 import androidx.core.app.ActivityCompat
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
@@ -80,30 +78,7 @@ abstract class BaseActivity<B : ViewBinding> :
         val settings = entryPoint.settings
         isAmoledTheme = settings.isAmoledTheme
         if (applyColorSchemeTheme) {
-            val customTheme = settings.selectedCustomTheme
-                .takeIf { settings.colorScheme == ColorScheme.CUSTOM && DynamicColors.isDynamicColorAvailable() }
-            // Imported themes need dynamic colours, and a custom scheme without a theme (restored settings) falls back
-            val colorScheme = if (settings.colorScheme == ColorScheme.CUSTOM && customTheme == null) {
-                ColorScheme.default
-            } else {
-                settings.colorScheme
-            }
-            setTheme(colorScheme.styleResId)
-            if (customTheme != null) {
-                DynamicColors.applyToActivityIfAvailable(
-                    this,
-                    DynamicColorsOptions.Builder().setContentBasedSource(customTheme.primaryColor).build(),
-                )
-            }
-            if (settings.colorScheme == ColorScheme.WALLPAPER && WallpaperPaletteCompat.isSupported) {
-                wallpaperSeedApplied = entryPoint.wallpaperPalette.apply(this)
-            }
-            if (isAmoledTheme) {
-                setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
-            }
-            if (settings.isAnimatedMenusEnabled && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                theme.applyStyle(R.style.ThemeOverlay_Kaisoku_AnimatedMenus, true)
-            }
+            wallpaperSeedApplied = org.koitharu.kotatsu.core.ui.theme.ActivityAppearance.apply(this, entryPoint)
         }
         putDataToExtras(intent)
         exceptionResolver = entryPoint.exceptionResolverFactory.create(this)

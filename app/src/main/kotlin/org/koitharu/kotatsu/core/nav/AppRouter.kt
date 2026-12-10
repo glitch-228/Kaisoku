@@ -243,6 +243,13 @@ class AppRouter private constructor(
         )
     }
 
+    fun openSourceReplacement(manga: Manga) {
+        startActivity(
+            Intent(contextOrNull() ?: return, SourceReplacementActivity::class.java)
+                .putExtra(KEY_MANGA, ParcelableManga(manga, withDescription = false)),
+        )
+    }
+
     fun openRelated(manga: Manga) {
         startActivity(
             Intent(contextOrNull(), RelatedMangaActivity::class.java)
@@ -362,6 +369,11 @@ class AppRouter private constructor(
         startActivity(readerSettingsIntent(contextOrNull() ?: return))
     }
 
+    fun openReaderTranslationSettings() {
+        startActivity(readerSettingsIntent(contextOrNull() ?: return)
+            .putExtra(SettingsActivity.ARG_PREF_KEY, org.koitharu.kotatsu.core.prefs.AppSettings.KEY_TRANSLATE_PROVIDER))
+    }
+
     fun openProxySettings() {
         startActivity(proxySettingsIntent(contextOrNull() ?: return))
     }
@@ -464,6 +476,17 @@ class AppRouter private constructor(
 
     fun showDirectorySelectDialog() {
         MangaDirectorySelectDialog().showDistinct()
+    }
+
+    fun showFavoriteDropdown(manga: Manga) {
+        val fm = getFragmentManager() ?: return
+        if (fm.isStateSaved || fm.isDestroyed) return
+        val tag = "favorite_dropdown"
+        if (fm.findFragmentByTag(tag) != null) return
+        val picker = org.koitharu.kotatsu.favourites.ui.categories.select.FavoriteDropdown().withArgs(1) {
+            putParcelableArrayList(KEY_MANGA_LIST, arrayListOf(ParcelableManga(manga, withDescription = false)))
+        }
+        fm.beginTransaction().add(picker, tag).commitNow()
     }
 
     fun showFavoriteDialog(manga: Manga) = showFavoriteDialog(setOf(manga))

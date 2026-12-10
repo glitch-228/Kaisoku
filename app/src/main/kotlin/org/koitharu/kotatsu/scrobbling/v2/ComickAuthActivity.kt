@@ -21,6 +21,7 @@ class ComickAuthActivity : AppCompatActivity() {
     private var handling = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        org.koitharu.kotatsu.core.prefs.InterfaceCorners.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply { setText(R.string.loading_) })
         handle(intent)

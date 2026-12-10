@@ -28,7 +28,7 @@ private const val TAG = "DiscordOauth"
 
 /**
  * Discord OAuth2 (PKCE) login: launches the authorize page and catches the
- * `kaisoku|kotatsu://discord-auth?code=…` redirect to exchange the code for an access token.
+ * `kaisoku|kaisoku://discord-auth?code=…` redirect to exchange the code for an access token.
  * Used only for the OAuth presence path; the user-token flow stays in [DiscordAuthActivity].
  */
 @AndroidEntryPoint

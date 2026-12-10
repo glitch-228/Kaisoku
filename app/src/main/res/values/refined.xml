@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <dimen name="refined_space_unit">4dp</dimen>
+    <dimen name="refined_gutter">16dp</dimen>
+    <dimen name="refined_control_radius">8dp</dimen>
+    <dimen name="refined_card_radius">12dp</dimen>
+    <dimen name="refined_sheet_radius">20dp</dimen>
+    <dimen name="refined_touch_target">48dp</dimen>
+    <style
+        name="ThemeOverlay.Kaisoku.Refined"
+        parent="ThemeOverlay.Kaisoku.Corners.Default">
+        <item name="materialButtonStyle">@style/Widget.Kaisoku.Refined.Button</item>
+        <item name="materialButtonTonalStyle">@style/Widget.Kaisoku.Refined.Button.Tonal</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Kaisoku.Refined.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Widget.Kaisoku.Refined.Button.Text</item>
+        <item name="buttonBarButtonStyle">@style/Widget.Kaisoku.Refined.Button.Text</item>
+        <item name="chipStyle">@style/Widget.Kotatsu.Chip</item>
+        <item name="materialSearchBarStyle">@style/Widget.Kaisoku.Refined.SearchBar</item>
+        <item name="materialCardViewStyle">@style/Widget.Kaisoku.Refined.Card</item>
+        <item name="materialCardViewFilledStyle">@style/Widget.Kaisoku.Refined.Card</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Kotatsu.AlertDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Kotatsu.AlertDialog</item>
+        <item name="android:alertDialogTheme">@style/ThemeOverlay.Kotatsu.AlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Kotatsu.BottomSheetDialog</item>
+        <item name="toolbarStyle">@style/Widget.Kaisoku.Refined.Toolbar</item>
+        <item name="switchPreferenceCompatStyle">@style/Preference.SwitchPreferenceCompat.M3</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="textAppearanceListItem">@style/TextAppearance.Kaisoku.Refined.ListItem</item>
+        <item name="materialCardViewOutlinedStyle">@style/Widget.Kaisoku.Refined.Card.Outlined</item>
+        <item name="textInputStyle">@style/Widget.Kaisoku.Refined.Input</item>
+        <item name="materialIconButtonStyle">@style/Widget.Kaisoku.Refined.IconButton</item>
+        <item name="materialIconButtonOutlinedStyle">@style/Widget.Kaisoku.Refined.IconButton.Outlined</item>
+        <item name="materialIconButtonFilledStyle">@style/Widget.Kaisoku.Refined.IconButton.Filled</item>
+        <item name="materialIconButtonFilledTonalStyle">@style/Widget.Kaisoku.Refined.IconButton.Tonal</item>
+    </style>
+    <style
+        name="ShapeAppearance.Kaisoku.Refined.Control"
+        parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceControlCornerSize</item>
+    </style>
+    <style
+        name="ShapeAppearance.Kaisoku.Refined.Card"
+        parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceCardRadius</item>
+    </style>
+    <style
+        name="ShapeAppearance.Kaisoku.Refined.Sheet"
+        parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">?attr/interfaceSheetRadius</item>
+        <item name="cornerSizeTopRight">?attr/interfaceSheetRadius</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+    <style
+        name="ShapeAppearance.Kaisoku.Refined.Dialog"
+        parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceDialogRadius</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.Chip" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceChipCornerSize</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.Toggle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceToggleCornerSize</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.Input" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceInputCornerSize</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.ListRow" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceListRowCornerSize</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.TwoLine" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceTwoLineCornerSize</item>
+    </style>
+    <style name="ShapeAppearance.Kaisoku.Refined.Explore" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/interfaceExploreCornerSize</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Button"
+        parent="Widget.Material3.Button">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">@dimen/refined_touch_target</item>
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Button.Tonal"
+        parent="Widget.Material3.Button.TonalButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">@dimen/refined_touch_target</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Button.Outlined"
+        parent="Widget.Material3.Button.OutlinedButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">@dimen/refined_touch_target</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Button.Text"
+        parent="Widget.Material3.Button.TextButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">@dimen/refined_touch_target</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Button.Compact"
+        parent="Widget.Kaisoku.Refined.Button.Text">
+        <item name="android:textAppearance">?textAppearanceLabelMedium</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.SearchBar"
+        parent="Widget.Material3.SearchBar">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:elevation">0dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Card"
+        parent="Widget.Material3.CardView.Filled">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Toolbar"
+        parent="Widget.Material3.Toolbar">
+        <item name="titleTextAppearance">@style/TextAppearance.Material3.TitleLarge</item>
+        <item name="subtitleTextAppearance">@style/TextAppearance.Material3.BodyMedium</item>
+        <item name="contentInsetStartWithNavigation">16dp</item>
+    </style>
+    <style
+        name="TextAppearance.Kaisoku.Refined.ListItem"
+        parent="TextAppearance.Material3.BodyLarge" />
+    <string name="refined_show_mascot">Show mascot</string>
+    <string name="refined_show_mascot_summary">Illustrations in welcome, help and empty states</string>
+    <style
+        name="Widget.Kaisoku.Refined.Card.Outlined"
+        parent="Widget.Material3.CardView.Outlined">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Card</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.BottomSheet"
+        parent="Widget.Material3.BottomSheet">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Sheet</item>
+    </style>
+    <style
+        name="ThemeOverlay.Kaisoku.Refined.AlertDialog.Centered"
+        parent="ThemeOverlay.Material3.MaterialAlertDialog.Centered">
+        <item name="alertDialogStyle">@style/AlertDialog.Kotatsu</item>
+        <item name="dialogCornerRadius">?attr/interfaceDialogRadius</item>
+        <item
+            name="android:dialogCornerRadius"
+            tools:targetApi="28">?attr/interfaceDialogRadius</item>
+        <item name="buttonBarButtonStyle">@style/Widget.Kaisoku.Refined.Button.Text</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.Input"
+        parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Input</item>
+    </style>
+    <integer name="refined_navigation_duration">240</integer>
+    <string name="refined_title_tools">Title tools</string>
+    <string name="refined_source_tools">Source tools</string>
+    <string name="refined_archive_tools">Archive tools</string>
+    <string name="source_replacement_input_missing">The selected titles are no longer available. Return to the list and select them again.</string>
+    <string name="source_replacement_input_partial">%1$d selected titles are no longer available and were skipped.</string>
+    <style
+        name="Widget.Kaisoku.Refined.IconButton"
+        parent="Widget.Material3.Button.IconButton">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.IconButton.Outlined"
+        parent="Widget.Material3.Button.IconButton.Outlined">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.IconButton.Filled"
+        parent="Widget.Material3.Button.IconButton.Filled">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+    </style>
+    <style
+        name="Widget.Kaisoku.Refined.IconButton.Tonal"
+        parent="Widget.Material3.Button.IconButton.Filled.Tonal">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kaisoku.Refined.Control</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+    </style>
+</resources>

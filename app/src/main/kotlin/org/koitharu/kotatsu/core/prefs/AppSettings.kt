@@ -700,7 +700,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean(KEY_EXTRA_PAGE_RETENTION, false)
 
     val isAnimatedMenusEnabled: Boolean
-        get() = prefs.getBoolean(KEY_ANIMATED_MENUS, false)
+        get() = prefs.getBoolean(KEY_ANIMATED_MENUS, true)
 
     val isBarBlurEnabled: Boolean
         get() = prefs.getBoolean(KEY_BAR_BLUR, false)

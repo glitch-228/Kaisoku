@@ -51,6 +51,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -145,7 +146,7 @@ class DetailsActivity :
     OnListItemClickListener<Bookmark>,
     SwipeRefreshLayout.OnRefreshListener,
     AuthorSpan.OnAuthorClickListener,
-    BottomSheetOwner {
+    BottomSheetOwner, org.koitharu.kotatsu.favourites.ui.categories.select.FavoriteDropdownAnchor, ChapterBackgroundOwner {
 
     @Inject
     lateinit var shortcutManager: AppShortcutManager
@@ -164,8 +165,16 @@ class DetailsActivity :
     private val viewModel: DetailsViewModel by viewModels()
     private lateinit var menuProvider: DetailsMenuProvider
     private lateinit var infoBinding: LayoutDetailsTableBinding
+    private lateinit var detailsContent: View
+    private var actionRail: DetailsActionRail? = null
+    private var synopsisErrorDialog: android.app.Dialog? = null
     private var inlineChapters: InlineChaptersController? = null
     private var inlineChaptersEnabled = false
+    private var backdropScroll: DetailsBackdropScroll? = null
+    private var chapterBackground: ChapterBackground? = null
+    override fun attachChapterBackground(list: RecyclerView, firstItem: Int): java.io.Closeable =
+        chapterBackground?.attach(list, firstItem) ?: java.io.Closeable { }
+
     private val contentScrollView: View
         get() = inlineChapters?.recyclerView ?: viewBinding.scrollView
     val isInlineChapterSelectionActive: Boolean
@@ -175,6 +184,9 @@ class DetailsActivity :
     private var communitySummaryKey: String? = null
     private var communityRetriedKey: String? = null
 
+    override val favoriteDropdownAnchor: View? get() = viewBinding.chipFavorite
+    override val favoriteDropdownMangaId: Long? get() = viewModel.getMangaOrNull()?.id
+
     override val bottomSheet: View?
         get() = viewBinding.containerBottomSheet
 
@@ -182,11 +194,25 @@ class DetailsActivity :
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         super.onCreate(savedInstanceState)
         setContentView(ActivityDetailsBinding.inflate(layoutInflater))
-        infoBinding = LayoutDetailsTableBinding.bind(viewBinding.root)
+        // The inline chapter adapter may detach/recycle this header; retain its actual view owner.
+        detailsContent = viewBinding.scrollView.getChildAt(0)
+        infoBinding = LayoutDetailsTableBinding.bind(detailsContent)
         inlineChaptersEnabled = settings.isDetailsChaptersInline
         if (inlineChaptersEnabled) {
             inlineChapters = InlineChaptersController(this, viewModel, settings, viewBinding.scrollView)
         }
+        actionRail = DetailsActionRail(this, lifecycle, viewBinding.root as DetailsGestureLayout,
+            { bottomSheet }, { isInlineChapterSelectionActive }, contentRoot = detailsContent)
+        detailsContent.findViewById<View>(R.id.refined_translate_synopsis).setOnLongClickListener {
+            viewModel.inlineSynopsis.cancel()
+            router.openReaderTranslationSettings()
+            true
+        }
+        viewModel.inlineSynopsis.state.observe(this) { renderSynopsis() }
+        settings.observeChanges().filter { it == null || it.startsWith("translate_") }.observe(this) {
+            viewModel.inlineSynopsis.refreshConfiguration()
+        }
+        settings.observe("details_action_side").observe(this) { actionRail?.place() }
         setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
         supportActionBar?.setDisplayShowTitleEnabled(false)
         viewBinding.chipFavorite.setOnClickListener(this)
@@ -273,9 +299,14 @@ class DetailsActivity :
         addMenuProvider(object : androidx.core.view.MenuProvider {
             override fun onCreateMenu(menu: android.view.Menu, inflater: android.view.MenuInflater) = Unit
             override fun onPrepareMenu(menu: android.view.Menu) {
-                menu.findItem(R.id.action_recommendation_provider_match)?.isVisible = settings.publicRecommendations && !settings.useLegacySuggestions
+                menu.findItem(R.id.action_recommendation_provider_match)?.isVisible =
+                    viewModel.manga.value != null && settings.publicRecommendations && !settings.useLegacySuggestions
+                DetailsContextActions.bind(detailsContent, menu)
+                actionRail?.bind(menu)
+                renderSynopsis()
             }
             override fun onMenuItemSelected(item: android.view.MenuItem): Boolean {
+                if (DetailsContextActions.handleSubmenuBack(item.itemId, viewBinding.toolbar, lifecycle)) return true
                 if (item.itemId != R.id.action_recommendation_provider_match) return false
                 viewModel.getMangaOrNull()?.let { seed ->
                     recommendationUi.confirmProvider(seed, viewBinding.root, lifecycleScope) { router.openRelated(seed) }
@@ -289,13 +320,28 @@ class DetailsActivity :
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         super.onResume()
         updateRelatedTitle()
+        viewModel.inlineSynopsis.refreshConfiguration()
+        actionRail?.place()
         if (inlineChaptersEnabled != settings.isDetailsChaptersInline) {
             inlineChapters?.collapseSearch()
             recreate()
         }
     }
 
+    override fun onStop() {
+        synopsisErrorDialog?.window?.decorView?.let { org.koitharu.kotatsu.core.archive.clearArchiveDisplayViews(it) }
+        synopsisErrorDialog?.dismiss()
+        synopsisErrorDialog = null
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        backdropScroll?.close()
+        backdropScroll = null
+        chapterBackground?.close()
+        chapterBackground = null
+        actionRail?.close()
+        actionRail = null
         inlineChapters?.close()
         inlineChapters = null
         super.onDestroy()
@@ -322,7 +368,7 @@ class DetailsActivity :
 
             R.id.chip_favorite -> {
                 val manga = viewModel.getMangaOrNull() ?: return
-                router.showFavoriteDialog(manga)
+                router.showFavoriteDropdown(manga)
             }
 
             R.id.imageView_cover -> {
@@ -589,7 +635,8 @@ class DetailsActivity :
 
     private fun onScrobblingInfoChanged(scrobblings: List<ScrobblingInfo>) {
         var adapter = viewBinding.recyclerViewScrobbling.adapter as? ScrollingInfoAdapter
-        viewBinding.groupScrobbling.isGone = scrobblings.isEmpty()
+        // Keep the existing Manage entry available for the first tracker link as well.
+        viewBinding.groupScrobbling.isGone = !viewModel.isScrobblingAvailable
         if (adapter != null) {
             adapter.items = scrobblings
         } else {
@@ -600,6 +647,71 @@ class DetailsActivity :
         }
     }
 
+    private fun renderSynopsis() {
+        val state = viewModel.inlineSynopsis.state.value
+        if (state.error == null && synopsisErrorDialog != null) {
+            synopsisErrorDialog?.window?.decorView?.let { org.koitharu.kotatsu.core.archive.clearArchiveDisplayViews(it) }
+            synopsisErrorDialog?.dismiss()
+            synopsisErrorDialog = null
+        }
+        val original = viewModel.mangaDetails.value?.description
+        val displayed = state.translation ?: original.ifNullOrEmpty { getString(R.string.no_description) }
+        with(viewBinding) {
+            // Encrypted book text never enters TextView saved-instance state.
+            textViewDescription.isSaveEnabled = !state.sensitive && viewModel.localArchiveFile == null
+            if (textViewDescription.text.toString() != displayed.toString()) textViewDescription.text = displayed
+            textViewDescriptionTitle.text = if (state.translation != null)
+                "${getString(R.string.description)} ${getString(R.string.translation_display_marker)}"
+            else getString(R.string.description)
+        }
+        detailsContent.findViewById<View>(R.id.refined_description_actions).isVisible = state.loading || state.error != null
+        detailsContent.findViewById<TextView>(R.id.synopsis_inline_status).apply {
+            text = if (state.loading && state.totalParts > 0) getString(R.string.synopsis_translation_progress,
+                state.completedParts, state.totalParts)
+            else if (state.loading) getString(R.string.synopsis_translation_loading) else ""
+        }
+        detailsContent.findViewById<View>(R.id.synopsis_inline_error).apply {
+            isVisible = state.error != null
+            setOnClickListener { showSynopsisError() }
+        }
+        detailsContent.findViewById<androidx.appcompat.widget.AppCompatImageButton>(R.id.refined_translate_synopsis).apply {
+            contentDescription = getString(when {
+                state.loading -> R.string.cancel
+                state.translation != null -> R.string.synopsis_translation_original
+                state.hasResult -> R.string.synopsis_translation_result
+                else -> R.string.synopsis_translation_translate
+            }) + "; " + getString(R.string.synopsis_translation_hold_settings)
+            val image = if (state.loading) R.drawable.ic_close else R.drawable.ic_translate
+            if (tag != image) {
+                setImageResource(image)
+                tag = image
+            }
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(this, contentDescription)
+        }
+    }
+
+    private fun showSynopsisError() {
+        if (synopsisErrorDialog?.isShowing == true) return
+        val state = viewModel.inlineSynopsis.state.value
+        val error = state.error ?: return
+        synopsisErrorDialog = buildAlertDialog(this) {
+            setTitle(R.string.synopsis_translate_beta)
+            setMessage(error)
+            setPositiveButton(R.string.synopsis_translation_copy_error) { _, _ ->
+                // Re-read current state: a source change or archive lock may retire this result.
+                val current = viewModel.inlineSynopsis.state.value
+                current.error?.let { text ->
+                    val clip = android.content.ClipData.newPlainText(getString(R.string.synopsis_translate_beta), text)
+                    if (current.sensitive) clip.description.extras = android.os.PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+                    getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                }
+            }
+            setNegativeButton(android.R.string.cancel, null)
+        }.also { it.show() }
+    }
+
     private fun onMangaUpdated(details: MangaDetails, branch: String?) {
         val manga = details.toManga()
         with(viewBinding) {
@@ -607,7 +719,8 @@ class DetailsActivity :
             textViewSubtitle.textAndVisible = manga.altTitles.joinToString("\n")
             textViewNsfw16.isVisible = manga.contentRating == ContentRating.SUGGESTIVE
             textViewNsfw18.isVisible = manga.contentRating == ContentRating.ADULT
-            textViewDescription.text = details.description.ifNullOrEmpty { getString(R.string.no_description) }
+            viewModel.inlineSynopsis.bind("${manga.source}:${manga.id}:${manga.url}", details.description?.toString().orEmpty())
+            renderSynopsis()
         }
         with(infoBinding) {
             val translation = details.getLocale(branch)
@@ -824,6 +937,8 @@ class DetailsActivity :
      */
     private fun setupBackdropChrome() {
         val backdrop = viewBinding.backdrop
+        // The small backdrop also supplies the chapter palette on hardware-accelerated devices.
+        backdrop.needsReadablePixels = true
         backdrop.exactImageSize = CoilSize(BACKDROP_CANONICAL_WIDTH_PX, BACKDROP_CANONICAL_HEIGHT_PX)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             backdrop.setRenderEffect(
@@ -853,25 +968,14 @@ class DetailsActivity :
                 surface,
             ),
         )
-        // Parallax: as the content scrolls up, drift the backdrop+scrim up at half speed.
-        // Mimics Kototoro's panorama-style header without paying for a full Compose layer.
-        // Uses the View-level scroll-change listener (separate field from NestedScrollView's
-        // own listener slot) so it doesn't clash with TitleScrollCoordinator.
-        val onScroll: (Int) -> Unit = { scrollY ->
-            val translation = -scrollY * BACKDROP_PARALLAX_FACTOR
-            viewBinding.backdrop.translationY = translation
-            viewBinding.backdropScrim.translationY = translation
-        }
-        val inline = inlineChapters?.recyclerView
-        if (inline != null) {
-            inline.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    onScroll(recyclerView.computeVerticalScrollOffset())
-                }
-            })
-        } else viewBinding.scrollView.setOnScrollChangeListener(
-            View.OnScrollChangeListener { _, _, scrollY, _, _ -> onScroll(scrollY) },
+        backdropScroll = DetailsBackdropScroll(backdrop, viewBinding.backdropScrim, detailsContent,
+            inlineChapters?.recyclerView)
+        inlineChapters?.recyclerView ?: viewBinding.scrollView.setOnScrollChangeListener(
+            View.OnScrollChangeListener { _, _, y, _, _ -> backdropScroll?.update(y) },
         )
+        val chapterPanel = viewBinding.containerBottomSheet ?: viewBinding.containerSide?.parent as? View
+        chapterBackground = ChapterBackground(backdrop, this, chapterPanel) { viewModel.getMangaOrNull() }
+        inlineChapters?.recyclerView?.let { attachChapterBackground(it, firstItem = 1) }
     }
 
     private fun showTextDialog(text: String) {

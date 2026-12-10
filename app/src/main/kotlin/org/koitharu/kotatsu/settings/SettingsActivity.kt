@@ -15,6 +15,7 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.commit
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceScreen
 import com.google.android.material.appbar.AppBarLayout
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
@@ -45,6 +46,7 @@ import org.koitharu.kotatsu.settings.userdata.BackupsSettingsFragment
 class SettingsActivity :
 	BaseActivity<ActivitySettingsBinding>(),
 	PreferenceFragmentCompat.OnPreferenceStartFragmentCallback,
+	PreferenceFragmentCompat.OnPreferenceStartScreenCallback,
 	AppBarOwner {
 
 	override val appBar: AppBarLayout
@@ -99,6 +101,16 @@ class SettingsActivity :
 			args = pref.peekExtras(),
 			isFromRoot = caller is RootSettingsFragment,
 		)
+		return true
+	}
+
+	override fun onPreferenceStartScreen(caller: PreferenceFragmentCompat, pref: PreferenceScreen): Boolean {
+		if (!SettingsSections.isSection(pref)) return false
+		val args = Bundle(caller.arguments ?: Bundle()).apply {
+			putString(SettingsSections.ARG_SECTION, pref.key)
+			remove(ARG_PREF_KEY)
+		}
+		openFragment(caller.javaClass, args, isFromRoot = false)
 		return true
 	}
 
@@ -171,6 +183,9 @@ class SettingsActivity :
 
 			else -> null
 		} ?: if (isMasterDetails) AppearanceSettingsFragment() else RootSettingsFragment()
+		intent.getStringExtra(ARG_PREF_KEY)?.let { key ->
+			fragment.arguments = Bundle(fragment.arguments ?: Bundle()).apply { putString(ARG_PREF_KEY, key) }
+		}
 		supportFragmentManager.commit {
 			setReorderingAllowed(true)
 			replace(R.id.container, fragment)
@@ -180,6 +195,7 @@ class SettingsActivity :
 	private fun navigateToPreference(item: SettingsItem) {
 		val args = buildBundle(1) {
 			putString(ARG_PREF_KEY, item.key)
+			putString(SettingsSections.ARG_SECTION, item.sectionKey)
 		}
 		openFragment(item.fragmentClass, args, true)
 	}

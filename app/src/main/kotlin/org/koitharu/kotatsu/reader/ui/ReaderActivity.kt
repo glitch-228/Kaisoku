@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui
 
+import org.koitharu.kotatsu.core.util.ext.getThemeDimensionPixelSize
 import android.widget.Toast
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
@@ -814,7 +815,10 @@ class ReaderActivity :
             lp.leftMargin = marginH
             lp.rightMargin = marginH
             lp.bottomMargin = systemBarsBottomInset + floatGap
-            card.radius = resources.getDimension(R.dimen.reader_toolbar_corner_radius)
+            card.radius = getThemeDimensionPixelSize(
+                R.attr.interfaceReaderToolbarRadius,
+                resources.getDimensionPixelSize(R.dimen.reader_toolbar_corner_radius),
+            ).toFloat()
             card.elevation = if (bgAlpha >= 255) {
                 resources.getDimension(R.dimen.reader_toolbar_float_elevation)
             } else {
