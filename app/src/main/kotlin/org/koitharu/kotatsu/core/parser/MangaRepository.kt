@@ -331,6 +331,10 @@ interface MangaRepository {
                 org.koitharu.kotatsu.core.parser.novel.NativeNovelSource.SCROLLERSPUB -> org.koitharu.kotatsu.core.parser.novel.ScrollersPubRepository(contentCache, loaderContext.httpClient)
                 else -> null
             }
+            is org.koitharu.kotatsu.core.model.ModuleMangaSource ->
+                org.koitharu.kotatsu.core.parser.updates.ModuleMangaRepository.createBundledText(
+                    source, moduleHost, contentCache, appSettings, mirrorSwitcher, loaderContext.httpClient,
+                )
             is PluginMangaSource -> createPluginRepository(source)
 
             TestMangaSource -> TestMangaRepository(

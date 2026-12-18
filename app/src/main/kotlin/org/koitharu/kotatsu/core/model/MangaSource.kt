@@ -49,6 +49,9 @@ fun MangaSource(name: String?): MangaSource {
         TestMangaSource.name -> return TestMangaSource
     }
     NativeNovelSource.fromName(name)?.let { return it }
+    org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.bundledText[name]?.let {
+        return ModuleMangaSource(org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(name) ?: it)
+    }
     if (name.startsWith("content:")) {
         val parts = name.substringAfter(':').splitTwoParts('/') ?: return UnknownMangaSource
         return ExternalMangaSource(packageName = parts.first, authority = parts.second)

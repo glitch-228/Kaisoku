@@ -102,19 +102,27 @@ class MangaLoaderContextImpl @Inject constructor(
     ): Nothing = throw InteractiveActionRequiredException(parser.source, url)
 
     override fun redrawImageResponse(response: Response, redraw: (image: Bitmap) -> Bitmap): Response {
-        return response.map { body ->
+        val fragment = response.request.url.fragment.orEmpty()
+        val dialogue = if (response.request.tag(MangaSource::class.java)?.name == "MANGATEK" &&
+            fragment.startsWith(NativeTextOverlay.PREFIX)) NativeTextOverlay.parse(fragment) else null
+        val result = response.map { body ->
             val transform: (android.graphics.Bitmap) -> okhttp3.ResponseBody = { bitmap ->
+                if (dialogue != null) NativeTextOverlay.draw(bitmap, dialogue)
                 (redraw(BitmapWrapper.create(bitmap)) as BitmapWrapper).use { result ->
                     Buffer().also { result.compressTo(it.outputStream()) }.asResponseBody("image/png".toMediaType())
                 }
             }
-            if (response.request.tag(MangaSource::class.java)?.name == "PROCOMIC") {
+            if (dialogue != null || response.request.tag(MangaSource::class.java)?.name == "PROCOMIC") {
                 withBoundedParserImage(body, androidContext.isLowRamDevice(), transform)
             } else {
                 BitmapDecoderCompat.decode(body.byteStream(), body.contentType()?.toMimeType(), isMutable = true)
                     .use(transform)
             }
         }
+        return if (dialogue == null) result else result.newBuilder()
+            .removeHeader("Content-Encoding").header("Content-Type", "image/png")
+            .header("Content-Length", result.body.contentLength().toString())
+            .header(NativeTextOverlay.RENDERED_HEADER, "1").build()
     }
 
     override fun createBitmap(width: Int, height: Int): Bitmap = BitmapWrapper.create(width, height)

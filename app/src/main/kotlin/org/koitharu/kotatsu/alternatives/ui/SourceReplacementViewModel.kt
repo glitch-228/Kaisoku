@@ -361,7 +361,11 @@ class SourceReplacementViewModel @Inject constructor(
 			.filter { it.name !in excludedNames && it.name !in rankedSourceNames }
 			.sortedBy(MangaSource::name)
 			.map { SourceChoice(it, matched = 0, total = sampleSize, averageTitleSimilarity = 0f) }
-		return ranked + other
+        val sameSource = if (isManualMode.value &&
+            org.koitharu.kotatsu.alternatives.domain.LegacyCatalogueRelink.isAllowed(manga.source.name, manga.url)) {
+            listOf(SourceChoice(manga.source, matched = 0, total = sampleSize, averageTitleSimilarity = 0f))
+        } else emptyList()
+        return sameSource + ranked + other
 	}
 
 	fun migrate(target: Manga) {

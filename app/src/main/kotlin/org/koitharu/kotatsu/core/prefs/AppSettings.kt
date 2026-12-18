@@ -1051,6 +1051,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     val isHoldScrollEnabled: Boolean get() = prefs.getBoolean(KEY_HOLD_SCROLL, false)
 
+    val isSpeechBubbleZoomEnabled: Boolean get() = prefs.getBoolean(KEY_SPEECH_BUBBLE_ZOOM, false)
+
     fun holdScrollDirection(area: org.koitharu.kotatsu.reader.domain.TapGridArea): Int {
         val key = when (area) {
             org.koitharu.kotatsu.reader.domain.TapGridArea.TOP_LEFT,
@@ -1490,6 +1492,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_READER_AUTOSCROLL_FAB = "as_fab"
         const val KEY_READER_AUTOSCROLL_HOLD = "as_hold"
         const val KEY_HOLD_SCROLL = "reader_hold_scroll"
+        const val KEY_SPEECH_BUBBLE_ZOOM = "speech_bubble_zoom_enabled"
         const val KEY_HOLD_SCROLL_TOP = "reader_hold_top"
         const val KEY_HOLD_SCROLL_LEFT = "reader_hold_left"
         const val KEY_HOLD_SCROLL_RIGHT = "reader_hold_right"

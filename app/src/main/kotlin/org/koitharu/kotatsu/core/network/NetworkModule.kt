@@ -40,13 +40,17 @@ interface NetworkModule {
 		@Singleton
 		fun provideCookieJar(
 			@ApplicationContext context: Context
-		): MutableCookieJar = runCatching {
-			AndroidCookieJar()
-		}.getOrElse { e ->
-			e.printStackTraceDebug()
-			// WebView is not available
-			PreferencesCookieJar(context)
-		}
+		): MutableCookieJar = org.koitharu.kotatsu.core.network.cookies.LazyCookieJar {
+            try {
+                AndroidCookieJar()
+            } catch (error: Exception) {
+                error.printStackTraceDebug()
+                PreferencesCookieJar(context)
+            } catch (error: LinkageError) {
+                error.printStackTraceDebug()
+                PreferencesCookieJar(context)
+            }
+        }
 
 		@Provides
 		@Singleton

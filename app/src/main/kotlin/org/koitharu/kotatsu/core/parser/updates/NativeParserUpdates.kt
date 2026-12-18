@@ -55,6 +55,7 @@ class NativeParserUpdates @Inject constructor(
     fun initialize() {
         if (initialized) return
         initialized = true
+        NativeModuleCatalogue.publish(emptyList())
         settings.subscribe(this)
         launchSafely {
             mutex.withLock {

@@ -11,19 +11,19 @@ import org.koitharu.kotatsu.parsers.modules.api.SourceClientV2
 
 internal open class ModuleMangaRepository protected constructor(
     override val source: MangaSource,
-    private val bundle: NativeModuleRuntime.Loaded,
+    private val bundle: NativeModuleRuntime.Loaded?,
     protected val client: SourceClientV2,
     cache: MemoryContentCache,
     private val settings: AppSettings,
     private val mirrors: MirrorSwitcher,
     private val imageClient: okhttp3.OkHttpClient,
 ) : CachingMangaRepository(cache), NativeSourceRepository {
-    private fun <T> property(block: () -> T) = NativeModuleRuntime.property(bundle, block)
-    protected suspend fun <T> operation(block: suspend () -> T) = NativeModuleRuntime.operation(bundle, block)
+    private fun <T> property(block: () -> T) = if (bundle == null) block() else NativeModuleRuntime.property(bundle, block)
+    protected suspend fun <T> operation(block: suspend () -> T) = if (bundle == null) block() else NativeModuleRuntime.operation(bundle, block)
     override val sortOrders get() = property { client.sortOrders.also { require(it.isNotEmpty()) } }
     override val filterCapabilities get() = property { client.filterCapabilities }
     override var defaultSortOrder: SortOrder
-        get() = getConfig().defaultSortOrder ?: if (bundle.descriptors[source.name]?.isTextNovel == true) sortOrders.first()
+        get() = getConfig().defaultSortOrder ?: if ((bundle?.descriptors?.get(source.name) ?: NativeModuleCatalogue.bundledText[source.name])?.isTextNovel == true) sortOrders.first()
             else settings.defaultBrowseSortOrder(sortOrders, sortOrders.first())
         set(value) { getConfig().defaultSortOrder = value }
     override var domain: String
@@ -61,6 +61,19 @@ internal open class ModuleMangaRepository protected constructor(
     suspend fun resolveLink(link: okhttp3.HttpUrl): Manga? = operation { client.resolveLink(link) }
 
     companion object {
+        fun createBundledText(
+            source: MangaSource,
+            host: org.koitharu.kotatsu.parsers.modules.api.HostServicesV2,
+            cache: MemoryContentCache,
+            settings: AppSettings,
+            mirrors: MirrorSwitcher,
+            imageClient: okhttp3.OkHttpClient,
+        ): ModuleMangaRepository? {
+            if (source.name !in NativeModuleCatalogue.bundledText) return null
+            val client = org.koitharu.kotatsu.parsers.modules.impl.NativeSourceModuleV2().create(source.name, host)
+            return TextRepository(source, null, client, cache, settings, mirrors, imageClient)
+        }
+
         fun create(
             source: MangaSource,
             bundle: NativeModuleRuntime.Loaded,
@@ -76,7 +89,7 @@ internal open class ModuleMangaRepository protected constructor(
 
     private class TextRepository(
         source: MangaSource,
-        bundle: NativeModuleRuntime.Loaded,
+        bundle: NativeModuleRuntime.Loaded?,
         client: SourceClientV2,
         cache: MemoryContentCache,
         settings: AppSettings,
