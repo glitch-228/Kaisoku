@@ -193,6 +193,8 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
     }
 
     suspend fun isNovel(): Boolean {
+        // PDFs are rendered as pages. A regular PDF has no directory of HTML chapters to scan.
+        if (hasPdfExtension(rootFile.name)) return false
         if (hasEpubExtension(rootFile.name)) return true
         if (getMangaInfo()?.source?.name?.startsWith("lnreader:") == true) return true
         // Downloaded text stays readable after its optional extension is disabled or removed.

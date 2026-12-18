@@ -1,6 +1,10 @@
 package org.koitharu.kotatsu.local.data.input
 
-import android.app.Application
+import android.graphics.Rect
+import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
+import org.koitharu.kotatsu.core.image.PdfRegionDecoder
+import kotlinx.coroutines.runBlocking
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -13,7 +17,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class PdfReaderRenderingTest {
     @Test fun noOutlinePdfReadsInPlaceAndTilesPreservePageCoordinates() {
-        val file = File.createTempFile("native-reader-fixture-", ".pdf")
+        val file = File.createTempFile("Статьи по языкознанию ", ".pdf")
         try {
             val document = PdfDocument()
             try {
@@ -31,7 +35,29 @@ class PdfReaderRenderingTest {
             val parser = LocalPdfParser(file)
             val manga = parser.getManga(true).manga
             val chapter = manga.chapters!!.single()
-            assertEquals(2, parser.getPages(chapter).size)
+            runBlocking {
+                val reader = LocalMangaParser(Uri.parse(manga.url))
+                assertFalse(reader.isNovel())
+                val pages = reader.getPages(chapter)
+                assertEquals(2, pages.size)
+                val decoder = PdfRegionDecoder()
+                try {
+                    val size = decoder.init(InstrumentationRegistry.getInstrumentation().targetContext, Uri.parse(pages.first().url))
+                    val base = decoder.decodeRegion(Rect(0, 0, size.x, size.y), 2)
+                    try {
+                        assertTrue(base.width.toLong() * base.height <= 8_000_000L)
+                        assertEquals(base.width * 2, base.height)
+                        assertEquals(Color.RED, base.getPixel(base.width / 4, base.height / 2))
+                        assertEquals(Color.WHITE, base.getPixel(base.width * 3 / 4, base.height / 2))
+                    } finally { base.recycle() }
+                    val zoom = decoder.decodeRegion(Rect(size.x / 2 - 100, size.y / 2, size.x / 2 + 100, size.y / 2 + 100), 1)
+                    try {
+                        assertEquals(200, zoom.width)
+                        assertEquals(Color.RED, zoom.getPixel(25, 50))
+                        assertEquals(Color.WHITE, zoom.getPixel(175, 50))
+                    } finally { zoom.recycle() }
+                } finally { decoder.recycle() }
+            }
             val all = PdfPages.render(file, 0, 100, 200)
             try {
                 assertEquals(Color.RED, all.getPixel(20, 100))

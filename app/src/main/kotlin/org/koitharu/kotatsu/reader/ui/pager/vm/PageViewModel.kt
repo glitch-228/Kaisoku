@@ -144,13 +144,26 @@ class PageViewModel(
         }
     }
 
+    override fun onTileLoadError(e: Throwable) {
+        // A failed base tile prevents onImageLoaded. Keep an already visible page on zoom errors.
+        state.update { current ->
+            if (current is PageState.Loaded && (current.source as? ImageSource.Uri)?.uri?.scheme == "file+pdf") {
+                PageState.Error(e)
+            } else {
+                current
+            }
+        }
+    }
+
     override fun onImageLoadError(e: Throwable) {
         e.printStackTraceDebug()
 
         state.update { currentState ->
             if (currentState is PageState.Loaded) {
                 val uri = (currentState.source as? ImageSource.Uri)?.uri
-                if (!currentState.isConverted && uri != null && (e is IOException || e is ImageDecodeException)) {
+                if (!currentState.isConverted && uri != null && uri.scheme != "file+pdf" &&
+                    (e is IOException || e is ImageDecodeException)
+                ) {
                     tryConvert(uri, e, currentState.animationUri)
                     PageState.Converting()
                 } else {
@@ -231,9 +244,10 @@ class PageViewModel(
             }
             if (boundPage != data) return@coroutineScope
             // Keep content metadata when playback is off, so toggling reuses this downloaded file.
-            val isAnimated = uri.scheme != "file+pdf" && isAnimationSupported &&
+            val isPdf = uri.scheme == "file+pdf"
+            val isAnimated = !isPdf && isAnimationSupported &&
                 runInterruptible(Dispatchers.IO) { AnimatedImageDetector.isAnimated(uri) }
-            cachedBounds = if (!isAnimated && settingsProducer.value.isPagesCropEnabled(isWebtoon)) {
+            cachedBounds = if (!isPdf && !isAnimated && settingsProducer.value.isPagesCropEnabled(isWebtoon)) {
                 loader.getTrimmedBounds(uri)
             } else {
                 null
