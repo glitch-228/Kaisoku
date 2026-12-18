@@ -86,6 +86,14 @@ class NovelReaderViewModel @Inject constructor(
     private val translations = object : LinkedHashMap<Long, Pair<String, String>>(8, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Pair<String, String>>?) = size > 8
     }
+    private val formatting = object : LinkedHashMap<Long, NovelFormatting>(8, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, NovelFormatting>?) = size > 5
+    }
+    fun chapterFormatting(index: Int): NovelFormatting {
+        if (isChapterTranslated(index)) return NovelFormatting.EMPTY
+        val id = chapters.value.getOrNull(index)?.id ?: return NovelFormatting.EMPTY
+        return synchronized(formatting) { formatting[id] ?: NovelFormatting.EMPTY }
+    }
     @Volatile var protectedArchive: java.io.File? = null
         private set
     private var initialLoad: Job? = null
@@ -119,8 +127,11 @@ class NovelReaderViewModel @Inject constructor(
                 return it.second
             }
         }
-        val text = loadChapterHtml(index)?.let(NovelHtml::decodeChapterHtml)?.let(NovelHtml::toPlainText)
+        val html = loadChapterHtml(index)?.let(NovelHtml::decodeChapterHtml) ?: return null
+        val text = NovelHtml.toPlainText(html)
+        val styles = NovelFormatting.fromHtml(html, text)
         token?.let(ArchiveAccess.sessions::requireActive)
+        synchronized(formatting) { formatting[id] = styles }
         return text
     }
 
@@ -336,6 +347,7 @@ class NovelReaderViewModel @Inject constructor(
 
     override fun onCleared() {
         synchronized(translations) { translations.clear() }
+        synchronized(formatting) { formatting.clear() }
         imageHeaders = emptyMap()
         manga.value = null
         chapters.value = emptyList()

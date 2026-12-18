@@ -64,6 +64,57 @@
             android:layout_height="wrap_content"
             android:minHeight="?actionBarSize" />
     </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/speech_controls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginHorizontal="16dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="4dp"
+        app:strokeWidth="0dp">
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="8dp">
+            <TextView
+                android:id="@+id/speech_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:ellipsize="end"
+                android:maxWidth="160dp"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+            <ImageButton
+                android:id="@+id/speech_pause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/novel_speech_pause"
+                app:srcCompat="@drawable/ic_action_pause"
+                app:tint="?attr/colorOnSurface" />
+            <ImageButton
+                android:id="@+id/speech_timer"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/novel_speech_sleep_timer"
+                app:srcCompat="@drawable/ic_timer"
+                app:tint="?attr/colorOnSurface" />
+            <ImageButton
+                android:id="@+id/speech_stop"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/novel_stop_reading_aloud"
+                app:srcCompat="@drawable/ic_close"
+                app:tint="?attr/colorOnSurface" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
     <org.koitharu.kotatsu.reader.ui.ReaderToastView
         android:id="@+id/toastView"
         android:layout_width="wrap_content"

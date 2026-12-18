@@ -12,6 +12,7 @@ data class NovelChapterData(
 	val chapterIndex: Int,
 	val content: String,
 	val scroll: Int? = null,
+    val formatting: NovelFormatting = NovelFormatting.EMPTY,
 )
 
 class NovelContinuousAdapter(
@@ -46,7 +47,7 @@ class NovelContinuousAdapter(
 			view.onTapListener = { _, _, eventTime ->
 				onTap(data.chapterIndex, view.top.toFloat(), eventTime)
 			}
-			view.setContent(data.content)
+			view.setContent(data.content, data.formatting)
 		}
 	}
 

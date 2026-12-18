@@ -14,20 +14,42 @@ class TapGridDispatcher(
 
     private val detector = GestureDetector(rootView.context, this)
     private var isDispatching = false
+    private var holdingBubble = false
+    private var consumeBubbleSequence = false
 
     init {
         detector.setIsLongpressEnabled(true)
         detector.setOnDoubleTapListener(this)
     }
 
-    fun dispatchTouchEvent(event: MotionEvent) {
+    fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            cancelBubble()
+            consumeBubbleSequence = false
             isDispatching = listener.onProcessTouch(event.rawX.toInt(), event.rawY.toInt())
         }
+        val consumed = consumeBubbleSequence
         if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            cancelBubble()
             isDispatching = false
         }
+        if (consumed && (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)) {
+            cancelBubble()
+            consumeBubbleSequence = false
+            isDispatching = false
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            try { detector.onTouchEvent(cancel) } finally { cancel.recycle() }
+            return true
+        }
         detector.onTouchEvent(event)
+        // After cancelling for another finger, keep swallowing this sequence. The native reader was
+        // already cancelled and must receive a fresh DOWN before it can scroll or pinch again.
+        return consumed || consumeBubbleSequence
+    }
+
+    fun cancelBubble() {
+        if (holdingBubble) listener.onBubbleCancel()
+        holdingBubble = false
     }
 
     override fun onSingleTapConfirmed(event: MotionEvent): Boolean {
@@ -46,6 +68,11 @@ class TapGridDispatcher(
     override fun onLongPress(event: MotionEvent) {
         if (isDispatching) {
             val area = getArea(event.rawX, event.rawY) ?: return
+            if (listener.onBubbleHold(area, event.rawX, event.rawY)) {
+                holdingBubble = true
+                consumeBubbleSequence = true
+                return
+            }
             listener.onGridLongTouch(area)
         }
     }
@@ -95,5 +122,9 @@ class TapGridDispatcher(
         fun onGridLongTouch(area: TapGridArea)
 
         fun onProcessTouch(rawX: Int, rawY: Int): Boolean
+
+        fun onBubbleHold(area: TapGridArea, rawX: Float, rawY: Float): Boolean = false
+
+        fun onBubbleCancel() = Unit
     }
 }

@@ -865,13 +865,19 @@ class NovelReaderView @JvmOverloads constructor(
 		}
 	}
 
+    private var chapterFormatting = NovelFormatting.EMPTY
+    private var nextPreviewFormatting = NovelFormatting.EMPTY
+    private var previousPreviewFormatting = NovelFormatting.EMPTY
+
 	fun setContent(
 		content: String,
 		resetPage: Boolean = true,
 		suppressNotification: Boolean = false,
 		initialPageIndex: Int = 0,
 		initialProgressRatio: Float? = null,
+        formatting: NovelFormatting = NovelFormatting.EMPTY,
 	) {
+        chapterFormatting = formatting
 		chapterContent = content
 		suppressPageChangeNotification = suppressNotification
 
@@ -918,11 +924,11 @@ class NovelReaderView @JvmOverloads constructor(
 		) {
 			return false
 		}
-		val adoptingNext = isAwaitingChapterTransitionContent &&
+		val adoptingNext = chapterFormatting == nextPreviewFormatting && isAwaitingChapterTransitionContent &&
 			initialPageIndex == 0 &&
 			nextChapterPreviewText == content &&
 			nextChapterPreviewPages.isNotEmpty()
-		val adoptingPrevious = isAwaitingChapterTransitionContent &&
+		val adoptingPrevious = chapterFormatting == previousPreviewFormatting && isAwaitingChapterTransitionContent &&
 			initialPageIndex == -1 &&
 			previousChapterPreviewText == content &&
 			previousChapterPreviewPages.isNotEmpty()
@@ -1008,7 +1014,8 @@ class NovelReaderView @JvmOverloads constructor(
 		}
 	}
 
-	fun setChapterBoundaryPreview(chapterDelta: Int, content: String?) {
+	fun setChapterBoundaryPreview(chapterDelta: Int, content: String?, formatting: NovelFormatting = NovelFormatting.EMPTY) {
+        if (chapterDelta > 0) nextPreviewFormatting = formatting else if (chapterDelta < 0) previousPreviewFormatting = formatting
 		when {
 			chapterDelta > 0 -> nextChapterPreviewText = content?.takeIf { it.isNotBlank() }
 			chapterDelta < 0 -> previousChapterPreviewText = content?.takeIf { it.isNotBlank() }
@@ -1018,6 +1025,8 @@ class NovelReaderView @JvmOverloads constructor(
 	}
 
 	fun clearChapterBoundaryPreviews() {
+        nextPreviewFormatting = NovelFormatting.EMPTY
+        previousPreviewFormatting = NovelFormatting.EMPTY
 		previousChapterPreviewText = null
 		nextChapterPreviewText = null
 		previousChapterPreviewPages = emptyList()
@@ -1300,7 +1309,7 @@ class NovelReaderView @JvmOverloads constructor(
 		val previewText = if (chapterDelta > 0) nextChapterPreviewText else previousChapterPreviewText
 		val previewPages = previewText
 			?.takeIf { it.isNotBlank() }
-			?.let(::paginatePreviewText)
+			?.let { paginatePreviewText(it, if (chapterDelta > 0) nextPreviewFormatting else previousPreviewFormatting) }
 			.orEmpty()
 		if (chapterDelta > 0) {
 			nextChapterPreviewPages = previewPages
@@ -1310,7 +1319,7 @@ class NovelReaderView @JvmOverloads constructor(
 		invalidate()
 	}
 
-	private fun paginatePreviewText(text: String): List<PageInfo> {
+	private fun paginatePreviewText(text: String, formatting: NovelFormatting): List<PageInfo> {
 		val availableWidth = width - paddingLeft - paddingRight
 		val availableHeight = height - paddingTop - paddingBottom - footerHeight
 		val pageWidth = if (isDualPage) {
@@ -1324,7 +1333,7 @@ class NovelReaderView @JvmOverloads constructor(
 		}
 		val previousTotalLength = paginatedTotalLength
 		return try {
-			paginateText(text, pageWidth, pageHeight)
+			paginateText(text, pageWidth, pageHeight, formatting)
 		} finally {
 			paginatedTotalLength = previousTotalLength
 		}
@@ -1340,7 +1349,7 @@ class NovelReaderView @JvmOverloads constructor(
 		return ((pageCount - 1) / 2) * 2
 	}
 
-	private fun paginateText(text: String, pageWidth: Int, pageHeight: Int): List<PageInfo> {
+	private fun paginateText(text: String, pageWidth: Int, pageHeight: Int, formatting: NovelFormatting = chapterFormatting): List<PageInfo> {
 		if (text.isBlank()) {
 			return listOf(PageInfo(text, null, 0, 0, emptyList()))
 		}
@@ -1379,9 +1388,10 @@ class NovelReaderView @JvmOverloads constructor(
 		paginatedTotalLength = processedText.length
 		val result = mutableListOf<PageInfo>()
 
+        val formattedText = formatting.applyTo(processedText)
 		val fullLayout = try {
 			createLayout(
-				applyInlineImageSpans(processedText, inlineImagePaths) { path -> loadImage(path) },
+				applyInlineImageSpans(formattedText, inlineImagePaths) { path -> loadImage(path) },
 				pageWidth,
 			)
 		} catch (e: Exception) {
@@ -1445,26 +1455,26 @@ class NovelReaderView @JvmOverloads constructor(
 				processedText.length
 			}
 
-			val pageText = processedText.substring(startOffset, endOffset)
+			val pageText = formattedText.subSequence(startOffset, endOffset)
 
 			val pageImages = mutableListOf<ImageSpan>()
-			var displayText = pageText
+			var displayText: CharSequence = pageText
 
 			if (hasImages) {
 				val placeholderPattern = Regex("""\[IMAGE_PLACEHOLDER_(\d+)\]""")
-				val displayBuilder = StringBuilder()
+				val displayBuilder = android.text.SpannableStringBuilder()
 				var lastIndex = 0
 
 				placeholderPattern.findAll(pageText).forEach { match ->
 					val imageIndex = match.groupValues[1].toInt()
 					if (imageIndex < blockImagePaths.size) {
 						val imagePath = blockImagePaths[imageIndex]
-						val before = pageText.substring(lastIndex, match.range.first)
+						val before = pageText.subSequence(lastIndex, match.range.first)
 						displayBuilder.append(before)
 						lastIndex = match.range.last + 1
 
 						val tempLayout = createLayout(
-							applyInlineImageSpans(displayBuilder.toString(), inlineImagePaths) { path ->
+							applyInlineImageSpans(displayBuilder, inlineImagePaths) { path ->
 								loadImage(path)
 							},
 							pageWidth,
@@ -1494,9 +1504,9 @@ class NovelReaderView @JvmOverloads constructor(
 				}
 
 				if (lastIndex < pageText.length) {
-					displayBuilder.append(pageText.substring(lastIndex))
+					displayBuilder.append(pageText.subSequence(lastIndex, pageText.length))
 				}
-				displayText = displayBuilder.toString()
+				displayText = displayBuilder
 			}
 
 			try {
@@ -1504,7 +1514,7 @@ class NovelReaderView @JvmOverloads constructor(
 					loadImage(path)
 				}
 				val pageLayout = createLayout(pageLayoutText, pageWidth)
-				result.add(PageInfo(displayText, pageLayout, startOffset, endOffset, pageImages))
+				result.add(PageInfo(displayText.toString(), pageLayout, startOffset, endOffset, pageImages))
 			} catch (e: Exception) {
 				// skip broken page
 			}

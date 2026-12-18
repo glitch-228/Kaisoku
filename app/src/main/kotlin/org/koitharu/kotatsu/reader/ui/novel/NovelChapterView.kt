@@ -116,8 +116,11 @@ class NovelChapterView @JvmOverloads constructor(
 		android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
 		android.content.res.Configuration.UI_MODE_NIGHT_YES
 
-	fun setContent(content: String) {
-		if (chapterContent == content) return
+    private var chapterFormatting = NovelFormatting.EMPTY
+
+	fun setContent(content: String, formatting: NovelFormatting = NovelFormatting.EMPTY) {
+        if (chapterContent == content && chapterFormatting == formatting) return
+        chapterFormatting = formatting
 		scope.coroutineContext.cancelChildren()
 		chapterContent = content
 		displayLayout = null
@@ -282,7 +285,7 @@ class NovelChapterView @JvmOverloads constructor(
 
 		imageSpans = tempImageSpans
 		val layoutText = applyInlineImageSpans(
-			NovelTypography.styleChapterTitles(processedText, palette.secondaryTextColor),
+			NovelTypography.styleChapterTitles(chapterFormatting.applyTo(processedText), palette.secondaryTextColor),
 			inlineImagePaths,
 		) { path -> loadImage(path) }
 		displayLayout = createStaticLayout(layoutText, pageWidth)
@@ -493,6 +496,7 @@ class NovelChapterView @JvmOverloads constructor(
     fun clearSessionContent() {
         scope.coroutineContext.cancelChildren()
         chapterContent = ""
+        chapterFormatting = NovelFormatting.EMPTY
         displayLayout = null
         imageSpans = emptyList()
         highlightRange = null

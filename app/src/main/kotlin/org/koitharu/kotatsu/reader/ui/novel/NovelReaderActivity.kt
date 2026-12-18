@@ -145,7 +145,17 @@ class NovelReaderActivity :
         viewBinding.readerView.isVisible = !isScrollMode
         viewBinding.continuousScrollView.isVisible = isScrollMode
 
+        viewBinding.speechPause.setOnClickListener { speechController.toggle() }
+        viewBinding.speechStop.setOnClickListener { stopSpeech() }
+        viewBinding.speechTimer.setOnClickListener { speechController.showSleepTimer(this) }
         speechController.state.observe(this) { state ->
+            val visible = state.isActive && state.mangaId == viewModel.manga.value?.id
+            viewBinding.speechControls.isVisible = visible
+            viewBinding.speechTitle.text = state.chapterTitle.ifBlank { state.title }
+            viewBinding.speechPause.isEnabled = state.status != NovelSpeechStatus.PREPARING
+            val paused = state.status == NovelSpeechStatus.PAUSED
+            viewBinding.speechPause.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_action_pause)
+            viewBinding.speechPause.contentDescription = getString(if (paused) R.string.novel_speech_resume else R.string.novel_speech_pause)
             invalidateOptionsMenu()
             state.error?.let { Snackbar.make(viewBinding.root, it, Snackbar.LENGTH_LONG).show() }
         }
@@ -315,11 +325,12 @@ class NovelReaderActivity :
         viewModel.switchChapter(index)
         val initialRatio = viewModel.restoreRatioFor(index)
         if (isScrollMode) {
-            continuousAdapter?.setInitialChapter(NovelChapterData(chapterIndex = index, content = text))
+            continuousAdapter?.setInitialChapter(NovelChapterData(chapterIndex = index, content = text, formatting = viewModel.chapterFormatting(index)))
             restoreContinuousAnchor(index, initialRatio ?: 0f)
         } else {
             viewBinding.readerView.setContent(
                 content = text,
+                formatting = viewModel.chapterFormatting(index),
                 resetPage = true,
                 initialProgressRatio = initialRatio,
             )
@@ -344,12 +355,12 @@ class NovelReaderActivity :
                 if (generation != chapterLoadGeneration) return@launch
                 if (text.isNotBlank()) {
                     if (isScrollMode) {
-                        val data = NovelChapterData(previewIndex, text)
+                        val data = NovelChapterData(previewIndex, text, formatting = viewModel.chapterFormatting(previewIndex))
                         if (delta > 0) continuousAdapter?.appendChapter(data) else continuousAdapter?.prependChapter(data)
                         // LinearLayoutManager preserves the attached item's pixel offset on insertion.
                         // Re-scrolling to a character here used to interrupt flings and reset progress.
                     } else {
-                        viewBinding.readerView.setChapterBoundaryPreview(delta, text)
+                        viewBinding.readerView.setChapterBoundaryPreview(delta, text, viewModel.chapterFormatting(previewIndex))
                     }
                 }
             }
@@ -749,6 +760,14 @@ class NovelReaderActivity :
             WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout(),
         )
         val contentInsets = Insets.max(bars, safe)
+        (viewBinding.speechControls.layoutParams as? CoordinatorLayout.LayoutParams)?.let { lp ->
+            val gap = (8 * resources.displayMetrics.density).toInt()
+            lp.topMargin = contentInsets.top + gap + if (isUiVisible) viewBinding.appbarTop.height.coerceAtLeast(
+                (56 * resources.displayMetrics.density).toInt()) - bars.top else 0
+            lp.leftMargin = contentInsets.left + gap
+            lp.rightMargin = contentInsets.right + gap
+            viewBinding.speechControls.layoutParams = lp
+        }
         systemBarsBottomInset = bars.bottom
         // Keep the reading content between the status bar and the navigation bar, like the
         // manga reader: text never renders under system UI regardless of toolbar visibility.

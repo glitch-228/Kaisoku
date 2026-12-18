@@ -34,6 +34,8 @@
             android:key="reader_zoom_buttons"
             android:summary="@string/reader_zoom_buttons_summary"
             android:title="@string/reader_zoom_buttons" />
+        <SwitchPreferenceCompat android:key="speech_bubble_zoom_enabled" android:defaultValue="false"
+            android:title="@string/speech_bubble_zoom" android:summary="@string/speech_bubble_zoom_summary" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="reader_remember_zoom"

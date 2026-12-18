@@ -6,38 +6,109 @@ import android.widget.EditText
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatDialogFragment
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.local.data.input.PdfPages
+import org.koitharu.kotatsu.local.data.output.PdfToEpubConverter
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.io.File
+import java.util.UUID
 
 /** Explicit book operations. Text selection uses Android's native selectable text controls. */
 class PdfToolsDialog : AppCompatDialogFragment() {
     private val model by activityViewModels<ReaderViewModel>()
     private val childDialogs = mutableSetOf<Dialog>()
     private var target: Pair<File, Int>? = null
+    private var pendingExport: File? = null
+    private var isExporting = false
+    private val saveEpub = registerForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri ->
+        val file = pendingExport ?: return@registerForActivityResult
+        pendingExport = null
+        if (uri == null) {
+            file.delete()
+        } else load {
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(requireContext().contentResolver.openOutputStream(uri, "w")) { "Cannot write the chosen document" }.use { output ->
+                        file.inputStream().use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                }
+            } finally { file.delete() }
+        }
+    }
 
     override fun onCreateDialog(state: Bundle?): Dialog {
+        state?.getString("epub_export")?.let { path ->
+            File(path).takeIf { it.parentFile == requireContext().cacheDir && it.name.startsWith("pdf-export-") }
+                ?.let { pendingExport = it }
+        }
         val uri = model.getCurrentPage()?.url?.toUri()
         target = uri?.takeIf { it.scheme == "file+pdf" }?.let(PdfPages::parseUri)
         return MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.pdf_tools)
             .setItems(arrayOf(getString(R.string.pdf_page_text), getString(R.string.pdf_search),
-                getString(R.string.pdf_page_links)), null)
+                getString(R.string.pdf_page_links), getString(R.string.pdf_export_epub)), null)
             .setPositiveButton(R.string.close, null).create().apply {
                 setOnShowListener {
                     listView.setOnItemClickListener { _, _, choice, _ ->
-                        when (choice) { 0 -> showText(); 1 -> search(); 2 -> showLinks() }
+                        when (choice) { 0 -> showText(); 1 -> search(); 2 -> showLinks(); 3 -> exportEpub() }
                     }
                 }
             }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingExport?.let { outState.putString("epub_export", it.path) }
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun exportEpub() {
+        if (isExporting) return
+        if (!PdfPages.isTextSupported) {
+            MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.pdf_export_text_unavailable)
+                .setPositiveButton(R.string.close, null).showOwned()
+            return
+        }
+        val source = target?.first ?: return
+        val manga = model.getMangaOrNull() ?: return
+        val destination = File(requireContext().cacheDir, "pdf-export-${UUID.randomUUID()}.epub")
+        var exportJob: kotlinx.coroutines.Job? = null
+        val progress = MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.pdf_export_preparing)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> exportJob?.cancel() }
+            .setCancelable(false).showOwned()
+        isExporting = true
+        exportJob = load {
+            try {
+                if (!PdfToEpubConverter.convert(source, destination, manga.title, manga.authors)) {
+                    MaterialAlertDialogBuilder(requireContext()).setMessage(R.string.pdf_no_embedded_text)
+                        .setPositiveButton(R.string.close, null).showOwned()
+                } else {
+                    pendingExport = destination
+                    saveEpub.launch(manga.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(150) + ".epub")
+                }
+            } finally {
+                isExporting = false
+                progress.dismiss()
+                if (pendingExport != destination) destination.delete()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -118,9 +189,7 @@ class PdfToolsDialog : AppCompatDialogFragment() {
         model.switchChapter(chapter.id, page - range.first)
     }
 
-    private fun load(block: suspend () -> Unit) {
-        lifecycleScope.launch {
+    private fun load(block: suspend () -> Unit) = lifecycleScope.launch {
             runCatchingCancellable { block() }.onFailure { error -> if (isAdded) router.showErrorDialog(error) }
-        }
     }
 }

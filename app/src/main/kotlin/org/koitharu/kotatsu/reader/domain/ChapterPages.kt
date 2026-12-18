@@ -39,7 +39,7 @@ class ChapterPages private constructor(private val pages: ArrayDeque<ReaderPage>
 
 	@Synchronized
 	fun addLast(id: Long, newPages: List<ReaderPage>): Boolean {
-		if (id in indices) {
+		if (newPages.isEmpty() || id in indices) {
 			return false
 		}
 		indices.put(id, pages.size until (pages.size + newPages.size))
@@ -49,7 +49,7 @@ class ChapterPages private constructor(private val pages: ArrayDeque<ReaderPage>
 
 	@Synchronized
 	fun addFirst(id: Long, newPages: List<ReaderPage>): Boolean {
-		if (id in indices) {
+		if (newPages.isEmpty() || id in indices) {
 			return false
 		}
 		shiftIndices(newPages.size)
@@ -76,6 +76,29 @@ class ChapterPages private constructor(private val pages: ArrayDeque<ReaderPage>
 	fun size(id: Long) = indices[id]?.run {
 		endInclusive - start + 1
 	} ?: 0
+
+	/** Keep a useful page window when short chapters sit between long ones. */
+	@Synchronized
+	fun trim(fromStart: Boolean, minRemainingPages: Int) {
+		require(minRemainingPages >= 0)
+		var removedPages = 0
+		val removedChapters = ArrayList<Long>()
+		while (chaptersSize - removedChapters.size > 1) {
+			val edge = if (fromStart) removedPages else pages.lastIndex - removedPages
+			val chapterId = pages[edge].chapterId
+			val chapterSize = size(chapterId)
+			if (pages.size - removedPages - chapterSize < minRemainingPages) break
+			removedChapters.add(chapterId)
+			removedPages += chapterSize
+		}
+		if (removedPages == 0) return
+		removedChapters.forEach(indices::remove)
+		repeat(removedPages) {
+			if (fromStart) pages.removeFirst() else pages.removeLast()
+		}
+		// Reindex once for the whole trim, rather than once per short chapter.
+		if (fromStart) shiftIndices(-removedPages)
+	}
 
 	fun subList(id: Long): List<ReaderPage> {
 		val range = indices[id] ?: return emptyList()

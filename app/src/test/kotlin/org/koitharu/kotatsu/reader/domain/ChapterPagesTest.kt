@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.reader.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koitharu.kotatsu.core.model.TestMangaSource
@@ -125,6 +126,54 @@ class ChapterPagesTest {
 		pages.retainVisibleChapter(2L, visible)
 		assertEquals(visible, pages.subList(2L))
 		assertEquals(0, pages.size(3L))
+	}
+
+	@Test
+	fun shortChapterKeepsBothLongNeighboursWhenPreloadingEitherDirection() {
+		for (fromStart in listOf(true, false)) {
+			val pages = ChapterPages()
+			pages.addLast(1L, List(138) { page(1L) })
+			pages.addLast(2L, listOf(page(2L)))
+			if (!fromStart) {
+				pages.removeFirst()
+				pages.addLast(3L, List(138) { page(3L) })
+			}
+			val before = pages.toList()
+			pages.trim(fromStart, 120)
+			assertEquals(before, pages.toList())
+			if (fromStart) pages.addLast(3L, List(138) { page(3L) })
+			else pages.addFirst(1L, List(138) { page(1L) })
+			assertEquals(3, pages.chaptersSize)
+			assertEquals(277, pages.size)
+			assertEquals(1, pages.subList(2L).size)
+		}
+	}
+
+	@Test
+	fun trimmingManyShortChaptersRetainsValidIndicesAndPageWindow() {
+		for (fromStart in listOf(true, false)) {
+			val pages = ChapterPages()
+			for (id in 1L..500L) pages.addLast(id, listOf(page(id)))
+			pages.trim(fromStart, 120)
+			val expected = if (fromStart) 381L..500L else 1L..120L
+			assertEquals(expected.toList(), pages.map { it.chapterId })
+			assertEquals(120, pages.chaptersSize)
+			for (id in expected) assertEquals(listOf(pages[(id - expected.first).toInt()]), pages.subList(id))
+			assertEquals(0, pages.size(if (fromStart) 1L else 500L))
+		}
+	}
+
+	@Test
+	fun emptyChaptersNeverCreatePhantomIndices() {
+		val pages = ChapterPages()
+		assertFalse(pages.addFirst(1L, emptyList()))
+		assertFalse(pages.addLast(2L, emptyList()))
+		pages.trim(true, 120)
+		assertEquals(0, pages.chaptersSize)
+		assertTrue(pages.addLast(1L, listOf(page(1L))))
+		pages.trim(false, 0)
+		assertEquals(1, pages.chaptersSize)
+		assertEquals(1, pages.size)
 	}
 
 	private fun page(chapterId: Long) = ReaderPage(

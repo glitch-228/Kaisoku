@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.model.getTitle
@@ -149,6 +150,9 @@ class ReaderActivity :
     private lateinit var scrollTimer: ScrollTimer
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
+    private var bubbleZoom: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom? = null
+    private var bubbleJob: kotlinx.coroutines.Job? = null
+    private var bubbleNativeCancelled = false
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
     private lateinit var readerManager: ReaderManager
@@ -458,6 +462,8 @@ class ReaderActivity :
     }
 
     override fun onPause() {
+        touchHelper.cancelBubble()
+        dismissBubble(false)
         scrollTimer.stopHold()
         touchedActionPage = null
         // Block new scroll callbacks before fragments pause. Webtoon then invalidates deferred
@@ -471,6 +477,7 @@ class ReaderActivity :
     }
 
     override fun onDestroy() {
+        dismissBubble(false)
         sourceSwitchDialog?.dismiss()
         sourceSwitchDialog = null
         slowSourceSnackbar?.dismiss()
@@ -615,6 +622,35 @@ class ReaderActivity :
         }
     }
 
+    override fun onBubbleHold(area: TapGridArea, rawX: Float, rawY: Float): Boolean {
+        if (!isReaderResumed() || !settings.isSpeechBubbleZoomEnabled ||
+            tapGridSettings.getTapAction(area, isLongTap = true) != null ||
+            viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true) return false
+        val zoom = bubbleZoom ?: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom(
+            viewBinding.root, viewBinding.container,
+        ).also { bubbleZoom = it; onBackPressedDispatcher.addCallback(this, it) }
+        bubbleJob?.cancel()
+        bubbleJob = lifecycleScope.launch {
+            try {
+                zoom.show(rawX, rawY, android.os.SystemClock.uptimeMillis())
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                error.printStackTraceDebug()
+                zoom.dismiss(false)
+            }
+        }
+        return true
+    }
+
+    override fun onBubbleCancel() { dismissBubble() }
+
+    private fun dismissBubble(animate: Boolean = true) {
+        bubbleJob?.cancel()
+        bubbleJob = null
+        bubbleZoom?.dismiss(animate)
+    }
+
     private var touchedActionPage: ReaderPage? = null
     private var slowSourceSnackbar: Snackbar? = null
     private var sourceSwitchDialog: androidx.appcompat.app.AlertDialog? = null
@@ -641,6 +677,7 @@ class ReaderActivity :
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                bubbleNativeCancelled = false
                 touchedActionPage = null
                 val page = readerManager.currentReader?.findActionPageAt(ev.rawX, ev.rawY)
                 if (page != null && onProcessTouch(ev.rawX.toInt(), ev.rawY.toInt())) {
@@ -655,11 +692,19 @@ class ReaderActivity :
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> touchedActionPage = null
         }
-        touchHelper.dispatchTouchEvent(ev)
+        val bubbleHeld = touchHelper.dispatchTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL ||
             ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
             !viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
             scrollTimer.onTouchEvent(ev)
+        }
+        if (bubbleHeld) {
+            if (!bubbleNativeCancelled) {
+                bubbleNativeCancelled = true
+                val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+            }
+            return true
         }
         return super.dispatchTouchEvent(ev)
     }

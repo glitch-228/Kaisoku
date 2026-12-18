@@ -92,16 +92,7 @@ class ChaptersLoader internal constructor(
 		return mutex.withLock {
 			currentCoroutineContext().ensureActive()
 			if (newChapter.id in chapterPages) return@withLock false
-			if (chapterPages.chaptersSize > 1) {
-				// trim pages
-				if (chapterPages.size > PAGES_TRIM_THRESHOLD) {
-					if (isNext) {
-						chapterPages.removeFirst()
-					} else {
-						chapterPages.removeLast()
-					}
-				}
-			}
+			chapterPages.trim(fromStart = isNext, minRemainingPages = PAGES_TRIM_THRESHOLD)
 			if (isNext) {
 				chapterPages.addLast(newChapter.id, newPages)
 			} else {

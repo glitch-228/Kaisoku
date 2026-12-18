@@ -35,11 +35,11 @@ class ChaptersLoaderTest {
     }
 
     @Test fun trimmingOldPagesKeepsTheVisibleChapterAndPrefetchBoundary() = runTest {
-        val fixture = Fixture(pagesCount = 70)
+        val fixture = Fixture(pagesCount = 130)
         fixture.loader.init(fixture.details)
         fixture.loader.loadSingleChapter(1)
         fixture.loader.loadPrevNextChapter(fixture.details, 1, true)
-        val visible = fixture.loader.snapshot()[75]
+        val visible = fixture.loader.snapshot()[135]
         assertTrue(fixture.loader.loadPrevNextChapter(fixture.details, 2, true))
         assertEquals(listOf(2L, 3L), fixture.loader.snapshot().map { it.chapterId }.distinct())
         assertEquals(visible, fixture.loader.snapshot()[5])
@@ -64,7 +64,7 @@ class ChaptersLoaderTest {
     }
 
     @Test fun concurrentDuplicateCompletionDoesNotTrimTheCurrentChapter() = runTest {
-        val fixture = Fixture(pagesCount = 70)
+        val fixture = Fixture(pagesCount = 130)
         fixture.loader.init(fixture.details)
         fixture.loader.loadSingleChapter(1)
         fixture.loader.loadPrevNextChapter(fixture.details, 1, true)
@@ -118,6 +118,22 @@ class ChaptersLoaderTest {
         assertEquals(1L, fixture.loader.snapshot().nextChapterPrefetchPages(2, 10).first().chapterId)
     }
 
+    @Test fun shortChapterBetweenLongNeighboursDoesNotCauseReloadPingPong() = runTest {
+        for (isNext in listOf(true, false)) {
+            val fixture = Fixture()
+            fixture.pageCounts = mapOf(1L to 138, 2L to 1, 3L to 138)
+            fixture.loader.init(fixture.details)
+            fixture.loader.loadSingleChapter(if (isNext) 1L else 3L)
+            assertTrue(fixture.loader.loadPrevNextChapter(fixture.details, if (isNext) 1L else 3L, isNext))
+            assertTrue(fixture.loader.loadPrevNextChapter(fixture.details, 2L, isNext))
+            repeat(4) {
+                assertFalse(fixture.loader.loadPrevNextChapter(fixture.details, 2L, !isNext))
+            }
+            assertEquals(listOf(1L, 2L, 3L), fixture.loader.snapshot().map { it.chapterId }.distinct())
+            assertEquals(mapOf(1L to 1, 2L to 1, 3L to 1), fixture.calls)
+        }
+    }
+
     private class Fixture(private val pagesCount: Int = 10) {
         val chapters = List(3) { index ->
             MangaChapter(index + 1L, "Chapter ${index + 1}", index + 1f, 0,
@@ -129,6 +145,7 @@ class ChaptersLoaderTest {
             authors = emptySet(), source = TestMangaSource, chapters = chapters))
         val calls = mutableMapOf<Long, Int>()
         val titleContexts = mutableListOf<String>()
+        var pageCounts = emptyMap<Long, Int>()
         var fetch: suspend (MangaChapter) -> List<MangaPage> = ::pages
         private val repository = object : EmptyMangaRepository(TestMangaSource) {
             override suspend fun getPages(manga: Manga, chapter: MangaChapter): List<MangaPage> {
@@ -142,7 +159,7 @@ class ChaptersLoaderTest {
         }
         val loader = ChaptersLoader { repository }
 
-        fun pages(chapter: MangaChapter) = List(pagesCount) { index ->
+        fun pages(chapter: MangaChapter) = List(pageCounts[chapter.id] ?: pagesCount) { index ->
             MangaPage(chapter.id * 1000 + index, "https://example.org/${chapter.id}/$index", null, TestMangaSource)
         }
     }
