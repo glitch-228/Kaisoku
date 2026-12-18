@@ -15,6 +15,10 @@ class TapGridDispatcher(
     private val detector = GestureDetector(rootView.context, this)
     private var isDispatching = false
     private var holdingBubble = false
+    private var dragged = false
+    private var downX = 0f
+    private var downY = 0f
+    private val slop = android.view.ViewConfiguration.get(rootView.context).scaledTouchSlop
     private var consumeBubbleSequence = false
 
     init {
@@ -22,11 +26,20 @@ class TapGridDispatcher(
         detector.setOnDoubleTapListener(this)
     }
 
-    fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    fun dispatchTouchEvent(event: MotionEvent, bubbleVisible: Boolean = false): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             cancelBubble()
-            consumeBubbleSequence = false
             isDispatching = listener.onProcessTouch(event.rawX.toInt(), event.rawY.toInt())
+            downX = event.rawX
+            downY = event.rawY
+            dragged = false
+            // A second hold can immediately target another bubble. A short tap only closes it.
+            consumeBubbleSequence = isDispatching && bubbleVisible
+            if (consumeBubbleSequence) listener.onBubbleCancel()
+        } else if (holdingBubble && event.actionMasked == MotionEvent.ACTION_MOVE) {
+            val dx = event.rawX - downX
+            val dy = event.rawY - downY
+            dragged = dragged || dx * dx + dy * dy > slop * slop
         }
         val consumed = consumeBubbleSequence
         if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -34,7 +47,8 @@ class TapGridDispatcher(
             isDispatching = false
         }
         if (consumed && (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)) {
-            cancelBubble()
+            if (dragged || event.actionMasked == MotionEvent.ACTION_CANCEL) cancelBubble()
+            else holdingBubble = false
             consumeBubbleSequence = false
             isDispatching = false
             val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }

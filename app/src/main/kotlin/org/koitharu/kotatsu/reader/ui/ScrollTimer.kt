@@ -41,6 +41,14 @@ class ScrollTimer @AssistedInject constructor(
 ) {
 
 	private val coroutineScope = lifecycleOwner.lifecycleScope
+    var onVelocityChanged: ((Float) -> Unit)? = null
+    private var lastVelocity = 0f
+    private fun reportVelocity(velocity: Float) {
+        if (lastVelocity == velocity) return
+        lastVelocity = velocity
+        onVelocityChanged?.invoke(velocity)
+    }
+
 	private var job: Job? = null
 	private var scrollSpeedMultiplier: Float = MIN_MULTIPLIER
 	var pageSwitchDelay: Long = 100L
@@ -177,6 +185,7 @@ class ScrollTimer @AssistedInject constructor(
 	}
 
 	private fun restartJob() {
+        reportVelocity(0f)
 		job?.cancel()
 		resumeAt = 0L
 		isBoost.value = false
@@ -202,6 +211,7 @@ class ScrollTimer @AssistedInject constructor(
 					speedFactor = (speedFactor + speedStepPerTick).coerceAtMost(1f)
 				}
 				if (speedFactor == 0f) {
+                    reportVelocity(0f)
 					delayUntilResumed()
 					continue
 				}
@@ -212,6 +222,7 @@ class ScrollTimer @AssistedInject constructor(
 
 				val boostFactor = if (boosting) boostMultiplier else 1f
 				val effectiveMultiplier = (if (holding) scrollSpeedMultiplier.coerceAtLeast(2f) else scrollSpeedMultiplier) * speedFactor * boostFactor
+				reportVelocity(baseScrollSpeedPxPerSec * effectiveMultiplier)
 				scrollAccumulator += baseScrollSpeedPxPerSec * effectiveMultiplier * (TICK_DELAY_MS / 1000f)
 				val scrollByPx = scrollAccumulator.toInt()
 				if (scrollByPx <= 0) {

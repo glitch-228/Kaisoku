@@ -82,6 +82,12 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 
     override fun onViewBindingCreated(binding: FragmentReaderWebtoonBinding, savedInstanceState: Bundle?) {
         super.onViewBindingCreated(binding, savedInstanceState)
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                (activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.adaptiveRate
+                    ?.onScrollStateChanged(newState != RecyclerView.SCROLL_STATE_IDLE)
+            }
+        })
         with(binding.recyclerView) {
             setHasFixedSize(true)
             // Match the mature Mihon webtoon viewer: keep nearby decoded holders available across
@@ -137,6 +143,7 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
     }
 
     override fun onDestroyView() {
+        (activity as? org.koitharu.kotatsu.reader.ui.ReaderActivity)?.adaptiveRate?.onScrollStateChanged(false)
         requireViewBinding().frame.onUserZoomChanged = null
         invalidatePendingRestore()
         recyclerLifecycleDispatcher = null

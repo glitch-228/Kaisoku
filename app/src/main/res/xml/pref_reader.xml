@@ -34,6 +34,13 @@
             android:key="reader_zoom_buttons"
             android:summary="@string/reader_zoom_buttons_summary"
             android:title="@string/reader_zoom_buttons" />
+        <SwitchPreferenceCompat android:key="reader_adaptive_hz" android:defaultValue="false"
+            android:title="@string/reader_adaptive_hz" android:summary="@string/reader_adaptive_hz_summary" />
+        <SwitchPreferenceCompat android:key="guided_bubbles" android:defaultValue="false"
+            android:title="@string/guided_bubbles" android:summary="@string/guided_bubbles_summary" />
+        <ListPreference android:key="bubble_zoom_size" android:defaultValue="0"
+            android:title="@string/bubble_zoom_size" android:entries="@array/bubble_zoom_labels"
+            android:entryValues="@array/bubble_zoom_values" app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat android:key="speech_bubble_zoom_enabled" android:defaultValue="false"
             android:title="@string/speech_bubble_zoom" android:summary="@string/speech_bubble_zoom_summary" />
         <SwitchPreferenceCompat

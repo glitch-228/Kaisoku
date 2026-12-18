@@ -141,16 +141,17 @@ object UpscaleEffect {
 		it.printStackTraceDebug()
 	}.getOrNull()
 
-	// Bilateral weights keep high-contrast lettering and panel borders sharp.
+	// Smooth the sharpened result. The old exponential rejected even modest grey noise
+	// (a 10% change affected all three channels). Fade out across strong ink edges instead.
 	internal val SMOOTHING_AGSL = """
 		uniform shader src;
 		uniform float px;
 		float4 neighbor(float2 p, float3 center, inout float weightSum) {
-			float4 sample = float4(src.eval(p));
-			float3 difference = sample.rgb - center;
-			float weight = 0.25 * exp(-dot(difference, difference) * 80.0);
+			float4 adjacent = float4(src.eval(p));
+			float3 difference = adjacent.rgb - center;
+			float weight = 0.5 * (1.0 - smoothstep(0.0, 0.18, dot(difference, difference)));
 			weightSum += weight;
-			return sample * weight;
+			return adjacent * weight;
 		}
 		half4 main(float2 p) {
 			float4 center = float4(src.eval(p));

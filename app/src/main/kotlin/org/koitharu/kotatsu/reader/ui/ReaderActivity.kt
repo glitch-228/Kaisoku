@@ -152,6 +152,12 @@ class ReaderActivity :
     private lateinit var touchHelper: TapGridDispatcher
     private var bubbleZoom: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom? = null
     private var bubbleJob: kotlinx.coroutines.Job? = null
+    private var guide: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom.Guide? = null
+    internal var adaptiveRate: ReaderRefreshRateController? = null
+        private set
+    private val readerPrefs by lazy { androidx.preference.PreferenceManager.getDefaultSharedPreferences(this) }
+    private fun bubbleSize() = readerPrefs.getString("bubble_zoom_size", "0")?.toIntOrNull() ?: 0
+    private var guideTouch = false
     private var bubbleNativeCancelled = false
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
@@ -458,10 +464,20 @@ class ReaderActivity :
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         viewModel.onResume()
         super.onResume()
+        if (android.os.Build.VERSION.SDK_INT >= 31 && readerPrefs.getBoolean("reader_adaptive_hz", false)) {
+            adaptiveRate = ReaderRefreshRateController(this, viewBinding.root).also { lifecycle.addObserver(it) }
+            scrollTimer.onVelocityChanged = { velocity -> adaptiveRate?.onAutoscrollChanged(velocity > 0f, velocity) }
+        }
+        updateGuide(readerMode)
         UpscaleEffect.refreshPowerSaveState(getSystemService(PowerManager::class.java)?.isPowerSaveMode == true)
     }
 
     override fun onPause() {
+        guide?.close()
+        guide = null
+        scrollTimer.onVelocityChanged = null
+        adaptiveRate?.let { it.onPause(this); lifecycle.removeObserver(it) }
+        adaptiveRate = null
         touchHelper.cancelBubble()
         dismissBubble(false)
         scrollTimer.stopHold()
@@ -592,6 +608,7 @@ class ReaderActivity :
         }
         viewBinding.actionsView.setSliderReversed(mode == ReaderMode.REVERSED)
         viewBinding.timerControl.onReaderModeChanged(mode)
+        updateGuide(mode)
     }
 
     private fun onLoadingStateChanged(value: Pair<Boolean, Boolean>) {
@@ -622,17 +639,33 @@ class ReaderActivity :
         }
     }
 
+    private fun zoomController() = bubbleZoom ?: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom(
+            viewBinding.root, viewBinding.container,
+        ).also { bubbleZoom = it; onBackPressedDispatcher.addCallback(this, it) }
+
+    private fun updateGuide(mode: ReaderMode?) {
+        val chapter = viewModel.uiState.value?.chapter
+        val page = viewModel.getCurrentPage()?.url
+        val enabled = readerPrefs.getBoolean("guided_bubbles", false) && mode != null &&
+            mode != ReaderMode.WEBTOON && chapter != null && page != null &&
+            !page.startsWith("file+pdf:") && !page.startsWith("data:text/") &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        guide?.close()
+        guide = if (enabled) zoomController().Guide(
+            viewBinding.guidedReading, lifecycleScope, ::bubbleSize, ::switchPageBy,
+            onStep = { scrollTimer.setActive(false) },
+        ).apply { reset(chapter?.id, mode, viewModel.getMangaOrNull()?.tags) } else null
+    }
+
     override fun onBubbleHold(area: TapGridArea, rawX: Float, rawY: Float): Boolean {
         if (!isReaderResumed() || !settings.isSpeechBubbleZoomEnabled ||
             tapGridSettings.getTapAction(area, isLongTap = true) != null ||
             viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true) return false
-        val zoom = bubbleZoom ?: org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom(
-            viewBinding.root, viewBinding.container,
-        ).also { bubbleZoom = it; onBackPressedDispatcher.addCallback(this, it) }
+        val zoom = zoomController()
         bubbleJob?.cancel()
         bubbleJob = lifecycleScope.launch {
             try {
-                zoom.show(rawX, rawY, android.os.SystemClock.uptimeMillis())
+                zoom.show(rawX, rawY, android.os.SystemClock.uptimeMillis(), bubbleSize())
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -643,7 +676,10 @@ class ReaderActivity :
         return true
     }
 
-    override fun onBubbleCancel() { dismissBubble() }
+    override fun onBubbleCancel() {
+        dismissBubble()
+        guide?.overview()
+    }
 
     private fun dismissBubble(animate: Boolean = true) {
         bubbleJob?.cancel()
@@ -675,6 +711,13 @@ class ReaderActivity :
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        adaptiveRate?.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            guideTouch = guide != null && android.graphics.Rect().let {
+                viewBinding.guidedReading.root.getGlobalVisibleRect(it) && it.contains(ev.x.toInt(), ev.y.toInt())
+            }
+        }
+        if (guideTouch) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 bubbleNativeCancelled = false
@@ -692,7 +735,7 @@ class ReaderActivity :
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> touchedActionPage = null
         }
-        val bubbleHeld = touchHelper.dispatchTouchEvent(ev)
+        val bubbleHeld = touchHelper.dispatchTouchEvent(ev, bubbleZoom?.isEnabled == true || bubbleJob?.isActive == true)
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL ||
             ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
             !viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
@@ -740,6 +783,7 @@ class ReaderActivity :
     override fun onReaderModeChanged(mode: ReaderMode) {
         viewModel.switchMode(mode, readerManager.currentReader?.getModeSwitchStateSnapshot())
         viewBinding.timerControl.onReaderModeChanged(mode)
+        updateGuide(mode)
     }
 
     override fun onDoubleModeChanged(isEnabled: Boolean) {
@@ -1017,6 +1061,10 @@ class ReaderActivity :
     private fun onUiStateChanged(pair: Pair<ReaderUiState?, ReaderUiState?>) {
         val (previous: ReaderUiState?, uiState: ReaderUiState?) = pair
         title = uiState?.mangaName ?: getString(R.string.loading_)
+        if (previous?.chapter?.id != uiState?.chapter?.id || previous?.currentPage != uiState?.currentPage) {
+            dismissBubble(false)
+            if (previous?.chapter?.id != uiState?.chapter?.id || guide == null) updateGuide(readerMode)
+        }
         viewBinding.infoBar.update(uiState)
         if (uiState == null) {
             supportActionBar?.subtitle = null

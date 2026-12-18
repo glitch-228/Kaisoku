@@ -26,6 +26,17 @@ class UpscaleEffectTest {
 	}
 
 	@Test
+	fun smoothingCanRunWithoutSharpeningAndRespectsReaderLimits() {
+		for (passes in 1..2) {
+			val config = UpscaleConfig(strength = 0, smoothingPasses = passes)
+			assertTrue(UpscaleEffect.shouldApply(true, true, false, 2f, config))
+			assertFalse(UpscaleEffect.shouldApply(true, true, false, 1f, config))
+			assertFalse(UpscaleEffect.shouldApply(true, true, true, 2f, config))
+			assertFalse(UpscaleEffect.shouldApply(true, false, false, 2f, config))
+		}
+	}
+
+	@Test
 	fun increasesPassesWithScale() {
 		assertEquals(2, UpscaleEffect.passCount(1.51f))
 		assertEquals(3, UpscaleEffect.passCount(2f))

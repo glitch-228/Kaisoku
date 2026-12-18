@@ -150,4 +150,5 @@
             android:text="@string/loading_"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
     </LinearLayout>
+    <include android:id="@+id/guided_reading" layout="@layout/view_guided_reading" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

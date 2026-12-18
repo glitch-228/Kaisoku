@@ -1,14 +1,10 @@
 package org.koitharu.kotatsu.reader.domain
 
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Color
 import android.graphics.HardwareRenderer
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RenderNode
-import android.graphics.RuntimeShader
-import android.graphics.Shader
 import android.media.ImageReader
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -27,15 +23,15 @@ class SmoothingRenderingTest {
         val node = RenderNode("smoothing-acceptance")
         try {
             for (y in 0 until 64) for (x in 0 until 64) {
-                val value = if (x in 10..13 && y in 10..50) 0 else if (x > 32) 125 + (x + y) % 2 * 6 else 255
+                val value = if (x in 10..13 && y in 10..50) 0 else if (x > 32) 125 + (x + y) % 2 * 30 else 255
                 source.setPixel(x, y, Color.rgb(value, value, value))
             }
-            val shader = RuntimeShader(UpscaleEffect.SMOOTHING_AGSL)
-            shader.setFloatUniform("px", 1f)
-            shader.setInputShader("src", BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+            // Exercise the chain used by both the page and the preview, including pass order.
+            val effect = checkNotNull(UpscaleEffect.create(2f, UpscaleConfig(smoothingPasses = 1)))
+            node.setRenderEffect(effect)
             node.setPosition(0, 0, 64, 64)
             val canvas = node.beginRecording(64, 64)
-            try { canvas.drawRect(0f, 0f, 64f, 64f, Paint().apply { this.shader = shader }) }
+            try { canvas.drawBitmap(source, 0f, 0f, null) }
             finally { node.endRecording() }
             renderer.setSurface(images.surface)
             renderer.setContentRoot(node)
@@ -57,7 +53,7 @@ class SmoothingRenderingTest {
             assertTrue(Color.red(output.getPixel(14, 30)) > 245)
             val before = kotlin.math.abs(Color.red(source.getPixel(40, 30)) - Color.red(source.getPixel(41, 30)))
             val after = kotlin.math.abs(Color.red(output.getPixel(40, 30)) - Color.red(output.getPixel(41, 30)))
-            assertTrue(after < before)
+            assertTrue("Noise contrast $before -> $after", after < before / 2)
         } finally {
             renderer.destroy()
             node.discardDisplayList()

@@ -22,6 +22,13 @@ internal fun bubbleZoomFactor(
 	return if (fit <= 1.4f) fit else sqrt(fit).coerceIn(1.4f, 4f)
 }
 
+// Scale only the final cutout so the size setting never changes which bubbles join.
+internal fun adjustBubbleZoom(zoom: Float, size: Int): Float = when (size) {
+    0 -> zoom
+    2 -> zoom * 1.25f
+    else -> zoom * 1.15f
+}
+
 internal data class BubbleBounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 	val width get() = right - left
 	val height get() = bottom - top
@@ -111,6 +118,10 @@ internal class SpeechBubbleDetector(
 		// Allow up to 8dp beyond the rim on plain margins. Artwork keeps its normal gestures.
 		val slop = if ((histogram[peak] + adjacent) * 4 >= samples * 3) minOf(tapRadius / 3, FRAME_MARGIN) else 0
 		val (region, distance) = findPaper(x, y, tolerance, slop, wide) ?: return null
+		if (wide && cutByPatch(region)) {
+			clipped = true
+			return null
+		}
 		val area = if (fits(region)) region else heldBody(region, x, y) ?: return null
 		val small = minOf(area.width, area.height) <= 2 * tapRadius && maxOf(area.width, area.height) <= 4 * tapRadius
 		val bubble = detect(area, frameFor(area), tolerance, colors[peak], x, y, small, distance <= slop)
@@ -129,6 +140,14 @@ internal class SpeechBubbleDetector(
 		}
 		return group
 	}
+
+    // Wide probes seal the outermost pixels. Only a real page edge may
+    // serve as the missing wall of a balloon.
+    var pageBounds = BubbleBounds(0, 0, width, height)
+
+    private fun cutByPatch(box: BubbleBounds): Boolean =
+        box.left <= 1 && pageBounds.left < 0 || box.top <= 1 && pageBounds.top < 0 ||
+            box.right >= width - 1 && pageBounds.right > width || box.bottom >= height - 1 && pageBounds.bottom > height
 
 	private fun frameFor(area: BubbleBounds): BubbleBounds {
 		// Give a tapered pointer room to continue after its white centre disappears.
@@ -311,7 +330,7 @@ internal class SpeechBubbleDetector(
 		) {
 			val boxArea = other.width * other.height
 			if (count * 5 >= boxArea * 2) {
-				if (other.left > 0 && other.top > 0 && other.right < width && other.bottom < height) return other
+				if (other.left > 0 && other.top > 0 && other.right < width && other.bottom < height && !cutByPatch(other)) return other
 				clipped = true
 			} else if (side >= 32 && count * 3 >= boxArea) retryDetail = true
 		}
