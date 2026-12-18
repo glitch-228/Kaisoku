@@ -1,0 +1,9 @@
+- Fixed PDFs getting stuck on “Preparing…”.
+- Search uses DuckDuckGo and MangaBaka outside Incognito. Disable either in Settings → Services.
+- Retry failed searches and exclude terms in your library.
+- Progress appears immediately when switching tabs.
+- Choose whether Feed refreshes on open.
+- Try guided reading and adaptive screen refresh.
+- Improved smoothing and restored larger reader buttons.
+- Fixed MyAnimeList sign-in and ratings.
+- Added YuriOnline and updated several sources.
