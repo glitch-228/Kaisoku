@@ -22,9 +22,8 @@ class MALInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val sourceRequest = chain.request()
         val request = sourceRequest.newBuilder()
-        request.header(CommonHeaders.CONTENT_TYPE, JSON)
         request.header(CommonHeaders.ACCEPT, JSON)
-        val isAuthRequest = sourceRequest.url.pathSegments.contains("oauth")
+        val isAuthRequest = sourceRequest.url.pathSegments.any { it == "oauth" || it == "oauth2" }
         if (!isAuthRequest) {
             (sourceRequest.tag(TrackerSession::class.java)?.token ?: accessTokenProvider())?.let {
                 request.header(CommonHeaders.AUTHORIZATION, "Bearer $it")

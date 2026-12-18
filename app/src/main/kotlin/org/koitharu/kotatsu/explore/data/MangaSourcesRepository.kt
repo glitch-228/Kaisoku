@@ -978,6 +978,9 @@ class MangaSourcesRepository @Inject constructor(
         return RemoteLibrarySource(connection.id, connection.name, connection.content)
     }
 
+    internal fun supportsTitleDiscovery(source: MangaSource): Boolean =
+        (source is MangaParserSource || source is ModuleMangaSource) && !source.isBrokenSource()
+
     private fun MangaSource.isBrokenSource(): Boolean = if (this is ModuleMangaSource &&
         org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.selected(name) == null) true
     else org.koitharu.kotatsu.core.parser.updates.NativeModuleCatalogue.get(name)?.isBroken ?: when (this) {

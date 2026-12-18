@@ -33,7 +33,7 @@ class HistoryListFragment : MangaListFragment() {
 		viewModel.isStatsEnabled.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))
 	}
 
-	override fun onScrolledToEnd() = viewModel.requestMoreItems()
+	override fun onScrolledToEnd() = Unit
 
 	override fun onEmptyActionClick() = viewModel.clearFilter()
 

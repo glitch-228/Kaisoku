@@ -80,6 +80,12 @@ class TrackerRawLibraryTest {
         "score":8,"comments":"note","is_rereading":true}}],"paging":{"next":${if (next) "\"https://evil.invalid/steal?token=bad\"" else "null"}}}
     """.trimIndent()
 
+    @Test fun malCompletedTitleIgnoresStaleRereadingFlagInBothLibraryViews() {
+        val payload = mal(id = "15").replace("\"reading\"", "\"completed\"")
+        assertEquals("completed", decode(ScrobblerService.MAL, payload).entries.single().status)
+        assertEquals("COMPLETED", malLibraryPage(org.json.JSONObject(payload)).entries.single().status)
+    }
+
     @Test fun malRetainsZeroVolumeAndRereadWithoutNarrowingMediaIdentity() {
         val entry = decode(ScrobblerService.MAL, mal()).entries.single()
         assertEquals("9007199254740993", entry.reference.mediaId)

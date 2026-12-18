@@ -113,7 +113,13 @@ abstract class MangaListFragment :
 
     override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
         super.onViewBindingCreated(binding, savedInstanceState)
-        listAdapter = onCreateAdapter()
+        listAdapter = onCreateAdapter().also { adapter ->
+            viewModel.libraryMapper?.let { mapper ->
+                adapter.libraryWindow = org.koitharu.kotatsu.list.ui.adapter.LibraryWindow(
+                    binding.recyclerView, adapter, viewLifecycleScope, mapper, viewModel,
+                )
+            }
+        }
         spanResolver = GridSpanResolver(binding.root.resources)
         selectionController = ListSelectionController(
             appCompatDelegate = checkNotNull(findAppCompatDelegate()),

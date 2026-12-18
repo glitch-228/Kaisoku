@@ -36,7 +36,7 @@ internal class DetailsActionRail(
     private val rail = requireNotNull(contentRoot.findViewById<ViewGroup>(R.id.refined_primary_actions))
     private val fields = requireNotNull(contentRoot.findViewById<View>(R.id.details_metadata_fields))
     private val expandButton = requireNotNull(contentRoot.findViewById<AppCompatImageButton>(R.id.details_expand_actions))
-    private val commands = arrayOf(R.id.refined_download to R.id.action_save, R.id.refined_share to R.id.action_share)
+    private val commands = DetailsContextActions.railCommands
 
     private val lifecycleObserver = object : DefaultLifecycleObserver {
         override fun onStop(owner: LifecycleOwner) { dismiss(animated = false) }

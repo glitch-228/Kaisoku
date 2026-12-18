@@ -58,6 +58,7 @@ import org.koitharu.kotatsu.core.util.ext.isLowRamDevice
 import org.koitharu.kotatsu.details.ui.pager.pages.MangaPageFetcher
 import org.koitharu.kotatsu.details.ui.pager.pages.MangaPageKeyer
 import org.koitharu.kotatsu.local.data.CacheDir
+import org.koitharu.kotatsu.local.data.cacheBudget
 import org.koitharu.kotatsu.local.data.FaviconCache
 import org.koitharu.kotatsu.local.data.LocalStorageCache
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
@@ -122,6 +123,7 @@ interface AppModule {
                 val rootDir = context.externalCacheDir ?: context.cacheDir
                 DiskCache.Builder()
                     .directory(rootDir.resolve(CacheDir.THUMBS.dir))
+                    .apply { context.cacheBudget(25)?.let { maxSizeBytes(it) } }
                     .build()
             }
             val okHttpClientLazy = lazy {
@@ -242,7 +244,7 @@ interface AppModule {
         ) = LocalStorageCache(
             context = context,
             dir = CacheDir.PAGES,
-            defaultSize = FileSize.MEGABYTES.convert(200, FileSize.BYTES),
+            defaultSize = context.cacheBudget(60) ?: FileSize.MEGABYTES.convert(200, FileSize.BYTES),
             minSize = FileSize.MEGABYTES.convert(20, FileSize.BYTES),
         )
 

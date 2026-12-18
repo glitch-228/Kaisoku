@@ -653,6 +653,12 @@ class DownloadWorker @AssistedInject constructor(
             PausingReceiver.getPauseIntent(context, id),
         )
 
+        suspend fun resumeVerified(id: UUID) {
+            val work = workManager.getWorkInfoById(id).await() ?: return
+            if (work.state == WorkInfo.State.RUNNING && DownloadState.isPaused(work.progress) &&
+                work.progress.getBoolean(DownloadState.DATA_CHALLENGE, false)) resume(id)
+        }
+
         fun resume(id: UUID) = context.sendBroadcast(
             PausingReceiver.getResumeIntent(context, id),
         )

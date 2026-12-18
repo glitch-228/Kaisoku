@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.list.ui.adapter
 
+import androidx.recyclerview.widget.RecyclerView
 import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.size.ItemSizeResolver
@@ -8,6 +9,17 @@ open class MangaListAdapter(
 	listener: MangaListListener,
 	sizeResolver: ItemSizeResolver,
 ) : BaseListAdapter<ListModel>() {
+
+    internal var libraryWindow: LibraryWindow? = null
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any?>) {
+        val window = libraryWindow
+        if (window == null || !window.hasRow(position)) {
+            super.onBindViewHolder(holder, position, payloads)
+        } else {
+            delegatesManager.onBindViewHolder(window.rows, position, holder, payloads)
+        }
+    }
 
 	init {
 		addDelegate(ListItemType.MANGA_LIST, mangaListItemAD(listener))

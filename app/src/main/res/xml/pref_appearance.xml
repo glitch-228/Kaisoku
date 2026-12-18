@@ -318,6 +318,10 @@
             android:entries="@array/details_action_side_entries"
             android:entryValues="@array/details_action_side_values"
             app:useSimpleSummaryProvider="true" />
+        <SeekBarPreference android:key="details_blur" android:title="@string/details_blur"
+            android:defaultValue="16" android:max="40" app:showSeekBarValue="true" />
+        <SeekBarPreference android:key="details_brightness" android:title="@string/details_brightness"
+            android:defaultValue="100" app:min="40" android:max="140" app:showSeekBarValue="true" />
         <SwitchPreferenceCompat
             android:key="refined_show_mascot"
             android:defaultValue="true"

@@ -27,6 +27,9 @@ class ParserMangaRepository(
 	private val appSettings: AppSettings,
 ) : CachingMangaRepository(cache), NativeSourceRepository {
 
+    internal suspend fun resolveReadingLink(context: org.koitharu.kotatsu.parsers.MangaLoaderContext, link: okhttp3.HttpUrl) =
+        parser.resolveLink(context.newLinkResolver(link), link)
+
 	private val filterOptionsLazy = suspendLazy(Dispatchers.Default) {
 		withMirrors {
 			parser.getFilterOptions()

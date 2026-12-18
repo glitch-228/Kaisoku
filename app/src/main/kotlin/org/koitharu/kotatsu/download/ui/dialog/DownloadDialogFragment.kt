@@ -32,8 +32,8 @@ import org.koitharu.kotatsu.core.util.ext.parentView
 import org.koitharu.kotatsu.core.util.ext.showOrHide
 import org.koitharu.kotatsu.databinding.DialogDownloadBinding
 import org.koitharu.kotatsu.main.ui.owners.BottomNavOwner
-import org.koitharu.kotatsu.parsers.util.format
 import org.koitharu.kotatsu.settings.storage.DirectoryModel
+import java.text.NumberFormat
 
 @AndroidEntryPoint
 class DownloadDialogFragment : AlertDialogFragment<DialogDownloadBinding>(), View.OnClickListener {
@@ -271,49 +271,28 @@ class DownloadDialogFragment : AlertDialogFragment<DialogDownloadBinding>(), Vie
 
 	private fun showFirstChaptersCountSelection(v: View) {
 		val option = viewModel.chaptersSelectOptions.value.firstChapters ?: return
-		val menu = PopupMenu(v.context, v)
-		chaptersCount(option.maxAvailableCount).forEach { i ->
-			menu.menu.add(i.format())
-		}
-		menu.setOnMenuItemClickListener {
-			viewModel.setFirstChaptersCount(
-				it.title?.toString()?.toIntOrNull() ?: return@setOnMenuItemClickListener false,
-			)
-			true
-		}
-		menu.show()
+		showChapterCounts(v, option.maxAvailableCount, false, viewModel::setFirstChaptersCount)
 	}
 
 	private fun showUnreadChaptersCountSelection(v: View) {
 		val option = viewModel.chaptersSelectOptions.value.unreadChapters ?: return
+		showChapterCounts(v, option.maxAvailableCount, true, viewModel::setUnreadChaptersCount)
+	}
+
+	private fun showChapterCounts(v: View, max: Int, includeAll: Boolean, select: (Int) -> Unit) {
 		val menu = PopupMenu(v.context, v)
-		chaptersCount(option.maxAvailableCount).forEach { i ->
-			menu.menu.add(i.format())
+		val formatter = NumberFormat.getIntegerInstance()
+		for (count in chapterDownloadCounts(max)) {
+			menu.menu.add(Menu.NONE, count, Menu.NONE, formatter.format(count))
 		}
-		menu.menu.add(getString(R.string.chapters_all))
+		if (includeAll) {
+			menu.menu.add(Menu.NONE, Int.MAX_VALUE, Menu.NONE, R.string.chapters_all)
+		}
 		menu.setOnMenuItemClickListener {
-			viewModel.setUnreadChaptersCount(it.title?.toString()?.toIntOrNull() ?: Int.MAX_VALUE)
+			select(it.itemId)
 			true
 		}
 		menu.show()
-	}
-
-	private fun chaptersCount(max: Int) = sequence {
-		yield(1)
-		var seed = 5
-		var step = 5
-		while (seed + step <= max) {
-			yield(seed)
-			step = when {
-				seed < 20 -> 5
-				seed < 60 -> 10
-				else -> 20
-			}
-			seed += step
-		}
-		if (seed < max) {
-			yield(max)
-		}
 	}
 
 	private class SnackbarResultListener(

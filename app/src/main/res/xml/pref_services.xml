@@ -14,6 +14,16 @@
             android:name="kaisoku_settings_section"
             android:value="true" />
         <SwitchPreferenceCompat
+            android:key="enrich_web"
+            android:defaultValue="true"
+            android:title="@string/enrich_web"
+            android:summary="@string/enrich_web_summary" />
+        <SwitchPreferenceCompat
+            android:key="enrich_baka"
+            android:defaultValue="true"
+            android:title="@string/enrich_baka"
+            android:summary="@string/enrich_baka_summary" />
+        <SwitchPreferenceCompat
             android:key="combined_tracker_search"
             android:defaultValue="false"
             android:title="@string/combined_tracker_search_beta"

@@ -25,6 +25,13 @@ import org.koitharu.kotatsu.settings.sources.ExtensionLanguageFilter
 import java.util.UUID
 
 class RepairPreferencesTest {
+    @Test fun feedRefreshOnOpenDefaultsOnAndCanBeDisabled() = isolated { context ->
+        assertTrue(AppSettings(context).isFeedRefreshOnOpenEnabled)
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putBoolean(AppSettings.KEY_FEED_REFRESH_ON_OPEN, false).commit()
+        assertFalse(AppSettings(context).isFeedRefreshOnOpenEnabled)
+    }
+
     @Test fun mihonSourceSettingsOpenAndPersistWithoutIllegalLegacyPaths() = isolated { context ->
         for (sourceId in listOf("elftoon/3896703921896511395", "ehentai/123")) {
             val source = org.koitharu.kotatsu.core.model.MangaSource("mihon:eu.kanade.tachiyomi.extension.$sourceId")

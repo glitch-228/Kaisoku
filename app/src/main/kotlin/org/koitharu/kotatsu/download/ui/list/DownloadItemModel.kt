@@ -32,6 +32,7 @@ data class DownloadItemModel(
 	val chaptersDownloaded: Int,
 	val isExpanded: Boolean,
 	val chapters: StateFlow<List<DownloadChapter>?>,
+    val needsVerification: Boolean = false,
 ) : ListModel, Comparable<DownloadItemModel> {
 
 	val percent: Float

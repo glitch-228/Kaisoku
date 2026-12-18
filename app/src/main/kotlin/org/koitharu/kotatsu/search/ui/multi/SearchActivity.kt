@@ -159,11 +159,45 @@ class SearchActivity :
                     }
                 }.show()
         }
+        viewModel.extraMatches.observe(this) { providers ->
+            viewBinding.chipAttribution.isVisible = providers.isNotEmpty()
+            viewBinding.chipAttribution.text = getString(R.string.discovered_providers, providers.joinToString())
+        }
+        viewBinding.chipMissingLinks.setText(R.string.discovered_links)
+        viewModel.unavailableLinks.observe(this) { links ->
+            viewBinding.chipMissingLinks.isVisible = links.isNotEmpty()
+        }
+        viewBinding.chipMissingLinks.setOnClickListener {
+            val entries = viewModel.unavailableLinks.value.values.toList()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.discovered_links)
+                .setItems(entries.map { "${it.provider} · ${it.url.host}\n${it.url.encodedPath}" }.toTypedArray()) { _, i ->
+                    router.openExternalBrowser(entries[i].url.toString())
+                }.show()
+        }
         viewBinding.buttonSearchWarning.setOnClickListener {
-            org.koitharu.kotatsu.search.unified.showTrackerSearchErrors(this, viewModel.warnings.value)
+            val failures = viewModel.failedSources.value
+            val diagnostics = viewModel.warnings.value + failures.values
+            if (failures.isEmpty()) {
+                org.koitharu.kotatsu.search.unified.showTrackerSearchErrors(this, diagnostics)
+            } else {
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.failed_sources)
+                    .setMessage(failures.keys.joinToString("\n") { it.getTitle(this).toString() })
+                    .setPositiveButton(R.string.retry_failed_sources) { _, _ ->
+                        if (viewModel.failedSources.value === failures) viewModel.retryFailed()
+                    }.setNeutralButton(R.string.details) { _, _ ->
+                        org.koitharu.kotatsu.search.unified.showTrackerSearchErrors(this, diagnostics)
+                    }.setNegativeButton(android.R.string.cancel, null).show()
+            }
         }
         viewModel.availableSources.observe(this) { updateSearchChips() }
-        viewModel.warnings.observe(this) { viewBinding.buttonSearchWarning.isVisible = it.isNotEmpty() }
+        fun bindWarnings() {
+            viewBinding.buttonSearchWarning.isVisible =
+                viewModel.warnings.value.isNotEmpty() || viewModel.failedSources.value.isNotEmpty()
+        }
+        viewModel.warnings.observe(this) { bindWarnings() }
+        viewModel.failedSources.observe(this) { bindWarnings() }
         settings.observe(AppSettings.KEY_COMBINED_TRACKER_SEARCH).observe(this) { updateSearchChips() }
         updateSearchChips()
 

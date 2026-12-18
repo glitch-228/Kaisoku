@@ -37,6 +37,20 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/tracker_search_provider" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipMissingLinks"
+                    style="@style/Widget.Kotatsu.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="false"
+                    android:visibility="gone" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipAttribution"
+                    style="@style/Widget.Kotatsu.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="false"
+                    android:visibility="gone" />
                 <ImageButton
                     android:id="@+id/buttonSearchWarning"
                     android:layout_width="48dp"

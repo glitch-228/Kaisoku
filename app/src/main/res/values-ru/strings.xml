@@ -948,7 +948,7 @@
     <string name="upscale_threshold">Порог включения</string>
     <string name="upscale_threshold_value">Применять при увеличении более %1$s×</string>
     <string name="upscale_power_save">Обработка приостановлена в режиме энергосбережжения.</string>
-    <string name="upscale_activation_help">Применяется при увеличении страницы выше выбранного порога. Сила 0 отключает обработку.</string>
+    <string name="upscale_activation_help">Обработка включается, если масштаб по ширине экрана выше порога. Сглаживание применяется после повышения резкости и работает даже при силе 0.</string>
     <string name="apply_network_settings">Применить настройки DNS и прокси изображений</string>
     <string name="apply_network_settings_summary">Сохранить выбранные настройки и переподключить неактивные сетевые соединения.</string>
     <string name="reset_dns_image_proxy">Сбросить DNS и прокси изображений</string>

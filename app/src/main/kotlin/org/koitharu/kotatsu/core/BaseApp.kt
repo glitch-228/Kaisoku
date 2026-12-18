@@ -62,6 +62,9 @@ open class BaseApp : Application(), Configuration.Provider {
     lateinit var settings: AppSettings
 
     @Inject
+    lateinit var cacheCleanup: Provider<org.koitharu.kotatsu.local.data.IdleCacheCleanup>
+
+    @Inject
     lateinit var workerFactory: AppWorkerFactory
 
     @Inject
@@ -139,6 +142,7 @@ open class BaseApp : Application(), Configuration.Provider {
         processLifecycleScope.launch(Dispatchers.IO) { categoryStatus.get().start(processLifecycleScope) }
         processLifecycleScope.launch(Dispatchers.IO) { outgoingProgress.get().start(processLifecycleScope) }
         setupActivityLifecycleCallbacks()
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(cacheCleanup.get())
         if (isCrashReportingEnabled() && ACRA.isInitialised) {
             processLifecycleScope.launch {
                 ACRA.errorReporter.putCustomData("isOriginalApp", appValidator.isOriginalApp.getOrNull().toString())

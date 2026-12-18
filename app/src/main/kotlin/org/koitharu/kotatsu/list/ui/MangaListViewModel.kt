@@ -37,6 +37,10 @@ abstract class MangaListViewModel(
 	@param:LocalStorageChanges private val localStorageChanges: SharedFlow<LocalManga?>,
 ) : BaseViewModel() {
 
+    internal open val libraryMapper: org.koitharu.kotatsu.list.domain.MangaListMapper? get() = null
+    internal open val omitFavoriteBadge: Boolean get() = false
+    internal val libraryRevision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
 	abstract val content: StateFlow<List<ListModel>>
 	open val listMode = settings.observeAsFlow(AppSettings.KEY_LIST_MODE) { listMode }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.listMode)

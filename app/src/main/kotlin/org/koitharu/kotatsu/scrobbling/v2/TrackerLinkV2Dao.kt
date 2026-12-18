@@ -7,8 +7,40 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class SavedTrackerProgress(
+    val mangaId: Long,
+    val status: String?,
+    val progress: String?,
+    val volume: String?,
+    val unit: String?,
+)
+
 @Dao
 abstract class TrackerLinkV2Dao {
+
+    // A tombstone or an unconfirmed replacement must never resurrect the older tracker link.
+    @Query("""
+        SELECT l.manga_id AS mangaId, l.remote_status AS status, l.progress_number AS progress,
+               l.progress_volume AS volume, l.progress_unit AS unit
+        FROM tracker_links_v2 l JOIN manga m ON m.manga_id = l.manga_id
+        WHERE l.provider_key = :provider AND l.account_id = :account AND l.manga_id > :after
+          AND l.confirmed = 1 AND l.deleted = 0 AND l.owner_source = m.source
+          AND l.edition_url IN (m.url, m.public_url)
+          AND NOT EXISTS (SELECT 1 FROM favourites f JOIN favourite_categories c ON c.category_id = f.category_id
+              WHERE f.manga_id = m.manga_id AND f.deleted_at = 0 AND c.deleted_at = 0 AND c.show_in_lib = 0)
+        UNION ALL
+        SELECT s.manga_id AS mangaId, s.status, CAST(s.chapter AS TEXT), NULL, 'chapter'
+        FROM scrobblings s JOIN manga m ON m.manga_id = s.manga_id
+        WHERE s.scrobbler = :service AND s.account_id = :owner AND s.manga_id > :after
+          AND NOT EXISTS (SELECT 1 FROM tracker_links_v2 l WHERE l.provider_key = :provider
+              AND l.account_id = :account AND l.manga_id = s.manga_id)
+          AND NOT EXISTS (SELECT 1 FROM favourites f JOIN favourite_categories c ON c.category_id = f.category_id
+              WHERE f.manga_id = m.manga_id AND f.deleted_at = 0 AND c.deleted_at = 0 AND c.show_in_lib = 0)
+        ORDER BY mangaId LIMIT 51
+    """)
+    abstract suspend fun overview(provider: String, account: String, service: Int?, owner: Long?, after: Long):
+        List<SavedTrackerProgress>
+
 
     @Query("SELECT * FROM tracker_links_v2 WHERE provider_key = :provider AND account_id = :account AND manga_id = :manga")
     abstract suspend fun find(provider: String, account: String, manga: Long): TrackerLinkV2Entity?

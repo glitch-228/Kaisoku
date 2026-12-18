@@ -15,9 +15,12 @@ internal object DetailsContextActions {
         R.id.action_source_tools_back,
         R.id.action_archive_tools_back,
     )
-    private val commands = arrayOf(
+    val railCommands = arrayOf(
         R.id.refined_download to R.id.action_save,
         R.id.refined_share to R.id.action_share,
+        R.id.refined_alternatives to R.id.action_alternatives,
+    )
+    private val commands = railCommands + arrayOf(
         R.id.refined_translate_synopsis to R.id.action_translate_synopsis,
         R.id.refined_edit_metadata to R.id.action_edit_synopsis,
     )

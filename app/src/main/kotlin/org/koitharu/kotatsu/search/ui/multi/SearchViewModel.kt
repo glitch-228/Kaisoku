@@ -6,6 +6,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
+import org.koitharu.kotatsu.search.domain.TitleDiscovery
+import org.koitharu.kotatsu.search.domain.ReadingLink
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,6 +27,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.getLocale
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.UnknownMangaSource
 import org.koitharu.kotatsu.core.nav.AppRouter
@@ -57,6 +62,7 @@ class SearchViewModel @Inject constructor(
     private val historyRepository: HistoryRepository,
     private val favouritesRepository: FavouritesRepository,
     private val settings: AppSettings,
+    private val discovery: TitleDiscovery,
     val trackerSearch: org.koitharu.kotatsu.search.unified.TrackerSearchRepository,
 ) : BaseViewModel() {
 
@@ -84,6 +90,12 @@ class SearchViewModel @Inject constructor(
     private var hideEmpty = MutableStateFlow(true)
     private val results = MutableStateFlow<List<SearchResultsListModel>>(emptyList())
 
+    internal val unavailableLinks = MutableStateFlow<Map<String, ReadingLink>>(emptyMap())
+    internal val extraMatches = MutableStateFlow<Set<String>>(emptySet())
+
+    val failedSources = MutableStateFlow<Map<MangaSource, Throwable>>(emptyMap())
+    private var recoveryJob: Job? = null
+    private val sourceSlots = Semaphore(MAX_PARALLELISM)
     private var searchJob: Job? = null
     private var continuationJob: Job? = null
     private val searchGeneration = AtomicLong()
@@ -132,6 +144,12 @@ class SearchViewModel @Inject constructor(
     }
     private fun observeSourcePolicy() {
         viewModelScope.launch {
+            settings.observe("enrich_web", "enrich_baka", AppSettings.KEY_INCOGNITO_MODE).drop(1).collect {
+                results.value = emptyList()
+                retry()
+            }
+        }
+        viewModelScope.launch {
             settings.observe(AppSettings.KEY_DISABLE_NSFW, AppSettings.KEY_SOURCE_CONTENT_CLASSES_ENABLED,
                 AppSettings.KEY_SOURCE_CONTENT_CLASSES).collect {
                 val policy = settings.sourceContentPolicy
@@ -161,6 +179,8 @@ class SearchViewModel @Inject constructor(
     }
 
     fun retry() {
+        recoveryJob?.cancel()
+        failedSources.value = emptyMap()
         warnings.value = emptyList()
         searchGeneration.incrementAndGet()
         searchJob?.cancel()
@@ -194,6 +214,29 @@ class SearchViewModel @Inject constructor(
 
     fun isHideEmptyEnabled(): Boolean = hideEmpty.value
 
+    fun retryFailed() {
+        if (recoveryJob?.isActive == true) return
+        val failures = failedSources.value.keys.toList()
+        val generation = searchGeneration.get()
+        val text = query
+        recoveryJob = launchLoadingJob(Dispatchers.Default) {
+            failures.chunked(MAX_PARALLELISM).forEach { batch ->
+                batch.map { source ->
+                    launch {
+                        sourceSlots.withPermit {
+                            if (generation == searchGeneration.get() && settings.sourceContentPolicy.allows(source)) {
+                                val result = searchSource(source, text)
+                                if (result == null) failedSources.update {
+                                    if (generation == searchGeneration.get()) it - source else it
+                                } else appendResult(result, generation)
+                            }
+                        }
+                    }
+                }.joinAll()
+            }
+        }
+    }
+
     fun continueSearch() {
         if (sourceScope.kind != org.koitharu.kotatsu.search.domain.SourceScopeKind.ENABLED || includeDisabledSources.value) {
             return
@@ -211,7 +254,7 @@ class SearchViewModel @Inject constructor(
                 sourcesRepository.getDisabledSources()
                     .sortedByDescending { it.priority() }
             }
-            val semaphore = Semaphore(MAX_PARALLELISM)
+            val semaphore = sourceSlots
             sources.map { source ->
                 launch {
                     semaphore.withPermit {
@@ -223,6 +266,8 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun doSearch() {
+        unavailableLinks.value = emptyMap()
+        extraMatches.value = emptySet()
         val previousJobs = listOfNotNull(searchJob, continuationJob)
         continuationJob = null
         val generation = searchGeneration.incrementAndGet()
@@ -246,14 +291,59 @@ class SearchViewModel @Inject constructor(
                         org.koitharu.kotatsu.search.domain.SourceScopeKind.PINNED -> sourcesRepository.getPinnedSources().toList()
                         else -> if (searchPinnedOnly) sourcesRepository.getPinnedSources().toList() else enabled
                     }
-                    val semaphore = Semaphore(MAX_PARALLELISM)
-                    sources.map { source ->
-                        launch {
-                            semaphore.withPermit {
-                                appendResult(searchSource(source, searchQuery), generation)
+                    val active = enabled.mapTo(hashSetOf()) { it.name }
+                    val eligible = sources.filter {
+                        it.name in active && sourcesRepository.supportsTitleDiscovery(it) && settings.sourceContentPolicy.allows(it)
+                    }
+                    val discover = eligible.isNotEmpty() && (settings.enrichWeb || settings.enrichBaka) &&
+                        !settings.isIncognitoModeEnabled && kind in listOf(SearchKind.SIMPLE, SearchKind.TITLE) &&
+                        searchQuery.length in 2..180 && !searchQuery.contains("://") && !searchQuery.contains('@') &&
+                        savedStateHandle.get<Boolean>(AppRouter.KEY_PICK_MODE) != true && request.trackerTarget == null &&
+                        !savedStateHandle.contains(AppRouter.KEY_TRACKER_TARGET_ID)
+                    val hints = if (discover) async { discovery.find(searchQuery) } else null
+                    val direct = sources.associateWith { source ->
+                        async {
+                            sourceSlots.withPermit {
+                                searchSource(source, searchQuery).also { appendResult(it, generation) }
                             }
                         }
-                    }.joinAll()
+                    }
+                    if (hints != null) {
+                        val found = hints.await()
+                        val alternates = java.util.concurrent.atomic.AtomicInteger()
+                        val links = java.util.concurrent.atomic.AtomicInteger()
+                        eligible.sortedByDescending { it.priority() }.map { source ->
+                            launch {
+                                val original = direct.getValue(source).await()
+                                if (generation != searchGeneration.get() || settings.isIncognitoModeEnabled) return@launch
+                                val language = source.getLocale()?.language.orEmpty()
+                                val alias = found.alternate(searchQuery, language)
+                                if (original == null && alias != null && alternates.incrementAndGet() <= 4) {
+                                    val match = sourceSlots.withPermit { withTimeoutOrNull(4500) { searchSource(source, alias) } }
+                                    if (match != null && match.error == null && match.list.isNotEmpty()) {
+                                        appendExtra(match, generation, "MangaBaka")
+                                        return@launch
+                                    }
+                                }
+                                val link = runCatchingCancellable { discovery.matching(source, found.links) }.getOrNull()
+                                    ?: return@launch
+                                if (original?.list?.any { it.manga.publicUrl == link.url.toString() } == true ||
+                                    links.incrementAndGet() > 4) return@launch
+                                val manga = sourceSlots.withPermit {
+                                    runCatchingCancellable { discovery.resolve(source, link) }.getOrNull()
+                                }
+                                if (manga != null) {
+                                    appendExtra(SearchResultsListModel(0, source, null, null,
+                                        mangaListMapper.toListModelList(manga = listOf(manga), mode = ListMode.GRID), null),
+                                        generation, link.provider)
+                                } else if (original?.list.isNullOrEmpty()) {
+                                    unavailableLinks.update { if (generation == searchGeneration.get() &&
+                                        !settings.isIncognitoModeEnabled) it + (source.name to link) else it }
+                                }
+                            }
+                        }.joinAll()
+                    }
+                    direct.values.joinAll()
                 },
             )
         }
@@ -388,9 +478,30 @@ class SearchViewModel @Inject constructor(
         },
     )
 
+    private fun appendExtra(item: SearchResultsListModel, generation: Long, provider: String) {
+        if (generation != searchGeneration.get() || settings.isIncognitoModeEnabled) return
+        val old = results.value.firstOrNull { it.titleResId == 0 && it.source == item.source }
+        val merged = (old?.list.orEmpty() + item.list).distinctBy { it.manga.id }
+            .filter { settings.sourceContentPolicy.allows(it.manga) }
+        if (merged.size <= old?.list.orEmpty().size) return
+        appendResult((old ?: item).copy(list = merged), generation)
+        extraMatches.update { if (generation == searchGeneration.get()) it + provider else it }
+    }
+
     private fun appendResult(item: SearchResultsListModel?, generation: Long) {
         if (item == null || generation != searchGeneration.get()) return
-        item.error?.let { error -> warnings.update { (it + error).takeLast(16) } }
+        if (item.titleResId == 0) {
+            if (item.list.isNotEmpty()) unavailableLinks.update {
+                if (generation == searchGeneration.get()) it - item.source.name else it
+            }
+            failedSources.update { old ->
+                when {
+                    generation != searchGeneration.get() -> old
+                    item.error != null -> old + (item.source to requireNotNull(item.error))
+                    else -> old - item.source
+                }
+            }
+        } else item.error?.let { error -> warnings.update { (it + error).takeLast(16) } }
         val scoped = if (sourceScope.kind == org.koitharu.kotatsu.search.domain.SourceScopeKind.SINGLE)
             item.copy(list = item.list.filter { it.manga.source.name == sourceScope.sourceName }) else item
         results.update { previous ->

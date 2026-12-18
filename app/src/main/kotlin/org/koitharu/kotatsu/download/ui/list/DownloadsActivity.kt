@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.download.ui.list
 
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -114,9 +116,36 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 		scheduler.pause(item.id)
 	}
 
-	override fun onResumeClick(item: DownloadItemModel) {
-		if (item.workState == androidx.work.WorkInfo.State.FAILED) viewModel.retry(item.id) else scheduler.resume(item.id)
-	}
+    private var verification: kotlinx.coroutines.Job? = null
+
+    override fun onResumeClick(item: DownloadItemModel) {
+        val failed = item.workState == androidx.work.WorkInfo.State.FAILED
+        if (!item.needsVerification) {
+            if (failed) viewModel.retry(item.id) else scheduler.resume(item.id)
+            return
+        }
+        val manga = item.manga ?: return
+        if (verification?.isActive == true) return
+        verification = lifecycleScope.launch {
+            val challenge = org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException(
+                manga.publicUrl, manga.source, okhttp3.Headers.Builder().build(),
+            )
+            val solved = try {
+                exceptionResolver.resolve(challenge, tryAutoResolve = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.google.android.material.snackbar.Snackbar.make(
+                    viewBinding.root, e.localizedMessage ?: getString(R.string.error),
+                    com.google.android.material.snackbar.Snackbar.LENGTH_LONG,
+                ).show()
+                false
+            }
+            if (solved) {
+                if (failed) viewModel.retry(item.id) else scheduler.resumeVerified(item.id)
+            }
+        }
+    }
 
 	override fun onSkipClick(item: DownloadItemModel) {
 		scheduler.skip(item.id)

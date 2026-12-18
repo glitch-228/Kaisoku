@@ -60,6 +60,12 @@
 		app:useSimpleSummaryProvider="true" />
 
     <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="feed_refresh_on_open"
+        android:title="@string/feed_refresh_on_open"
+        android:summary="@string/feed_refresh_on_open_summary" />
+
+    <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="feed_unread_only"
         android:title="@string/feed_unread_only"

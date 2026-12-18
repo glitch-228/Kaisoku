@@ -35,6 +35,10 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
     /** SELECT **/
 
     @Transaction
+    @RawQuery
+    abstract suspend fun searchLibrary(query: SupportSQLiteQuery): List<MangaWithTags>
+
+    @Transaction
     @Query("SELECT * FROM favourites WHERE deleted_at = 0 GROUP BY manga_id ORDER BY created_at DESC")
     abstract suspend fun findAll(): List<FavouriteManga>
 
@@ -86,6 +90,19 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
         limit: Int,
         contentPolicy: LibraryListContentPolicy = LibraryListContentPolicy.legacy(),
     ): Flow<List<FavouriteManga>> = observeAllImpl(
+        filtered(categoryId, filterOptions, contentPolicy)
+            .orderBy(getOrderBy(order, categoryId))
+            .limit(limit)
+            .build(),
+    )
+
+    @RawQuery
+    protected abstract suspend fun matchingIds(query: SupportSQLiteQuery): LongArray
+
+    suspend fun candidateIds(categoryId: Long, filters: Set<ListFilterOption>, policy: LibraryListContentPolicy) =
+        matchingIds(filtered(categoryId, filters, policy).build(idsOnly = true))
+
+    private fun filtered(categoryId: Long, filterOptions: Set<ListFilterOption>, contentPolicy: LibraryListContentPolicy) =
         MangaQueryBuilder(TABLE_FAVOURITES) { option ->
             if (option == ListFilterOption.Macro.NSFW) contentPolicy.nsfwSql else getCondition(option)
         }
@@ -101,10 +118,6 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
             )
             .filters(filterOptions)
             .groupBy("favourites.manga_id")
-            .orderBy(getOrderBy(order, categoryId))
-            .limit(limit)
-            .build(),
-    )
 
     suspend fun findCovers(categoryId: Long, order: ListSortOrder,
         contentPolicy: LibraryListContentPolicy = LibraryListContentPolicy.legacy(), hideAdult: Boolean = false): List<Cover> {
@@ -288,7 +301,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
     abstract suspend fun upsert(entity: FavouriteEntity)
 
     @Transaction
-    @RawQuery(observedEntities = [FavouriteEntity::class, FavoriteOrderEntity::class,
+    @RawQuery(observedEntities = [org.koitharu.kotatsu.local.data.index.LocalMangaIndexEntity::class, FavouriteEntity::class, FavoriteOrderEntity::class,
         org.koitharu.kotatsu.core.db.entity.MangaEntity::class, org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity::class,
         org.koitharu.kotatsu.history.exact.ChapterReadPolicyEntity::class, org.koitharu.kotatsu.history.exact.ChapterReadCountEntity::class])
     protected abstract fun observeAllImpl(query: SupportSQLiteQuery): Flow<List<FavouriteManga>>

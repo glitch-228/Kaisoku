@@ -40,8 +40,8 @@ class MangaQueryBuilder(
 		extraJoins = join
 	}
 
-	fun build() = buildString {
-		append("SELECT * FROM ")
+	fun build(idsOnly: Boolean = false) = buildString {
+		append(if (idsOnly) "SELECT manga.manga_id FROM " else "SELECT * FROM ")
 		append(table)
 		extraJoins?.let {
 			append(' ')

@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.favourites.ui.list
 
 import android.os.Bundle
+import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -31,6 +33,8 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
 
     override val viewModel by viewModels<FavouritesListViewModel>()
 
+    private var picking: kotlinx.coroutines.Job? = null
+
     override val isSwipeRefreshEnabled = true
 
     val categoryId
@@ -41,16 +45,32 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
         binding.recyclerView.isVP2BugWorkaroundEnabled = true
         addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
+                menu.add(Menu.NONE, R.id.action_random, 29, R.string.random_favourite)
+                    .setIcon(R.drawable.ic_dice).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
                 menu.add(Menu.NONE, R.id.action_favorites_filters, 30, R.string.favorites_filters)
                 menu.add(Menu.NONE, R.id.action_favorites_reorder, 31, R.string.favorites_reorder)
             }
             override fun onPrepareMenu(menu: Menu) {
                 val visible = (parentFragment as? org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerFragment)
                     ?.isCategoryOverviewVisible != true
+                menu.findItem(R.id.action_random)?.isVisible = visible
                 menu.findItem(R.id.action_favorites_filters)?.isVisible = visible
                 menu.findItem(R.id.action_favorites_reorder)?.isVisible = visible
             }
             override fun onMenuItemSelected(item: MenuItem): Boolean {
+                if (item.itemId == R.id.action_random) {
+                    if (picking?.isActive != true) picking = viewLifecycleScope.launch {
+                        val pick = runCatchingCancellable { viewModel.pickRandom() }
+                        if (!isResumed || (parentFragment as? org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerFragment)
+                                ?.isCategoryOverviewVisible == true) return@launch
+                        val manga = pick.getOrNull()
+                        if (manga != null) router.openDetails(manga)
+                        else com.google.android.material.snackbar.Snackbar.make(binding.root,
+                            if (pick.isFailure) R.string.error_occurred else R.string.nothing_found,
+                            com.google.android.material.snackbar.Snackbar.LENGTH_SHORT).show()
+                    }
+                    return true
+                }
                 if (item.itemId == R.id.action_favorites_reorder) { viewModel.arrangeFavorites(); return true }
                 if (item.itemId != R.id.action_favorites_filters) return false
                 showFilterPanel()
@@ -97,7 +117,7 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
         }
     }
 
-    override fun onScrolledToEnd() = viewModel.requestMoreItems()
+    override fun onScrolledToEnd() = Unit
 
     override fun onEmptyActionClick() = viewModel.clearFilter()
 

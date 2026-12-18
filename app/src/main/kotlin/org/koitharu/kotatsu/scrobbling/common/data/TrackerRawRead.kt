@@ -76,7 +76,7 @@ internal object TrackerRawRead {
             else -> requireNotNull(row.raw("id"))
         }
         val status = when (service) {
-            ScrobblerService.MAL -> if (fields.raw("is_rereading") == "true") "rereading" else fields.raw("status")
+            ScrobblerService.MAL -> fields.raw("status")?.let { malReadingStatus(it, fields.raw("is_rereading") == "true") }
             ScrobblerService.KITSU -> if (fields.raw("reconsuming") == "true") "reconsuming" else fields.raw("status")
             ScrobblerService.MANGABAKA -> fields.raw("state")
             else -> fields.raw("status")

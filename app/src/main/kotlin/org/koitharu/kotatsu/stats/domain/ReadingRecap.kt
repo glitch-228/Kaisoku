@@ -47,3 +47,15 @@ internal class RecapAccumulator(val year: Int, zone: TimeZone = TimeZone.getDefa
     fun finish(): ReadingRecap = ReadingRecap(year, duration, pages, titles.size, months.toList(),
         titles.values.sortedWith(compareByDescending<RecapTitle> { it.duration }.thenBy { it.id }).take(10))
 }
+
+internal data class Milestone(val current: Long, val reached: Long, val next: Long)
+
+internal fun Long.milestone(unit: Long): Milestone {
+    require(unit > 0)
+    val current = coerceAtLeast(0)
+    var base = unit
+    while (base <= Long.MAX_VALUE / 10 && current >= base * 10) base *= 10
+    val thresholds = listOf(1, 2, 5, 10).map { if (base > Long.MAX_VALUE / it) Long.MAX_VALUE else base * it }
+    return Milestone(current, thresholds.lastOrNull { it <= current } ?: 0,
+        thresholds.firstOrNull { it > current } ?: Long.MAX_VALUE)
+}

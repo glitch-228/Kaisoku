@@ -924,7 +924,7 @@ class DetailsActivity :
     }
 
     /**
-     * Pin the backdrop image to a tiny canonical size and apply a fixed blur on top. Forcing the
+     * Pin the backdrop image to a tiny canonical size and apply the selected blur on top. Forcing the
      * input to a known small bitmap means a constant `RenderEffect` radius produces a constant
      * on-screen blur across every source, no matter what resolution it serves cover art at — and
      * sidesteps the race where a callback-driven radius update can miss the first frame.
@@ -940,11 +940,18 @@ class DetailsActivity :
         // The small backdrop also supplies the chapter palette on hardware-accelerated devices.
         backdrop.needsReadablePixels = true
         backdrop.exactImageSize = CoilSize(BACKDROP_CANONICAL_WIDTH_PX, BACKDROP_CANONICAL_HEIGHT_PX)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        val brightness = prefs.getInt("details_brightness", 100).coerceIn(40, 140) / 100f
+        if (brightness != 1f) {
+            val matrix = android.graphics.ColorMatrix().apply { setScale(brightness, brightness, brightness, 1f) }
+            backdrop.colorFilter = android.graphics.ColorMatrixColorFilter(matrix)
+        }
+        val radius = prefs.getInt("details_blur", 16).coerceIn(0, 40).toFloat()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0) {
             backdrop.setRenderEffect(
                 RenderEffect.createBlurEffect(
-                    BACKDROP_BLUR_RADIUS_PX,
-                    BACKDROP_BLUR_RADIUS_PX,
+                    radius,
+                    radius,
                     Shader.TileMode.CLAMP,
                 ),
             )
@@ -1045,7 +1052,6 @@ class DetailsActivity :
         private const val BACKDROP_CANONICAL_WIDTH_PX = 256
         private const val BACKDROP_CANONICAL_HEIGHT_PX = 144
         /** RenderEffect radius in source pixels — large relative to the 256-px input. */
-        private const val BACKDROP_BLUR_RADIUS_PX = 16f
         /** Backdrop scrolls at this fraction of the content speed (0 = no parallax, 1 = locked to content). */
         private const val BACKDROP_PARALLAX_FACTOR = 0.5f
     }

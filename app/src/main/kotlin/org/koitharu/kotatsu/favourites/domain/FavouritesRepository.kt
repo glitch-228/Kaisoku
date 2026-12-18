@@ -58,6 +58,14 @@ class FavouritesRepository @Inject constructor(
         return entities.toMangaList()
     }
 
+    suspend fun randomId(categoryId: Long, filters: Set<ListFilterOption>, previous: Long?): Long? {
+        val ids = db.getFavouritesDao().candidateIds(categoryId, filters, libraryContent.observe().first())
+        if (ids.isEmpty()) return null
+        val last = if (previous != null && ids.size > 1) ids.indexOf(previous) else -1
+        val index = kotlin.random.Random.nextInt(if (last >= 0) ids.size - 1 else ids.size)
+        return ids[if (last >= 0 && index >= last) index + 1 else index]
+    }
+
     suspend fun getLastManga(limit: Int): List<Manga> {
         val entities = db.getFavouritesDao().findLast(limit)
         return entities.toMangaList()
@@ -65,13 +73,13 @@ class FavouritesRepository @Inject constructor(
 
     suspend fun search(query: String, kind: SearchKind, limit: Int): List<Manga> {
         val dao = db.getFavouritesDao()
-        val q = "%$query%"
-        val entities = when (kind) {
-            SearchKind.SIMPLE,
-            SearchKind.TITLE -> dao.searchByTitle(q, limit).sortedBy { it.manga.title.levenshteinDistance(query) }
-
-            SearchKind.AUTHOR -> dao.searchByAuthor(q, limit)
-            SearchKind.TAG -> dao.searchByTag(q, limit)
+        val sql = org.koitharu.kotatsu.core.db.librarySearch(
+            query, kind, true, limit, libraryContent.observe().first(),
+        )
+        val entities = dao.searchLibrary(sql)
+        if (kind == SearchKind.SIMPLE || kind == SearchKind.TITLE) {
+            // Rank an exact title ahead of metadata hits without recomputing edit distances in a comparator.
+            return entities.sortedBy { !it.manga.title.equals(query, ignoreCase = true) }.toMangaList()
         }
         return entities.toMangaList()
     }

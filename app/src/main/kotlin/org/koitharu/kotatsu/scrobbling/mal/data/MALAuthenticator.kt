@@ -19,37 +19,19 @@ class MALAuthenticator @Inject constructor(
 ) : Authenticator {
 
 	override fun authenticate(route: Route?, response: Response): Request? {
-		val accessToken = storage.accessToken ?: return null
-		if (!isRequestWithAccessToken(response)) {
-			return null
-		}
+		val request = response.request
+		if (request.url.host != "api.myanimelist.net" || response.priorResponse != null) return null
+		val session = request.tag(org.koitharu.kotatsu.scrobbling.common.data.TrackerSession::class.java)
+			?: return null
 		synchronized(this) {
-			val newAccessToken = storage.accessToken ?: return null
-			if (accessToken != newAccessToken) {
-				return newRequestWithAccessToken(response.request, newAccessToken)
-			}
-			val updatedAccessToken = refreshAccessToken() ?: return null
-			return newRequestWithAccessToken(response.request, updatedAccessToken)
+			if (storage.sessionVersion != session.revision || storage.accessToken != session.token ||
+				request.header(CommonHeaders.AUTHORIZATION) != "Bearer ${session.token}" ||
+				storage.refreshToken.isNullOrBlank()
+			) return null
+			// A refresh creates a new tracker session. Never replay a stale edit under it.
+			runCatching { runBlocking { repositoryProvider.get().authorize(null) } }
+				.onFailure { it.printStackTraceDebug() }
 		}
+		return null
 	}
-
-	private fun isRequestWithAccessToken(response: Response): Boolean {
-		val header = response.request.header(CommonHeaders.AUTHORIZATION)
-		return header?.startsWith("Bearer") == true
-	}
-
-	private fun newRequestWithAccessToken(request: Request, accessToken: String): Request {
-		return request.newBuilder()
-			.header(CommonHeaders.AUTHORIZATION, "Bearer $accessToken")
-			.build()
-	}
-
-	private fun refreshAccessToken(): String? = runCatching {
-		val repository = repositoryProvider.get()
-		runBlocking { repository.authorize(null) }
-		return storage.accessToken
-	}.onFailure {
-		it.printStackTraceDebug()
-	}.getOrNull()
-
 }

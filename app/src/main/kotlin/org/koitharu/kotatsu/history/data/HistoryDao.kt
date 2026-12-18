@@ -25,6 +25,10 @@ import org.koitharu.kotatsu.remote.library.LibraryListContentPolicy
 abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 
     @Transaction
+    @RawQuery
+    abstract suspend fun searchLibrary(query: SupportSQLiteQuery): List<MangaWithTags>
+
+    @Transaction
     @Query("SELECT * FROM history WHERE deleted_at = 0 ORDER BY updated_at DESC LIMIT :limit OFFSET :offset")
     abstract suspend fun findAll(offset: Int, limit: Int): List<HistoryWithManga>
 
@@ -223,7 +227,7 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
     protected abstract suspend fun setDeletedAtNotFavorite(deletedAt: Long)
 
     @Transaction
-    @RawQuery(observedEntities = [HistoryEntity::class,
+    @RawQuery(observedEntities = [org.koitharu.kotatsu.local.data.index.LocalMangaIndexEntity::class, HistoryEntity::class,
         org.koitharu.kotatsu.core.db.entity.MangaEntity::class, org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity::class,
         org.koitharu.kotatsu.history.exact.ChapterReadPolicyEntity::class, org.koitharu.kotatsu.history.exact.ChapterReadCountEntity::class])
     protected abstract fun observeAllImpl(query: SupportSQLiteQuery): Flow<List<HistoryWithManga>>

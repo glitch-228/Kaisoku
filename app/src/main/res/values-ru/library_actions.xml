@@ -1,0 +1,36 @@
+<resources>
+    <string name="details_blur">Размытие фона обложки</string>
+    <string name="details_brightness">Яркость фона обложки (%)</string>
+    <string name="random_favourite">Случайное из избранного</string>
+    <string name="failed_sources">Источники с ошибками</string>
+    <string name="retry_failed_sources">Повторить для этих источников</string>
+    <string name="library_disk_budget">Размер кэша после перезапуска</string>
+    <string name="library_cleanup_days">Очистка кэша в режиме ожидания</string>
+    <string name="library_keep_covers">Сохранять обложки при очистке</string>
+    <string-array name="library_budgets"><item>Автоматически</item><item>256 MiB</item><item>512 MiB</item><item>1 GiB</item><item>2 GiB</item></string-array>
+    <string-array name="library_intervals"><item>Отключено</item><item>Каждую неделю</item><item>Каждые две недели</item><item>Каждые 30 дней</item></string-array>
+    <string name="guided_bubbles">Чтение по репликам · Экспериментально</string>
+    <string name="guided_bubbles_summary">Перемещайтесь по репликам в постраничном режиме. Удерживайте счётчик для просмотра всей страницы.</string>
+    <string name="guided_next">Следующая реплика</string>
+    <string name="guided_previous">Предыдущая реплика</string>
+    <string name="guided_overview">Показать всю страницу</string>
+    <string name="bubble_zoom_size">Увеличение реплик</string>
+    <string name="reader_adaptive_hz">Адаптивная частота обновления</string>
+    <string name="reader_adaptive_hz_summary">Снижать частоту на совместимых экранах во время чтения и медленной прокрутки.</string>
+    <string name="enrich_web">Дополнять поиск ссылками из интернета</string>
+    <string name="enrich_web_summary">Отправлять названия в DuckDuckGo для поиска ссылок на включённые источники. Охват ограничен. Не действует в режиме инкогнито.</string>
+    <string name="enrich_baka">Дополнять поиск через MangaBaka</string>
+    <string name="enrich_baka_summary">Отправлять запросы в MangaBaka для поиска других названий и ссылок. Не действует в режиме инкогнито.</string>
+    <string name="discovered_links">Ссылки из интернета · сведения недоступны</string>
+    <string name="discovered_providers">Дополнительные совпадения от %1$s</string>
+    <string name="reading_goals">Личные достижения</string>
+    <string name="milestone_pages">Страницы</string>
+    <string name="milestone_hours">Часы</string>
+    <string name="milestone_titles">Произведения</string>
+    <string name="milestone_level">%1$s · достигнуто %2$d · %3$d из %4$d</string>
+    <string name="tracker_comparison">Сравнить сохранённый прогресс трекеров</string>
+    <string name="tracker_comparison_none">Нет связанных произведений для подтверждённых аккаунтов</string>
+    <string name="tracker_comparison_error">Не удалось сравнить прогресс. Проверьте подключения трекеров.</string>
+    <string name="feed_refresh_on_open">Проверять новые главы при открытии ленты</string>
+    <string name="feed_refresh_on_open_summary">Отключите, чтобы обновлять ленту жестом вниз. Проверки по расписанию продолжатся.</string>
+</resources>

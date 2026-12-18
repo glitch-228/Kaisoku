@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.history.data
 
+import kotlinx.coroutines.flow.first
 import androidx.room.withTransaction
 import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
@@ -58,13 +59,13 @@ class HistoryRepository @Inject constructor(
 
     suspend fun search(query: String, kind: SearchKind, limit: Int): List<Manga> {
         val dao = db.getHistoryDao()
-        val q = "%$query%"
-        val entities = when (kind) {
-            SearchKind.SIMPLE,
-            SearchKind.TITLE -> dao.searchByTitle(q, limit).sortedBy { it.manga.title.levenshteinDistance(query) }
-
-            SearchKind.AUTHOR -> dao.searchByAuthor(q, limit)
-            SearchKind.TAG -> dao.searchByTag(q, limit)
+        val sql = org.koitharu.kotatsu.core.db.librarySearch(
+            query, kind, false, limit, libraryContent.observe().first(),
+        )
+        val entities = dao.searchLibrary(sql)
+        if (kind == SearchKind.SIMPLE || kind == SearchKind.TITLE) {
+            // Rank an exact title ahead of metadata hits without recomputing edit distances in a comparator.
+            return entities.sortedBy { !it.manga.title.equals(query, ignoreCase = true) }.toMangaList()
         }
         return entities.toMangaList()
     }

@@ -42,13 +42,12 @@ import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.parsers.model.Manga
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import kotlinx.coroutines.flow.SharedFlow
 
-private const val PAGE_SIZE = 16
+
 
 @HiltViewModel
 class HistoryListViewModel @Inject constructor(
@@ -80,8 +79,7 @@ class HistoryListViewModel @Inject constructor(
 		g && s.isGroupingSupported()
 	}
 
-	private val limit = MutableStateFlow(PAGE_SIZE)
-	private val isPaginationReady = AtomicBoolean(false)
+    override val libraryMapper get() = mangaListMapper
 	private var contentJob: Job? = null
 
 	val isStatsEnabled = settings.observeAsStateFlow(
@@ -96,9 +94,7 @@ class HistoryListViewModel @Inject constructor(
 		val history = observeHistoryFlow(
 			sortOrder = sortOrder,
 			filters = quickFilter.appliedOptions.combineWithSettings(),
-			limit = limit,
 			repository = repository,
-			isPaginationReady = isPaginationReady,
 		)
 		val contentState = content
 		contentJob = createHistoryContentFlow(
@@ -109,8 +105,7 @@ class HistoryListViewModel @Inject constructor(
 			sortOrder = sortOrder,
 			quickFilter = quickFilter,
 			mangaListMapper = mangaListMapper,
-			isPaginationReady = isPaginationReady,
-		).onEach { contentState.value = it }
+		).onEach { libraryRevision.value++; contentState.value = it }
 			.launchIn(viewModelScope + Dispatchers.Default)
 	}
 
@@ -160,26 +155,18 @@ class HistoryListViewModel @Inject constructor(
 		}
 	}
 
-	fun requestMoreItems() {
-		if (isPaginationReady.compareAndSet(true, false)) {
-			limit.value += PAGE_SIZE
-		}
-	}
+
 }
 
 private fun observeHistoryFlow(
 	sortOrder: Flow<ListSortOrder>,
 	filters: Flow<Set<ListFilterOption>>,
-	limit: Flow<Int>,
 	repository: HistoryRepository,
-	isPaginationReady: AtomicBoolean,
 ): Flow<List<MangaWithHistory>> = combine(
 	sortOrder,
 	filters,
-	limit,
-) { order, filters, limit ->
-	isPaginationReady.set(false)
-	repository.observeAllWithHistory(order, filters, limit)
+) { order, filters ->
+	repository.observeAllWithHistory(order, filters, Int.MAX_VALUE)
 }.flattenLatest()
 
 private fun createHistoryContentFlow(
@@ -190,7 +177,6 @@ private fun createHistoryContentFlow(
 	sortOrder: Flow<ListSortOrder>,
 	quickFilter: HistoryListQuickFilter,
 	mangaListMapper: MangaListMapper,
-	isPaginationReady: AtomicBoolean,
 ): Flow<List<ListModel>> = org.koitharu.kotatsu.core.util.ext.combine(
 	history,
 	isGroupingEnabled,
@@ -214,8 +200,6 @@ private fun createHistoryContentFlow(
 		quickFilter = quickFilter,
 		mangaListMapper = mangaListMapper,
 	)
-}.distinctUntilChanged().onEach {
-	isPaginationReady.set(true)
 }.catch { e ->
 	emit(listOf(e.toErrorState(canRetry = false)))
 }
@@ -247,7 +231,7 @@ private suspend fun mapHistoryContent(
 			icon = R.drawable.ic_incognito,
 		)
 	}
-	val mangaModels = mangaListMapper.toListModelList(
+	val mangaModels = mangaListMapper.libraryModels(
 		manga = list.mapTo(ArrayList(list.size)) { it.manga },
 		mode = mode,
 	)

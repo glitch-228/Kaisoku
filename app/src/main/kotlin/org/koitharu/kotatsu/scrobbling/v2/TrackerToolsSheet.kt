@@ -34,6 +34,7 @@ import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.util.ext.copyToClipboard
 import org.koitharu.kotatsu.core.util.ext.getCopyableErrorDetails
 import javax.inject.Inject
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 
 internal data class TrackerToolsState(
     val provider: String = "COMICK",
@@ -112,6 +113,7 @@ class TrackerToolsSheet : DialogFragment() {
     private fun render(state: TrackerToolsState) {
         body.removeAllViews()
         text(getString(R.string.tracker_tools_beta_notice))
+        button(getString(R.string.tracker_comparison), !state.busy) { compareProgress(Long.MIN_VALUE) }
         button("Comick", !state.busy) { viewModel.selectProvider("COMICK") }
         button("Anime-Planet", !state.busy) { viewModel.selectProvider("ANIME_PLANET") }
         org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService.entries.forEach { service ->
@@ -142,6 +144,37 @@ class TrackerToolsSheet : DialogFragment() {
             }
         }
 
+    }
+
+    private var comparison: androidx.appcompat.app.AlertDialog? = null
+    private var comparing: kotlinx.coroutines.Job? = null
+
+    override fun onStop() {
+        comparing?.cancel()
+        comparison?.dismiss()
+        comparison = null
+        super.onStop()
+    }
+
+    private fun compareProgress(after: Long) {
+        comparing?.cancel()
+        comparing = lifecycleScope.launch {
+            val page = runCatchingCancellable {
+                viewModel.tools.overview(after)
+            }.getOrNull()
+            if (!isAdded || !isResumed) return@launch
+            val builder = MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.tracker_comparison)
+                .setNegativeButton(R.string.close, null)
+            when {
+                page == null -> builder.setMessage(R.string.tracker_comparison_error)
+                page.first.isEmpty() -> builder.setMessage(R.string.tracker_comparison_none)
+                else -> builder.setMessage(page.first.joinToString("\n\n"))
+            }
+            page?.second?.let { next ->
+                builder.setPositiveButton(R.string.next) { _, _ -> compareProgress(next) }
+            }
+            comparison = builder.show()
+        }
     }
 
     private fun connectComick() {

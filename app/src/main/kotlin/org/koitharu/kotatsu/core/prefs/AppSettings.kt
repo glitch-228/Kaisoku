@@ -687,6 +687,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     val isChapterDateSortDefault: Boolean
         get() = prefs.getBoolean(KEY_CHAPTER_DATE_SORT_DEFAULT, false)
 
+    val isFeedRefreshOnOpenEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FEED_REFRESH_ON_OPEN, true)
+
     val isFeedUnreadOnly: Boolean
         get() = prefs.getBoolean(KEY_FEED_UNREAD_ONLY, false)
 
@@ -832,6 +835,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getBoolean(KEY_SUGGESTIONS_WIFI_ONLY, false)
 
     val useLegacySuggestions: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_LEGACY, false)
+    val enrichWeb get() = prefs.getBoolean("enrich_web", true)
+    val enrichBaka get() = prefs.getBoolean("enrich_baka", true)
     val useCombinedTrackerSearch: Boolean get() = prefs.getBoolean(KEY_COMBINED_TRACKER_SEARCH, false)
 
     val useTitleOnlySuggestions: Boolean get() = prefs.getBoolean(KEY_SUGGESTIONS_TITLE_ONLY, true)
@@ -1526,6 +1531,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_SORT_CHAPTERS_BY_NAME = "sort_chapters_by_name_"
         const val KEY_SORT_CHAPTERS_BY_DATE = "sort_chapters_by_date_"
         const val KEY_CHAPTER_DATE_SORT_DEFAULT = "chapter_date_sort_default"
+        const val KEY_FEED_REFRESH_ON_OPEN = "feed_refresh_on_open"
         const val KEY_FEED_UNREAD_ONLY = "feed_unread_only"
         const val KEY_COVER_PRELOAD = "cover_preload"
         const val KEY_COVER_REFRESH_ACTION = "cover_refresh_action"

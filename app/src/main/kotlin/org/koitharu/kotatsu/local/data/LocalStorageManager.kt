@@ -50,7 +50,7 @@ class LocalStorageManager @Inject constructor(
 	fun createHttpCache(): Cache {
 		val directory = File(context.externalCacheDir ?: context.cacheDir, "http")
 		directory.mkdirs()
-		val maxSize = calculateDiskCacheSize(directory)
+		val maxSize = context.cacheBudget(15) ?: calculateDiskCacheSize(directory)
 		return Cache(directory, maxSize)
 	}
 

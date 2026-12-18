@@ -7,13 +7,25 @@
         android:icon="@drawable/ic_heart_outline"
         android:orderInCategory="10"
         android:title="@string/add_to_favourites"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_edit_override"
+        android:orderInCategory="11"
+        android:icon="@drawable/ic_edit"
+        android:title="@string/edit"
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_share"
         android:icon="?actionModeShareDrawable"
         android:orderInCategory="15"
         android:title="@string/share"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_alternatives"
+        android:orderInCategory="50"
+        android:icon="@drawable/ic_compare_arrows"
+        android:title="@string/alternatives"
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_save"
         android:icon="@drawable/ic_download"
@@ -26,11 +38,6 @@
         android:orderInCategory="1000"
         android:title="@string/delete"
         android:visible="false"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_edit_override"
-        android:orderInCategory="40"
-        android:title="@string/edit"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_edit_synopsis"
@@ -46,16 +53,6 @@
         android:id="@+id/action_scrobbling"
         android:orderInCategory="50"
         android:title="@string/tracking"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_stats"
-        android:orderInCategory="50"
-        android:title="@string/statistics"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_replace_source"
-        android:orderInCategory="50"
-        android:title="@string/replace_source"
         app:showAsAction="never" />
     <item
         android:id="@id/action_recommendation_provider_match"
@@ -88,6 +85,11 @@
                 android:title="@string/find_similar"
                 app:showAsAction="never" />
             <item
+                android:id="@+id/action_stats"
+                android:orderInCategory="50"
+                android:title="@string/statistics"
+                app:showAsAction="never" />
+            <item
                 android:id="@+id/action_shortcut"
                 android:orderInCategory="50"
                 android:title="@string/create_shortcut"
@@ -106,6 +108,11 @@
                 android:title="@string/back"
                 app:showAsAction="never" />
             <item
+                android:id="@+id/action_replace_source"
+                android:orderInCategory="50"
+                android:title="@string/replace_source"
+                app:showAsAction="never" />
+            <item
                 android:id="@+id/action_browser"
                 android:orderInCategory="50"
                 android:title="@string/open_in_browser"
@@ -114,11 +121,6 @@
                 android:id="@+id/action_online"
                 android:orderInCategory="50"
                 android:title="@string/online_variant"
-                app:showAsAction="never" />
-            <item
-                android:id="@+id/action_alternatives"
-                android:orderInCategory="50"
-                android:title="@string/alternatives"
                 app:showAsAction="never" />
             <item
                 android:id="@+id/action_saved_metadata_only"

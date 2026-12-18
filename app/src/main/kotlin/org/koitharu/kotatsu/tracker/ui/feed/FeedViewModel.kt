@@ -138,6 +138,7 @@ class FeedViewModel @Inject constructor(
 
     /** Refresh the feed when it comes to the foreground, while avoiding repeated network checks. */
     fun updateIfNeeded() {
+        if (!settings.isFeedRefreshOnOpenEnabled) return
         val now = System.currentTimeMillis()
         val last = lastAutoUpdateTime.get()
         if (now - last >= AUTO_UPDATE_DEBOUNCE_MS) {

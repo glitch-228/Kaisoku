@@ -263,7 +263,7 @@ private fun createExploreContentFlow(
         else if (!recommendationEngine.settings.isSuggestionsEnabled) kotlinx.coroutines.flow.flowOf(RecommendationsItem(emptyList()))
         else suggestionRepository.observeDisplay(suggestionsCount).map { snapshot -> RecommendationsItem(snapshot.results.map { item ->
             MangaCompactListModel(item.manga, null, "", 0, item)
-        }, error = snapshot.error) }
+        }) }
     },
 	isGrid,
 	isRandomLoading,
@@ -274,11 +274,11 @@ private fun createExploreContentFlow(
         if (!recommendationEngine.settings.useLegacySuggestions && recommendationEngine.settings.isSuggestionsEnabled) {
             val index = content.indexOfFirst { it is RecommendationsItem }
             if (index >= 0) {
-                content[index] = (content[index] as RecommendationsItem).copy(mediaFilter = recommendationEngine.settings.recommendationMedia, error = recommendations.error)
+                content[index] = (content[index] as RecommendationsItem).copy(mediaFilter = recommendationEngine.settings.recommendationMedia)
                 content[index - 1] = ListHeader(R.string.recommendations_beta, R.string.more, R.id.nav_suggestions)
             } else {
                 content.add(1, ListHeader(R.string.recommendations_beta, R.string.more, R.id.nav_suggestions))
-                content.add(2, RecommendationsItem(emptyList(), recommendationEngine.settings.recommendationMedia, recommendations.error))
+                content.add(2, RecommendationsItem(emptyList(), recommendationEngine.settings.recommendationMedia))
             }
         }
         content

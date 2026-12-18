@@ -1,13 +1,16 @@
 package org.koitharu.kotatsu.favourites.ui.categories.select
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
@@ -76,7 +79,7 @@ class FavoriteDropdown : Fragment(), OnListItemClickListener<MangaCategoryItem> 
     }
 
     private fun show(target: View) {
-        val surface = view ?: return
+        val surface = view as? FavoritePopupLayout ?: return
         val frame = Rect()
         target.getWindowVisibleDisplayFrame(frame)
         val position = IntArray(2)
@@ -87,7 +90,8 @@ class FavoriteDropdown : Fragment(), OnListItemClickListener<MangaCategoryItem> 
         if (bounds == null) { close(); return }
         val windowLocation = IntArray(2)
         target.rootView.getLocationOnScreen(windowLocation)
-        val window = SlidingPopupWindow(surface, bounds.width(), bounds.height(), -bounds.height().toFloat(),
+        surface.availableHeight = bounds.height()
+        val window = SlidingPopupWindow(surface, bounds.width(), ViewGroup.LayoutParams.WRAP_CONTENT, -bounds.height().toFloat(),
             InterfaceMotion.duration(requireContext()), vertical = true).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             elevation = 8 * resources.displayMetrics.density
@@ -134,11 +138,25 @@ class FavoriteDropdown : Fragment(), OnListItemClickListener<MangaCategoryItem> 
     }
 }
 
+/** Measure actual rows (including wrapped labels), leaving the action footer outside the scroll area. */
+class FavoritePopupLayout(context: Context, attrs: AttributeSet?) : LinearLayout(context, attrs) {
+    var availableHeight: Int = Int.MAX_VALUE
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val limit = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            availableHeight
+        } else {
+            minOf(availableHeight, MeasureSpec.getSize(heightMeasureSpec))
+        }
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
+    }
+}
+
 internal fun favoritePopupBounds(frame: Rect, anchor: Rect, density: Float, rtl: Boolean): Rect? {
     val margin = (16 * density).toInt()
     if (frame.width() <= 2 * margin || anchor.top < frame.top || anchor.bottom > frame.bottom) return null
     val width = maxOf(anchor.width(), (300 * density).toInt()).coerceAtMost(frame.width() - 2 * margin)
-    val height = minOf((360 * density).toInt(), frame.bottom - margin - anchor.bottom)
+    val height = frame.bottom - anchor.bottom
     if (height < (96 * density).toInt()) return null
     val x = (if (rtl) anchor.right - width else anchor.left)
         .coerceIn(frame.left + margin, frame.right - margin - width)

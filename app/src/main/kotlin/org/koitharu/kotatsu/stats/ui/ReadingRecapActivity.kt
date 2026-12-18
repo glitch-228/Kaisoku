@@ -29,6 +29,7 @@ import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.databinding.ActivityReadingRecapBinding
 import org.koitharu.kotatsu.stats.domain.ReadingRecap
+import org.koitharu.kotatsu.stats.domain.milestone
 import java.io.File
 import java.text.DateFormatSymbols
 import java.util.Calendar
@@ -74,6 +75,27 @@ class ReadingRecapActivity : BaseActivity<ActivityReadingRecapBinding>() {
 
     private fun render(value: ReadingRecap) {
         card("${value.year} · ${getString(R.string.reading_recap)}", summary(value))
+        val preferences = getSharedPreferences("private_recap", MODE_PRIVATE)
+        val enabled = preferences.getBoolean("milestones", false)
+        viewBinding.cards.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            setText(R.string.reading_goals)
+            isChecked = enabled
+            setOnCheckedChangeListener { _, checked ->
+                preferences.edit().putBoolean("milestones", checked).apply()
+                viewBinding.cards.removeAllViews()
+                render(value)
+            }
+        })
+        if (enabled) {
+            val goals = listOf(
+                R.string.milestone_hours to (value.duration / 3_600_000).milestone(1),
+                R.string.milestone_pages to value.pages.milestone(100),
+                R.string.milestone_titles to value.titles.toLong().milestone(1),
+            )
+            card(getString(R.string.reading_goals), goals.joinToString("\n") { (label, goal) ->
+                getString(R.string.milestone_level, getString(label), goal.reached, goal.current, goal.next)
+            })
+        }
         if (value.titles == 0) card(getString(R.string.recap_empty), "")
         else {
             card(getString(R.string.recap_top_titles), value.topTitles.joinToString("\n\n") {

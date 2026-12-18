@@ -26,6 +26,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.trackerTimestamp
 import org.koitharu.kotatsu.scrobbling.common.domain.model.strings
 import org.koitharu.kotatsu.scrobbling.common.data.collectTrackerLibraryPages
 import org.koitharu.kotatsu.scrobbling.common.data.malLibraryPage
+import org.koitharu.kotatsu.scrobbling.common.data.malReadingStatus
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerStorage
 import org.koitharu.kotatsu.scrobbling.common.data.saveLinked
@@ -44,6 +45,7 @@ import java.security.SecureRandom
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 
 internal const val REDIRECT_URI = "kaisoku://mal-auth"
 private const val BASE_WEB_URL = "https://myanimelist.net"
@@ -79,16 +81,18 @@ class MALRepository @Inject constructor(
     override suspend fun authorize(code: String?) {
         if (code != null) storage.beginAuthorization()
         val authVersion = storage.sessionVersion
-        val body = FormBody.Builder()
-        if (code != null) {
-            body.add("client_id", clientId)
-            body.add("grant_type", "authorization_code")
-            body.add("code", code)
-            body.add("redirect_uri", REDIRECT_URI)
-            body.add("code_verifier", codeVerifier)
+        val body = if (code == null) {
+            malRefreshForm(clientId, storage.refreshToken)
+        } else {
+            FormBody.Builder().add("client_id", clientId)
+                .add("grant_type", "authorization_code")
+                .add("code", code)
+                .add("redirect_uri", REDIRECT_URI)
+                .add("code_verifier", codeVerifier)
+                .build()
         }
         val request = Request.Builder()
-            .post(body.build())
+            .post(body)
             .url("${BASE_WEB_URL}/v1/oauth2/token")
 
         val response = okHttp.trackerCall(request.build(), storage).parseJson()
@@ -207,7 +211,7 @@ class MALRepository @Inject constructor(
             .build()
         val request = Request.Builder()
             .url(url)
-            .put(body.build())
+            .patch(body.build())
             .build()
         val response = okHttp.trackerCall(request, storage).parseJson()
         saveRate(response, mangaId, scrobblerMangaId)
@@ -229,7 +233,7 @@ class MALRepository @Inject constructor(
             .build()
         val request = Request.Builder()
             .url(url)
-            .put(body.build())
+            .patch(body.build())
             .build()
         val response = okHttp.trackerCall(request, storage).parseJson()
         saveRate(response, mangaId, rateId.toLong())
@@ -240,7 +244,7 @@ class MALRepository @Inject constructor(
         val body = FormBody.Builder().apply { fields.forEach { (key, value) -> add(key, value.toString()) } }.build()
         val url = BASE_API_URL.toHttpUrl().newBuilder().addPathSegment("manga")
             .addPathSegment(rateId.toString()).addPathSegment("my_list_status").build()
-        val response = okHttp.trackerCall(Request.Builder().url(url).put(body).build(), storage).parseJson()
+        val response = okHttp.trackerCall(Request.Builder().url(url).patch(body).build(), storage).parseJson()
         saveRate(response, mangaId, rateId.toLong())
     }
 
@@ -252,11 +256,7 @@ class MALRepository @Inject constructor(
         comment: String?,
         setStartDate: Boolean,
     ) {
-        val body = FormBody.Builder()
-            .add("status", if (status == "rereading") "reading" else status.toString())
-            .add("is_rereading", (status == "rereading").toString())
-            .add("score", rating.toInt().toString())
-            .add("comments", comment.orEmpty())
+        val body = malRatingForm(rating, status, comment)
         if (setStartDate) {
             body.add("start_date", LocalDate.now().toString())
         }
@@ -267,7 +267,7 @@ class MALRepository @Inject constructor(
             .build()
         val request = Request.Builder()
             .url(url)
-            .put(body.build())
+            .patch(body.build())
             .build()
         val response = okHttp.trackerCall(request, storage).parseJson()
         saveRate(response, mangaId, rateId.toLong())
@@ -293,7 +293,7 @@ class MALRepository @Inject constructor(
             id = scrobblerMangaId.toInt(),
             mangaId = mangaId,
             targetId = scrobblerMangaId,
-            status = if (json.optBoolean("is_rereading")) "rereading" else json.getString("status"),
+            status = malStatus(json),
             chapter = json.getInt("num_chapters_read"),
             comment = json.getStringOrNull("comments"),
             rating = (json.getDouble("score").toFloat() / 10f).coerceIn(0f, 1f),
@@ -340,3 +340,24 @@ class MALRepository @Inject constructor(
         return Base64.encodeToString(codeVerifier, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
     }
 }
+
+internal fun malRefreshForm(clientId: String, refreshToken: String?): FormBody {
+    check(!refreshToken.isNullOrBlank()) { "Missing MAL refresh token" }
+    return FormBody.Builder()
+        .add("client_id", clientId)
+        .add("grant_type", "refresh_token")
+        .add("refresh_token", refreshToken)
+        .build()
+}
+
+internal fun malRatingForm(rating: Float, status: String?, comment: String?) = FormBody.Builder().apply {
+    if (status != null) {
+        org.koitharu.kotatsu.scrobbling.v2.LegacyStatusPatch.fields(ScrobblerService.MAL, status)
+            .forEach { (key, value) -> add(key, value.toString()) }
+    }
+    add("score", rating.roundToInt().coerceIn(0, 10).toString())
+    if (comment != null) add("comments", comment)
+}
+
+internal fun malStatus(json: JSONObject): String =
+    malReadingStatus(json.getString("status"), json.optBoolean("is_rereading"))

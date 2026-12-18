@@ -1412,7 +1412,7 @@
     <string name="upscale_threshold">Activation threshold</string>
     <string name="upscale_threshold_value">Apply above %1$s× enlargement</string>
     <string name="upscale_power_save">Processing is paused while battery saver is active.</string>
-    <string name="upscale_activation_help">Applies when the page is enlarged above the selected threshold. Strength 0 disables processing.</string>
+    <string name="upscale_activation_help">Applies when the page fits the screen width above the selected scale. Smoothing runs after sharpening and also works at strength 0.</string>
     <string name="community">Community</string>
     <string name="community_summary">Optional ratings, comments and source reliability</string>
     <string name="community_attribution_title">Community client attribution</string>

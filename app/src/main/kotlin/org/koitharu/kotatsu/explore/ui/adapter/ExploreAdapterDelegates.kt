@@ -94,10 +94,6 @@ fun exploreRecommendationItemAD(
         }
         binding.recommendationMessage.textAndVisible = if (item.mediaFilter != null && item.manga.isEmpty())
             context.getString(R.string.text_suggestion_holder) else null
-        binding.recommendationErrorDetails.isVisible = !item.error.isNullOrBlank()
-        binding.recommendationErrorDetails.setOnClickListener {
-            item.error?.let { org.koitharu.kotatsu.suggestions.local.showRecommendationErrorDetails(context, it) }
-        }
         binding.pager.isVisible = item.manga.isNotEmpty()
         binding.dots.isVisible = item.manga.isNotEmpty()
 	}

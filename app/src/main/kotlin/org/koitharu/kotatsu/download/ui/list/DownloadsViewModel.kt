@@ -232,6 +232,8 @@ class DownloadsViewModel @Inject constructor(
 			workState = state,
 			manga = manga,
 			error = DownloadState.getError(workData),
+            needsVerification = workData.getBoolean(DownloadState.DATA_CHALLENGE, false) &&
+                manga.publicUrl.startsWith("https://", ignoreCase = true),
 			isIndeterminate = DownloadState.isIndeterminate(workData),
 			isPaused = DownloadState.isPaused(workData),
 			max = DownloadState.getMax(workData),

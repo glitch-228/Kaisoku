@@ -32,6 +32,9 @@ internal suspend fun collectTrackerLibraryPages(fetch: suspend (page: Int, offse
     error("Tracker library has too many pages")
 }
 
+internal fun malReadingStatus(status: String, rereading: Boolean): String =
+    if (status == "reading" && rereading) "rereading" else status
+
 internal fun malLibraryPage(response: JSONObject): TrackerLibraryPage {
     val rows = response.getJSONArray("data")
     val entries = (0 until rows.length()).map { i ->
@@ -42,7 +45,7 @@ internal fun malLibraryPage(response: JSONObject): TrackerLibraryPage {
         val names = media.optJSONObject("alternative_titles")
         TrackerLibraryEntry(ScrobblerService.MAL, id, id.toInt(), media.getString("title"),
             media.optJSONObject("main_picture")?.getStringOrNull("large").orEmpty(), "https://myanimelist.net/manga/$id",
-            trackerStatus(ScrobblerService.MAL, entry.getString("status"), entry.optBoolean("is_rereading")),
+            trackerStatus(ScrobblerService.MAL, malReadingStatus(entry.getString("status"), entry.optBoolean("is_rereading"))),
             entry.getInt("num_chapters_read"), media.optInt("num_chapters").takeIf { it > 0 },
             entry.optDouble("score", 0.0).toFloat().coerceIn(0f, 10f), entry.getStringOrNull("comments"),
             trackerTimestamp(entry.getStringOrNull("updated_at")),

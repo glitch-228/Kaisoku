@@ -78,6 +78,7 @@ class AppearanceSettingsFragment :
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.pref_appearance)
+        findPreference<androidx.preference.Preference>("details_blur")?.isVisible = Build.VERSION.SDK_INT >= 31
         findPreference<TwoStatePreference>(AppSettings.KEY_BAR_BLUR)?.isEnabled = Build.VERSION.SDK_INT >= 33
         findPreference<TwoStatePreference>(AppSettings.KEY_TV_LAUNCHER)?.setOnPreferenceChangeListener { _, value ->
             try {

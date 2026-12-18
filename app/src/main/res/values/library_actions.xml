@@ -1,0 +1,41 @@
+<resources>
+    <string name="details_blur">Cover background blur</string>
+    <string name="details_brightness">Cover background brightness (%)</string>
+    <string name="random_favourite">Random favourite</string>
+    <string name="failed_sources">Sources that failed to respond</string>
+    <string name="retry_failed_sources">Retry failed sources</string>
+    <string name="library_disk_budget">Cache budget after restart</string>
+    <string name="library_cleanup_days">Clear caches when idle</string>
+    <string name="library_keep_covers">Keep covers during cleanup</string>
+    <string-array name="library_budgets"><item>Automatic</item><item>256 MiB</item><item>512 MiB</item><item>1 GiB</item><item>2 GiB</item></string-array>
+    <string-array name="library_intervals"><item>Off</item><item>Weekly</item><item>Every two weeks</item><item>Every 30 days</item></string-array>
+    <string-array name="library_budget_values"><item>0</item><item>256</item><item>512</item><item>1024</item><item>2048</item></string-array>
+    <string-array name="library_interval_values"><item>0</item><item>7</item><item>14</item><item>30</item></string-array>
+    <string-array name="bubble_zoom_labels" translatable="false"><item>100%</item><item>115%</item><item>125%</item></string-array>
+    <string-array name="bubble_zoom_values" translatable="false"><item>0</item><item>1</item><item>2</item></string-array>
+    <string name="guided_position" translatable="false">%1$s / %2$s</string>
+    <string name="guided_bubbles">Guided reading · Experimental</string>
+    <string name="guided_bubbles_summary">Step through speech bubbles on paged comics. Hold the counter to see the whole page.</string>
+    <string name="guided_next">Next bubble</string>
+    <string name="guided_previous">Previous bubble</string>
+    <string name="guided_overview">Show whole page</string>
+    <string name="bubble_zoom_size">Speech bubble magnification</string>
+    <string name="reader_adaptive_hz">Adaptive refresh rate</string>
+    <string name="reader_adaptive_hz_summary">Request a lower display rate on supported screens during slow scrolling and idle reading.</string>
+    <string name="enrich_web">Enrich search with web links</string>
+    <string name="enrich_web_summary">Send title searches to DuckDuckGo for links to enabled sources. Coverage is limited. Excludes incognito searches.</string>
+    <string name="enrich_baka">Enrich search with MangaBaka</string>
+    <string name="enrich_baka_summary">Send title searches to MangaBaka for alternate names and reading links. Excludes incognito searches.</string>
+    <string name="discovered_links">Web links · details unavailable</string>
+    <string name="discovered_providers">Extra matches from %1$s</string>
+    <string name="reading_goals">Private reading milestones</string>
+    <string name="milestone_pages">Pages</string>
+    <string name="milestone_hours">Hours</string>
+    <string name="milestone_titles">Titles</string>
+    <string name="milestone_level">%1$s · %2$d reached · %3$d of %4$d</string>
+    <string name="tracker_comparison">Compare saved tracker progress</string>
+    <string name="tracker_comparison_none">No linked titles for verified accounts</string>
+    <string name="tracker_comparison_error">Could not compare tracker progress. Check the connected accounts.</string>
+    <string name="feed_refresh_on_open">Check for new chapters when opening Feed</string>
+    <string name="feed_refresh_on_open_summary">Turn off to refresh by pulling down. Scheduled checks are unchanged.</string>
+</resources>

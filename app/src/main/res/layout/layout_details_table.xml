@@ -35,6 +35,16 @@
             app:tint="?attr/colorPrimary"
             android:visibility="gone" />
         <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/refined_alternatives"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/alternatives"
+            app:srcCompat="@drawable/ic_compare_arrows"
+            app:tint="?attr/colorPrimary"
+            android:visibility="gone" />
+        <androidx.appcompat.widget.AppCompatImageButton
             android:id="@+id/details_expand_actions"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -494,16 +504,6 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/refined_statistics"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/statistics"
-            android:gravity="center"
-            android:singleLine="false"
-            android:visibility="gone"
-            style="@style/Widget.Kaisoku.Refined.Button.Text" />
     </LinearLayout>
     <androidx.constraintlayout.widget.Barrier
         android:id="@+id/details_metadata_bottom"

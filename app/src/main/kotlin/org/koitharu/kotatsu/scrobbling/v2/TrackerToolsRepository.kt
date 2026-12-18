@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
@@ -33,6 +34,7 @@ class TrackerToolsRepository @Inject constructor(
     private val favorites: FavouritesRepository,
     private val legacy: ScrobblerRepositoryMap,
     private val links: TrackerLinkRepository,
+    private val settings: org.koitharu.kotatsu.core.prefs.AppSettings,
     private val sources: org.koitharu.kotatsu.explore.data.MangaSourcesRepository,
 ) : IncomingProgressAccess {
     private val prefs = context.getSharedPreferences("tracker_tools", Context.MODE_PRIVATE)
@@ -204,6 +206,33 @@ class TrackerToolsRepository @Inject constructor(
     internal suspend fun localFavorites(): List<Manga> = favorites.getAllManga()
 
     internal suspend fun localManga(id: Long): Manga? = data.findMangaById(id, withChapters = false)
+
+    internal suspend fun overview(after: Long): Pair<List<String>, Long?> = withContext(Dispatchers.IO) {
+        val accounts = incomingConnections()
+        val byTitle = sortedMapOf<Long, MutableList<String>>()
+        for (connection in accounts) {
+            checkConnection(connection)
+            val key = connection.owner.provider
+            val service = ScrobblerService.entries.firstOrNull { it.name == key }
+            val label = service?.let { context.getString(it.titleResId) } ?: key.replace('_', ' ')
+            val rows = db.getTrackerLinkV2Dao().overview(key, connection.owner.accountId, service?.id,
+                service?.let { legacyAccountId(connection) }, after)
+            for (row in rows) {
+                val progress = listOfNotNull(label, row.status, row.progress?.let { "#$it" }, row.unit,
+                    row.volume?.let { "Vol. $it" })
+                byTitle.getOrPut(row.mangaId) { mutableListOf() }.add(progress.joinToString(" · "))
+            }
+        }
+        val ids = byTitle.keys.take(50)
+        val titles = db.getMangaDao().findAll(ids.toLongArray()).associateBy { it.manga.id }
+        val cards = ids.mapNotNull { id ->
+            val manga = titles[id]?.toManga()?.takeIf { settings.sourceContentPolicy.allows(it) }
+                ?: return@mapNotNull null
+            manga.title + "\n" + byTitle.getValue(id).joinToString("\n")
+        }
+        accounts.forEach(::checkConnection)
+        cards to ids.lastOrNull()?.takeIf { byTitle.size > 50 }
+    }
 
     internal suspend fun incomingLinkedTitles(connection: TrackerConnection): List<Manga> {
         checkConnection(connection)

@@ -43,6 +43,10 @@ data class DownloadState(
 		.putLong(DATA_ETA, eta)
 		.putBoolean(DATA_STUCK, isStuck)
 		.putLong(DATA_TIMESTAMP, timestamp)
+        // Persist only the challenge type. Never persist request headers or challenge URLs.
+        .putBoolean(DATA_CHALLENGE, generateSequence(error) { it.cause }.take(8).any {
+            it is org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
+        })
 		.putString(DATA_ERROR, errorMessage)
 		.putInt(DATA_CHAPTERS, downloadedChapters)
 		.putBoolean(DATA_INDETERMINATE, isIndeterminate)
@@ -58,6 +62,7 @@ data class DownloadState(
 		private const val DATA_ETA = "eta"
 		private const val DATA_STUCK = "stuck"
 		const val DATA_TIMESTAMP = "timestamp"
+        const val DATA_CHALLENGE = "needs_verification"
 		private const val DATA_ERROR = "error"
 		private const val DATA_INDETERMINATE = "indeterminate"
 		private const val DATA_PAUSED = "paused"

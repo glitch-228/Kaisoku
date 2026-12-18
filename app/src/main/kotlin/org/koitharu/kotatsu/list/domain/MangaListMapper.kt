@@ -66,6 +66,16 @@ class MangaListMapper @Inject constructor(
     }
 
 
+    internal suspend fun libraryModels(
+        manga: List<Manga>, mode: ListMode, @Flags flags: Int = DEFAULTS,
+    ): List<MangaListModel> {
+        if (manga.size <= LIBRARY_BLOCK) return toListModelList(manga, mode, flags)
+        // Keep real titles, covers, overrides and identities available for selection, search,
+        // fast scrolling and accessibility. Do not query progress for every book in the library.
+        val overrides = dataRepository.getOverrides()
+        return manga.map { toListModelImpl(it, mode, overrides[it.id], EmptyBadges) }
+    }
+
 	suspend fun toListModelList(
 		manga: Collection<Manga>,
 		mode: ListMode,

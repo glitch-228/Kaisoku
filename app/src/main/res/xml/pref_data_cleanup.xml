@@ -17,6 +17,14 @@
 		android:summary="@string/loading_"
 		android:title="@string/clear_updates_feed" />
 
+    <ListPreference android:key="library_disk_budget" android:defaultValue="0"
+        android:title="@string/library_disk_budget" android:entries="@array/library_budgets"
+        android:entryValues="@array/library_budget_values" app:useSimpleSummaryProvider="true" />
+    <ListPreference android:key="library_cleanup_days" android:defaultValue="0"
+        android:title="@string/library_cleanup_days" android:entries="@array/library_intervals"
+        android:entryValues="@array/library_interval_values" app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat android:key="library_keep_covers" android:defaultValue="true"
+        android:title="@string/library_keep_covers" />
 	<Preference
 		android:key="thumbs_cache_clear"
 		android:persistent="false"

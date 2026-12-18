@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
@@ -40,13 +39,12 @@ import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import kotlinx.coroutines.flow.SharedFlow
 
-private const val PAGE_SIZE = 16
+
 private const val CONTENT_STOP_TIMEOUT_MS = 5000L
 
 @HiltViewModel
@@ -66,8 +64,8 @@ class FavouritesListViewModel @Inject constructor(
     val arrangement = org.koitharu.kotatsu.core.util.ext.MutableEventFlow<List<Manga>>()
 	private val quickFilter = quickFilterFactory.create(categoryId)
 	private val refreshTrigger = MutableStateFlow(Any())
-	private val limit = MutableStateFlow(PAGE_SIZE)
-	private val isPaginationReady = AtomicBoolean(false)
+    override val libraryMapper get() = mangaListMapper
+    override val omitFavoriteBadge get() = true
 
 	override val listMode = settings.observeAsFlow(AppSettings.KEY_LIST_MODE_FAVORITES) { favoritesListMode }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.favoritesListMode)
@@ -88,10 +86,8 @@ class FavouritesListViewModel @Inject constructor(
 		// Filters are read at map time rather than combined in: observeFavorites() already re-queries on
 		// every filter change, so a second input on the same flow would render the chips one frame ahead
 		// of their results.
-		list.mapList(mode, quickFilter.appliedOptions.value)
-	}.distinctUntilChanged().onEach {
-		isPaginationReady.set(true)
-	}.catch {
+		list.mapList(mode, quickFilter.appliedOptions.value).also { libraryRevision.value++ }
+	}.distinctUntilChanged().catch {
 		emit(listOf(it.toErrorState(canRetry = false)))
 	}.stateIn(
 		viewModelScope + Dispatchers.Default,
@@ -121,7 +117,6 @@ class FavouritesListViewModel @Inject constructor(
     suspend fun filterPanelOptions() = quickFilter.panelOptions()
     fun selectedFilters(): Set<ListFilterOption> = quickFilter.appliedOptions.value
     fun applyFilters(options: Collection<ListFilterOption>) {
-        limit.value = PAGE_SIZE
         quickFilter.replaceOptions(options)
     }
 
@@ -157,6 +152,19 @@ class FavouritesListViewModel @Inject constructor(
 	}
 
     private val settingsForFavorites = settings
+    private val dataRepository = mangaDataRepository
+    private var previousPick: Long? = null
+
+    suspend fun pickRandom(): Manga? {
+        val filters = quickFilter.appliedOptions.combineWithSettings().first()
+        val id = repository.randomId(categoryId, filters, previousPick) ?: return null
+        val manga = dataRepository.findMangaById(id, withChapters = false) ?: return null
+        if (!settingsForFavorites.sourceContentPolicy.allows(manga) ||
+            filters != quickFilter.appliedOptions.combineWithSettings().first()) return null
+        previousPick = id
+        return manga
+    }
+
 
     fun arrangeFavorites() = launchJob(Dispatchers.Default) {
         val filters = if (settingsForFavorites.isNsfwContentDisabled) setOf(ListFilterOption.SFW) else emptySet()
@@ -169,12 +177,6 @@ class FavouritesListViewModel @Inject constructor(
         else repository.setCategoryOrder(categoryId, ListSortOrder.MANUAL)
     }
 
-	fun requestMoreItems() {
-		if (isPaginationReady.compareAndSet(true, false)) {
-			limit.value += PAGE_SIZE
-		}
-	}
-
 	private suspend fun List<Manga>.mapList(mode: ListMode, filters: Set<ListFilterOption>): List<ListModel> {
 		if (isEmpty()) {
 			return if (filters.isEmpty()) {
@@ -185,24 +187,16 @@ class FavouritesListViewModel @Inject constructor(
 		}
 		val result = ArrayList<ListModel>(size + 1)
 		quickFilter.filterItem(filters)?.let(result::add)
-		mangaListMapper.toListModelList(result, this, mode, MangaListMapper.NO_FAVORITE)
+		result.addAll(mangaListMapper.libraryModels(this, mode, MangaListMapper.NO_FAVORITE))
 		return result
 	}
 
-	private fun observeFavorites() = if (categoryId == NO_ID) {
-		combine(
-			sortOrder.filterNotNull(),
-			quickFilter.appliedOptions.combineWithSettings(),
-			limit,
-		) { order, filters, limit ->
-			isPaginationReady.set(false)
-			repository.observeAll(order, filters, limit)
-		}.flattenLatest()
-	} else {
-		combine(quickFilter.appliedOptions.combineWithSettings(), limit) { filters, limit ->
-			repository.observeAll(categoryId, filters, limit)
-		}.flattenLatest()
-	}
+	private fun observeFavorites() = combine(
+        sortOrder.filterNotNull(), quickFilter.appliedOptions.combineWithSettings(),
+    ) { order, filters ->
+        if (categoryId == NO_ID) repository.observeAll(order, filters, Int.MAX_VALUE)
+        else repository.observeAll(categoryId, order, filters, Int.MAX_VALUE)
+    }.flattenLatest()
 
 	private fun getEmptyState(hasFilters: Boolean) = if (hasFilters) {
 		EmptyState(
