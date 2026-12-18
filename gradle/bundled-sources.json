@@ -1,15 +1,15 @@
 {
-  "parserCommit": "cf930c42d2e8dfc8911dd431677f7a6c498f281a",
+  "parserCommit": "d4f6610519c7b93e96dc630da945d696ff3f1491",
   "contract": "kaisoku-module-v2:27f92cb5b540446b6a661f2762118b7cd2e486bea76b508314b78488682b4cc5",
   "modules": {
     "sources": {
-      "version": 2026120501,
-      "payloadSha256": "35a1bb3b6ebbbbde73f2320cf89738df56851668bb4b94c11e27e5cd2d462d24"
+      "version": 2026121304,
+      "payloadSha256": "3213336f00278e57e7cd3655dd21823eed299dcb2c16f1496af13b325e25d011"
     },
     "protection": {
-      "version": 2026120501,
-      "payloadSha256": "3ddda7f6b9800d17429535aacebae282857fa6169dc79a73cd964c509eb0c9c0"
+      "version": 2026121304,
+      "payloadSha256": "35dc22c715bb549d08258635acd9b51e5015a684f3c14dce1e4d89ca175aaf11"
     }
   },
-  "feedParserCommit": "62ab59785ad6c4ff4b44ed9bf9a8ec6d72560e5c"
+  "feedParserCommit": "d4f6610519c7b93e96dc630da945d696ff3f1491"
 }
