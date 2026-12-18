@@ -1,0 +1,10 @@
+- Share your yearly reading recap from Statistics.
+- Hold a speech bubble to zoom in when enabled in Reader settings.
+- Export PDFs with selectable text to EPUB.
+- Improved novel formatting and speech controls.
+- Fixed repeated loading in short chapters.
+- Added project announcements under About.
+- Added Hatsu, NovelPing and ChikariNovels.
+- Restored Toonkotsu and fixed search, covers and chapter loading across several sources.
+
+Relink saved Toonkotsu titles manually from the new catalogue.
