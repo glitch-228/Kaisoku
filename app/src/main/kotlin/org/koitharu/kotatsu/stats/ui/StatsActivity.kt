@@ -155,6 +155,10 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 
 	override fun onOptionsItemSelected(item: MenuItem): Boolean {
 		return when (item.itemId) {
+            R.id.action_recap -> {
+                startActivity(android.content.Intent(this, ReadingRecapActivity::class.java))
+                true
+            }
 			R.id.action_clear -> {
 				showClearConfirmDialog()
 				true

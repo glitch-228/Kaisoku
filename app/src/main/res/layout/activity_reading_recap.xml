@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <com.google.android.material.appbar.MaterialToolbar android:id="@id/toolbar"
+        android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+        android:title="@string/reading_recap" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/button_year"
+            style="?attr/materialButtonOutlinedStyle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" app:icon="@drawable/ic_history" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/button_share"
+            style="?attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="12dp" android:text="@string/share" app:icon="?attr/actionModeShareDrawable" />
+    </LinearLayout>
+    <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:indeterminate="true" />
+    <androidx.core.widget.NestedScrollView android:id="@+id/scroll"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipToPadding="false">
+        <LinearLayout android:id="@+id/cards" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:padding="16dp" android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

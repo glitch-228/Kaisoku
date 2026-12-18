@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_bubble_zoom">Hold to zoom speech bubbles</string>
+    <string name="speech_bubble_zoom_summary">Temporarily enlarge a bubble by holding an area without a configured hold action. Release to close. Your page position stays unchanged.</string>
+    <item type="id" name="action_mark_read" />
+    <string name="project_announcements">Project news</string>
+    <string name="announcements_read">Read project news</string>
+    <string name="announcements_setting_summary">Read cached announcements and check for news when this page opens. Uses the update Wi-Fi setting.</string>
+    <string name="announcements_mark_read">Mark all as read</string>
+    <string name="announcements_unread">Unread</string>
+    <string name="announcements_disabled">Project news is turned off.</string>
+    <string name="announcements_empty">No project news yet.</string>
+    <string name="pdf_export_epub">Export as EPUB</string>
+    <string name="pdf_export_preparing">Preparing EPUB…</string>
+    <string name="pdf_export_text_unavailable">Text export needs Android 15, or Android 12–14 with the updated system PDF reader.</string>
+    <string name="reading_recap">Year in reading</string>
+    <string name="recap_summary">%1$d titles · %2$d pages · %3$d hours</string>
+    <string name="recap_top_titles">Your most-read titles</string>
+    <string name="recap_months">Reading through the year</string>
+    <string name="recap_private_note">Hidden and adult titles are excluded. Only recorded reading sessions are included.</string>
+    <string name="recap_title_time">%1$s · %2$d minutes</string>
+    <string name="recap_month_time">%1$s · %2$d hours</string>
+    <string name="recap_empty">No recorded reading in this year.</string>
+</resources>

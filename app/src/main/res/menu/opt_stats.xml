@@ -4,6 +4,11 @@
 	xmlns:app="http://schemas.android.com/apk/res-auto">
 
 	<item
+		android:id="@+id/action_recap"
+		android:title="@string/reading_recap"
+		app:showAsAction="ifRoom" />
+
+	<item
 		android:id="@+id/action_clear"
 		android:title="@string/clear_stats"
 		android:titleCondensed="@string/clear"

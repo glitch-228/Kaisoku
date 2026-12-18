@@ -18,6 +18,9 @@
 
 -keep class org.koitharu.kotatsu.settings.NotificationSettingsLegacyFragment
 -keep class org.koitharu.kotatsu.settings.about.changelog.ChangelogFragment
+-keep class org.koitharu.kotatsu.settings.about.announcements.AnnouncementsFragment {
+    public <init>();
+}
 # Preference destinations are loaded by class name, including nested XML entries
 # that AAPT does not always include in its generated rules.
 -keep,allowoptimization class * extends org.koitharu.kotatsu.core.ui.BasePreferenceFragment {

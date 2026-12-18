@@ -396,6 +396,8 @@
 		<activity
 			android:name="org.koitharu.kotatsu.stats.ui.StatsActivity"
 			android:label="@string/reading_stats" />
+        <activity android:name="org.koitharu.kotatsu.stats.ui.ReadingRecapActivity"
+            android:exported="false" android:label="@string/reading_recap" />
 		<activity
 			android:name="org.koitharu.kotatsu.alternatives.ui.AlternativesActivity"
 			android:label="@string/alternatives" />
@@ -1637,6 +1639,10 @@
 				<data android:host="zenithscans.com" />
 				<data android:host="mangaworld.ac" />
 				<data android:host="mangaworldadult.net" />
+				<data android:host="mangaworld.me" />
+				<data android:host="www.mangaworld.me" />
+				<data android:host="mangaworldadult.org" />
+				<data android:host="www.mangaworldadult.org" />
 				<data android:host="onma.me" />
 				<data android:host="bananascans.com" />
 				<data android:host="readcomicsonline.ru" />

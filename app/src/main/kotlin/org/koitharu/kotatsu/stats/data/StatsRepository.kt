@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.koitharu.kotatsu.stats.domain.RecapAccumulator
+import org.koitharu.kotatsu.stats.domain.ReadingRecap
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -21,6 +25,26 @@ class StatsRepository @Inject constructor(
 	private val settings: AppSettings,
 	private val db: MangaDatabase,
 ) {
+
+    suspend fun getReadingRecap(year: Int): ReadingRecap {
+        // Bounded read batches must not hold Room's write transaction for the whole library.
+        val accumulator = RecapAccumulator(year)
+        var afterManga = Long.MIN_VALUE
+        var afterTime = Long.MIN_VALUE
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val rows = db.getStatsDao().recapSessions(accumulator.boundaries.first(), accumulator.boundaries.last(),
+                afterManga, afterTime)
+            if (rows.isEmpty()) break
+            rows.forEach { accumulator.add(it.mangaId, it.title, it.startedAt, it.duration, it.pages) }
+            val last = rows.last()
+            afterManga = last.mangaId
+            afterTime = last.startedAt
+        }
+        return accumulator.finish()
+    }
+
+    suspend fun firstRecordedSession(): Long? = db.getStatsDao().firstRecordedSession()
 
 	suspend fun getReadingStats(
 		period: StatsPeriod,

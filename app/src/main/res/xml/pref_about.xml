@@ -29,6 +29,12 @@
 		android:summary="@string/changelog_summary"
 		android:title="@string/changelog" />
 
+    <SwitchPreferenceCompat android:key="announcements_enabled" android:defaultValue="true"
+        android:title="@string/project_announcements" android:summary="@string/announcements_setting_summary" />
+    <Preference android:key="project_announcements" android:persistent="false"
+        android:title="@string/announcements_read"
+        android:fragment="org.koitharu.kotatsu.settings.about.announcements.AnnouncementsFragment" />
+
 	<Preference
 		android:key="about_help"
 		android:persistent="false"

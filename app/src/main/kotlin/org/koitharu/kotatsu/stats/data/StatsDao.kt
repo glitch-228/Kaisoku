@@ -18,6 +18,31 @@ import kotlin.collections.forEach
 @Dao
 abstract class StatsDao {
 
+    // Keyset pagination bounds memory without rescanning an ever-growing OFFSET. Hidden/adult titles
+    // and deleted history are excluded before their data can enter either the recap or its share card.
+    @Query("""
+        SELECT s.manga_id, m.title, s.started_at, s.duration, s.pages
+        FROM stats s JOIN manga m ON m.manga_id = s.manga_id
+        JOIN history h ON h.manga_id = s.manga_id
+        WHERE h.deleted_at = 0 AND m.nsfw = 0 AND COALESCE(m.content_rating, '') != 'ADULT'
+          AND s.started_at < :until AND s.duration >= 0
+          AND (s.started_at >= :since OR s.duration > :since - s.started_at)
+          AND (s.manga_id > :afterManga OR (s.manga_id = :afterManga AND s.started_at > :afterTime))
+          AND NOT EXISTS (SELECT 1 FROM favourites f JOIN favourite_categories c ON c.category_id = f.category_id
+              WHERE f.manga_id = s.manga_id AND f.deleted_at = 0 AND c.deleted_at = 0 AND c.show_in_lib = 0)
+        ORDER BY s.manga_id, s.started_at LIMIT 500
+    """)
+    abstract suspend fun recapSessions(since: Long, until: Long, afterManga: Long, afterTime: Long): List<RecapSession>
+
+    @Query("""
+        SELECT MIN(s.started_at) FROM stats s JOIN manga m ON m.manga_id = s.manga_id
+        JOIN history h ON h.manga_id = s.manga_id WHERE h.deleted_at = 0 AND m.nsfw = 0
+          AND COALESCE(m.content_rating, '') != 'ADULT'
+          AND NOT EXISTS (SELECT 1 FROM favourites f JOIN favourite_categories c ON c.category_id = f.category_id
+              WHERE f.manga_id = s.manga_id AND f.deleted_at = 0 AND c.deleted_at = 0 AND c.show_in_lib = 0)
+    """)
+    abstract suspend fun firstRecordedSession(): Long?
+
 	@Query("SELECT * FROM stats WHERE manga_id = :mangaId ORDER BY started_at")
 	abstract suspend fun findAll(mangaId: Long): List<StatsEntity>
 
