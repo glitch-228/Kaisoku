@@ -1,0 +1,8 @@
+- Collapse reader controls and hold to boost auto-scroll.
+- Start reading novels aloud from a selected sentence.
+- Save four voice presets per language.
+- Fixed the floating navigation background.
+- Updated the themed launcher icon.
+- Added QToon, Pixiv, Asmodeus Scans, MangaTuk, PlatinumLilyScan, UchuujinMangas and YuriOnAir.
+- Relink older LumosKomik titles with Replace source.
+- Updated AnimeSama, MangaHub, MangaDot, Submanhwa and other sources.

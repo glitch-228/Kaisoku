@@ -190,8 +190,8 @@ android {
 		applicationId 'io.github.glitch228.kaisoku'
 		minSdk = 26
 		targetSdk = 36
-		versionCode = 2101
-		versionName = '9.8.8-beta2'
+		versionCode = 2102
+		versionName = '9.8.8-beta3'
         buildConfigField 'String', 'BUNDLED_SOURCE_CONTRACT', groovy.json.JsonOutput.toJson(bundledSources.contract)
         ['sources', 'protection'].each { role ->
             def baseline = bundledSources.modules[role]
