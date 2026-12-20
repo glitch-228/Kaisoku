@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +22,7 @@ import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.databinding.FragmentAnilistLibraryBinding
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.size.DynamicItemSizeResolver
+import org.koitharu.kotatsu.main.ui.owners.listBottomInset
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.trackerStatus
 import org.koitharu.kotatsu.search.domain.SearchKind
@@ -157,5 +159,10 @@ class AniListLibraryFragment : BaseFragment<FragmentAnilistLibraryBinding>(), Tr
         showTrackerSearchCard(requireActivity(), card, viewModel.filter.value.sources)
     }
     override fun onResume() { super.onResume(); viewModel.refreshIfStale() }
-    override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat) = insets
+    override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
+        val systemBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+        val spacing = resources.getDimensionPixelSize(R.dimen.list_spacing_large)
+        viewBinding?.recyclerView?.updatePadding(bottom = spacing + listBottomInset(systemBottom))
+        return insets
+    }
 }

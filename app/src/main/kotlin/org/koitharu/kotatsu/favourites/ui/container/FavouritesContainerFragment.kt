@@ -9,6 +9,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.view.ActionMode
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -35,6 +36,7 @@ import org.koitharu.kotatsu.core.util.ext.setTextAndVisible
 import org.koitharu.kotatsu.databinding.FragmentFavouritesContainerBinding
 import org.koitharu.kotatsu.databinding.ItemEmptyStateBinding
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment
+import org.koitharu.kotatsu.main.ui.owners.listBottomInset
 
 @AndroidEntryPoint
 class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBinding>(),
@@ -137,7 +139,12 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
         super.onDestroyView()
     }
 
-    override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat = insets
+    override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
+        val systemBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+        val spacing = resources.getDimensionPixelSize(R.dimen.list_spacing_large)
+        viewBinding?.overview?.updatePadding(bottom = spacing + listBottomInset(systemBottom))
+        return insets
+    }
 
     override fun onActionModeStarted(mode: ActionMode) {
         overviewBack.isEnabled = false

@@ -38,6 +38,7 @@ import org.koitharu.kotatsu.list.ui.adapter.ListStateHolderListener
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
+import org.koitharu.kotatsu.main.ui.owners.listBottomInset
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.reader.ui.PageSaveHelper
 import javax.inject.Inject
@@ -118,7 +119,7 @@ class AllBookmarksFragment :
 			barsInsets.left + basePadding,
 			barsInsets.top + basePadding,
 			barsInsets.right + basePadding,
-			barsInsets.bottom + basePadding,
+			listBottomInset(barsInsets.bottom) + basePadding,
 		)
 		return insets.consumeAllSystemBarsInsets()
 	}

@@ -36,6 +36,7 @@ import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.StaticItemSizeResolver
+import org.koitharu.kotatsu.main.ui.owners.listBottomInset
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.tracker.ui.feed.adapter.FeedAdapter
@@ -100,7 +101,7 @@ class FeedFragment :
 			left = barsInsets.left,
 			top = paddingVertical,
 			right = barsInsets.right,
-			bottom = barsInsets.bottom + paddingVertical,
+			bottom = listBottomInset(barsInsets.bottom) + paddingVertical,
 		)
 		return insets.consumeAll(typeMask)
 	}

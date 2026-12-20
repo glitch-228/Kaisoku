@@ -127,6 +127,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
     override val bottomNav: SlidingBottomNavigationView?
         get() = viewBinding.bottomNav
 
+    override var floatingNavInset: Int = 0
+        private set
+
     override val listCheckpointButton: View?
         get() = viewBinding.buttonCheckpoint.root
 
@@ -332,7 +335,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
             topMargin = barsInsets.top
             bottomMargin = barsInsets.bottom
         }
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
         updateCheckpointMargin(barsInsets.bottom)
         return insets.consume(v, typeMask, start = viewBinding.navRail != null).also {
             handleSearchSuggestionsInsets(it)
@@ -351,7 +354,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         oldBottom: Int
     ) {
         if (top != oldTop || bottom != oldBottom) {
-            updateContainerBottomMargin()
+            updateBottomNavSpace()
             updateCheckpointMargin()
         }
     }
@@ -377,7 +380,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         adjustFabVisibility()
         bottomNav?.hide()
         (viewBinding.layoutSearch ?: viewBinding.searchBar).isInvisible = true
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
     }
 
     override fun onSupportActionModeFinished(mode: ActionMode) {
@@ -385,7 +388,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         adjustFabVisibility()
         bottomNav?.show()
         (viewBinding.layoutSearch ?: viewBinding.searchBar).isInvisible = false
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
     }
 
     private fun onOpenReader(manga: Manga) {
@@ -475,7 +478,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         }
         adjustFabVisibility(isSearchOpened = isOpened)
         bottomNav?.showOrHide(!isOpened)
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
     }
 
     private fun requestNotificationsPermission() {
@@ -571,7 +574,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
                 view.layoutParams = lp
             }
         }
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
     }
 
     private fun setNavbarStyle(style: BottomNavStyle) {
@@ -586,19 +589,28 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
         // The insets listener lives on the activity root, and it is what turns the style into the
         // bar's padding/margins, so the style change has to go through a fresh insets pass.
         ViewCompat.requestApplyInsets(viewBinding.root)
-        updateContainerBottomMargin()
+        updateBottomNavSpace()
     }
 
-    private fun updateContainerBottomMargin() {
+    private fun updateBottomNavSpace() {
         val bottomNavBar = viewBinding.bottomNav ?: return
-        val bottomNavSize = bottomNavBar.height +
-            ((bottomNavBar.layoutParams as? MarginLayoutParams)?.bottomMargin ?: 0)
-        val newMargin = if (bottomNavBar.isPinned && bottomNavBar.isShownOrShowing) bottomNavSize else 0
+        val space = bottomNavSpace(
+            pinned = bottomNavBar.isPinned,
+            shown = bottomNavBar.isShownOrShowing,
+            floating = bottomNavBar.isFloating,
+            height = bottomNavBar.height,
+            bottomMargin = (bottomNavBar.layoutParams as MarginLayoutParams).bottomMargin,
+        )
         with(viewBinding.container) {
             val params = layoutParams as MarginLayoutParams
-            if (params.bottomMargin != newMargin) {
-                params.bottomMargin = newMargin
+            if (params.bottomMargin != space.containerMargin) {
+                params.bottomMargin = space.containerMargin
                 layoutParams = params
+            }
+            // Let lists draw under the pill, but keep the last row reachable above it.
+            if (floatingNavInset != space.listInset) {
+                floatingNavInset = space.listInset
+                ViewCompat.requestApplyInsets(this)
             }
         }
     }

@@ -55,6 +55,7 @@ import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.DynamicItemSizeResolver
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.main.ui.owners.ListCheckpointOwner
+import org.koitharu.kotatsu.main.ui.owners.listBottomInset
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.search.ui.MangaListActivity
@@ -174,7 +175,7 @@ abstract class MangaListFragment :
             left = barsInsets.left + basePadding,
             top = basePadding,
             right = barsInsets.right + basePadding,
-            bottom = barsInsets.bottom + basePadding,
+            bottom = listBottomInset(barsInsets.bottom) + basePadding,
         )
         return insets.consumeAll(typeMask)
     }
