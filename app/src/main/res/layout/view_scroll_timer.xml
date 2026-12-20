@@ -66,6 +66,8 @@
 		android:layout_marginEnd="@dimen/margin_normal"
 		android:contentDescription="@string/speed"
 		android:labelFor="@id/switch_scroll_timer"
+		android:stepSize="0.01"
+		app:tickVisible="true"
 		android:valueFrom="0.0"
 		android:valueTo="1.0"
 		app:labelBehavior="floating"

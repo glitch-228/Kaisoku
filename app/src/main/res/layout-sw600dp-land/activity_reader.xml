@@ -76,7 +76,7 @@
 
 			<org.koitharu.kotatsu.reader.ui.ReaderActionsView
 				android:id="@+id/actionsView"
-				android:layout_width="400dp"
+				android:layout_width="@dimen/reader_actions_tablet_width"
 				android:layout_height="wrap_content"
 				android:layout_gravity="center_vertical|end" />
 

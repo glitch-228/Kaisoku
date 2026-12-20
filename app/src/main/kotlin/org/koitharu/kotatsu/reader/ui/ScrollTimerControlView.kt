@@ -25,7 +25,7 @@ import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.parentView
 import org.koitharu.kotatsu.databinding.ViewScrollTimerBinding
-import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -34,7 +34,9 @@ class ScrollTimerControlView @JvmOverloads constructor(
 	context: Context,
 	attrs: AttributeSet? = null
 ) : ConstraintLayout(context, attrs), CompoundButton.OnCheckedChangeListener, Slider.OnChangeListener,
-	View.OnClickListener, LabelFormatter {
+	View.OnClickListener, LabelFormatter, Slider.OnSliderTouchListener {
+
+	private var dragging: Slider? = null
 
 	@Inject
 	lateinit var settings: AppSettings
@@ -50,10 +52,12 @@ class ScrollTimerControlView @JvmOverloads constructor(
 	init {
 		binding.switchScrollTimer.setOnCheckedChangeListener(this)
 		binding.sliderTimer.addOnChangeListener(this)
+		binding.sliderTimer.addOnSliderTouchListener(this)
 		binding.buttonFab.setOnClickListener(this)
 		binding.sliderTimer.setLabelFormatter(this)
 		binding.switchHoldBoost.setOnCheckedChangeListener(this)
 		binding.sliderBoost.addOnChangeListener(this)
+		binding.sliderBoost.addOnSliderTouchListener(this)
 		// The boost slider value is already the multiplier, so label it directly (e.g. "x2.0").
 		binding.sliderBoost.setLabelFormatter { value -> labelPattern.format(value) }
 		binding.buttonClose.setOnClickListener(this)
@@ -73,8 +77,8 @@ class ScrollTimerControlView @JvmOverloads constructor(
 			key = AppSettings.KEY_READER_AUTOSCROLL_SPEED,
 			valueProducer = { readerAutoscrollSpeed },
 		).observe(lifecycleOwner) {
-			if (abs(it - binding.sliderTimer.value) > 0.0001) {
-				binding.sliderTimer.value = it.coerceIn(
+			if (dragging !== binding.sliderTimer && abs(it - binding.sliderTimer.value) > 0.0001) {
+				binding.sliderTimer.value = ((it * 100).roundToInt() / 100f).coerceIn(
 					binding.sliderTimer.valueFrom,
 					binding.sliderTimer.valueTo,
 				)
@@ -102,7 +106,7 @@ class ScrollTimerControlView @JvmOverloads constructor(
 			key = AppSettings.KEY_READER_AUTOSCROLL_BOOST,
 			valueProducer = { readerAutoscrollBoostMultiplier },
 		).observe(lifecycleOwner) {
-			if (abs(it - binding.sliderBoost.value) > 0.0001) {
+			if (dragging !== binding.sliderBoost && abs(it - binding.sliderBoost.value) > 0.0001) {
 				binding.sliderBoost.value = it.coerceIn(
 					binding.sliderBoost.valueFrom,
 					binding.sliderBoost.valueTo,
@@ -130,26 +134,34 @@ class ScrollTimerControlView @JvmOverloads constructor(
 	}
 
 	override fun getFormattedValue(value: Float): String {
-		return labelPattern.format(ScrollTimer.speedToMultiplier(value))
+		return if (readerMode == ReaderMode.WEBTOON) {
+			context.getString(R.string.scroll_percent, (value * 100).roundToInt(), ScrollTimer.speedToMultiplier(value))
+		} else {
+			context.getString(R.string.scroll_page_duration, ScrollTimer.delayForSpeed(value) / 1000f)
+		}
 	}
 
-	override fun onValueChange(
-		slider: Slider,
-		value: Float,
-		fromUser: Boolean
-	) {
-		when (slider.id) {
-			R.id.slider_boost -> if (fromUser) {
-				settings.readerAutoscrollBoostMultiplier = value
-			}
+	override fun onStartTrackingTouch(slider: Slider) {
+		dragging = slider
+	}
 
-			else -> {
-				if (fromUser) {
-					settings.readerAutoscrollSpeed = value
-				}
-				updateDescription()
-			}
+	override fun onStopTrackingTouch(slider: Slider) {
+		dragging = null
+		saveValue(slider)
+	}
+
+	private fun saveValue(slider: Slider) {
+		if (slider === binding.sliderBoost) settings.readerAutoscrollBoostMultiplier = slider.value
+		else settings.readerAutoscrollSpeed = slider.value
+	}
+
+	override fun onValueChange(slider: Slider, value: Float, fromUser: Boolean) {
+		if (fromUser) {
+			if (slider === binding.sliderBoost) scrollTimer?.previewBoost(value)
+			else scrollTimer?.onSpeedChanged(value)
+			if (dragging !== slider) saveValue(slider)
 		}
+		if (slider === binding.sliderTimer) updateDescription()
 	}
 
 	override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
@@ -193,16 +205,8 @@ class ScrollTimerControlView @JvmOverloads constructor(
 	}
 
 	private fun updateDescription() {
-		val timePerPage = scrollTimer?.pageSwitchDelay ?: 0L
-		if (timePerPage <= 0L || readerMode == ReaderMode.WEBTOON) {
-			binding.textViewDescription.isVisible = false
-		} else {
-			binding.textViewDescription.text = context.getString(
-				R.string.page_switch_timer,
-				TimeUnit.MILLISECONDS.toSeconds((scrollTimer ?: return).pageSwitchDelay),
-			)
-			binding.textViewDescription.isVisible = true
-		}
+		binding.textViewDescription.text = getFormattedValue(binding.sliderTimer.value)
+		binding.textViewDescription.isVisible = true
 	}
 
 	fun interface OnVisibilityChangeListener {

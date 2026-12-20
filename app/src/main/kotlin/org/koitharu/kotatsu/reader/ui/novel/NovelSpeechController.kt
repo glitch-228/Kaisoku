@@ -191,24 +191,29 @@ internal class NovelSpeechController @Inject constructor(
         }
         val voices = tts.voices.orEmpty().filter { it.locale.language == language.language }
             .sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenBy { it.name })
-        if (voices.isEmpty()) { startService(); return }
         val token = cursor.generation
+        val presets = NovelVoicePresets(activity, language.toLanguageTag(), voices.map { it.name }, voices.map { voice ->
+            val kind = if (voice.isNetworkConnectionRequired) R.string.novel_speech_network else R.string.novel_speech_offline
+            "${activity.getString(kind)} · ${voice.locale.displayName} · ${voice.name}"
+        })
         voiceActivity = activity
         voiceDialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.novel_speech_voice)
-            .setItems(voices.map { voice ->
-                "${voice.locale.displayName} · ${voice.name}" +
-                    if (voice.isNetworkConnectionRequired) " (${activity.getString(R.string.novel_speech_network)})" else ""
-            }.toTypedArray()) { _, selected ->
+            .setView(presets.view)
+            .setPositiveButton(R.string.novel_speech_start) { _, _ ->
                 voiceDialog = null
                 voiceActivity = null
-                if (token == cursor.generation && isActive) {
-                    if (!requireArchiveSession()) return@setItems
-                    try {
-                        if (tts.setVoice(voices[selected]) == TextToSpeech.SUCCESS) startService()
-                        else fail(R.string.novel_speech_unavailable)
-                    } catch (_: Exception) { fail(R.string.novel_speech_unavailable) }
-                }
+                if (token != cursor.generation || !isActive || !requireArchiveSession()) return@setPositiveButton
+                val preset = presets.current
+                val selected = voices.getOrNull(presets.voiceIndex)
+                try {
+                    if ((selected == null || tts.setVoice(selected) == TextToSpeech.SUCCESS) &&
+                        tts.setPitch(preset.pitch) == TextToSpeech.SUCCESS &&
+                        tts.setSpeechRate(preset.rate) == TextToSpeech.SUCCESS) {
+                        presets.save(preset)
+                        startService()
+                    } else fail(R.string.novel_speech_unavailable)
+                } catch (_: Exception) { fail(R.string.novel_speech_unavailable) }
             }
             .setNegativeButton(R.string.cancel) { _, _ -> stop() }
             .setOnCancelListener { stop() }

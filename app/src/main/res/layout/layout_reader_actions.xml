@@ -131,4 +131,14 @@
             app:icon="@drawable/abc_ic_menu_overflow_material"
             android:tooltipText="@string/options" />
     </FrameLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/button_expand_controls"
+        style="?materialIconButtonStyle"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/expand_reader_controls"
+        android:tooltipText="@string/expand_reader_controls"
+        android:visibility="gone"
+        app:icon="@drawable/ic_expand"
+        app:iconSize="24dp" />
 </merge>

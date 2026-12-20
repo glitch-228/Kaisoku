@@ -23,6 +23,7 @@ class NovelContinuousAdapter(
 	private val onBeforeGeometryChange: () -> Unit = {},
 ) : RecyclerView.Adapter<NovelContinuousAdapter.ChapterViewHolder>() {
 
+	internal var onTextTap: ((Int, NovelChapterView, Float, Float) -> Boolean)? = null
 	private val chapters = mutableListOf<NovelChapterData>()
 	private var palette: NovelReaderPalette? = null
 
@@ -58,7 +59,12 @@ class NovelContinuousAdapter(
 				RecyclerView.LayoutParams.WRAP_CONTENT,
 			)
 		}
-		return ChapterViewHolder(view)
+		val holder = ChapterViewHolder(view)
+		view.onTextTap = { x, y ->
+			val data = chapters.getOrNull(holder.bindingAdapterPosition)
+			data != null && onTextTap?.invoke(data.chapterIndex, view, x, y) == true
+		}
+		return holder
 	}
 
 	override fun onBindViewHolder(holder: ChapterViewHolder, position: Int) {

@@ -58,6 +58,13 @@ class ReaderActionsView @JvmOverloads constructor(
 			}
 		}
 	}
+	var isFolded = false
+		set(value) {
+			if (field == value) return
+			field = value
+			updateControlsVisibility()
+		}
+
 	private var isSliderChanged = false
 	private var isSliderTracking = false
 
@@ -92,7 +99,7 @@ class ReaderActionsView @JvmOverloads constructor(
 
 	init {
 		orientation = HORIZONTAL
-		gravity = Gravity.CENTER_VERTICAL
+		gravity = Gravity.CENTER
 		binding.buttonNext.initAction()
 		binding.buttonPrev.initAction()
 		binding.buttonSave.initAction()
@@ -191,6 +198,10 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.slider.setValueRounded(value.toFloat())
 	}
 
+	fun setExpandListener(onExpand: () -> Unit) {
+		binding.buttonExpandControls.setOnClickListener { onExpand() }
+	}
+
 	fun setSliderReversed(reversed: Boolean) {
 		binding.slider.isRtl = reversed != isRtl
 	}
@@ -221,6 +232,14 @@ class ReaderActionsView @JvmOverloads constructor(
 	}
 
 	private fun updateControlsVisibility() {
+		binding.buttonExpandControls.isVisible = isFolded
+		if (isFolded) {
+			repeat(childCount) { i ->
+				val child = getChildAt(i)
+				if (child !== binding.buttonExpandControls) child.isVisible = false
+			}
+			return
+		}
 		val controls = settings.readerControls
 		binding.buttonPrev.isVisible = ReaderControl.PREV_CHAPTER in controls
 		binding.buttonNext.isVisible = ReaderControl.NEXT_CHAPTER in controls

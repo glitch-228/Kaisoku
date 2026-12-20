@@ -235,8 +235,10 @@ class ReaderActivity :
         controlDelegate = ReaderControlDelegate(resources, settings, tapGridSettings, this)
         viewBinding.zoomControl.listener = this
         viewBinding.actionsView.listener = this
+        viewBinding.actionsView.setExpandListener { setControlsFolded(false) }
         viewBinding.buttonTimer?.setOnClickListener(this)
         idlingDetector.bindToLifecycle(this)
+        if (savedInstanceState?.getBoolean("controlsFolded") == true) setControlsFolded(true)
         applyReaderBarsAppearance()
         settings.subscribe(readerBarsPrefListener)
         lifecycleScope.launch {
@@ -437,7 +439,8 @@ class ReaderActivity :
             viewBinding.zoomControl.isVisible = it
         }
         addMenuProvider(ReaderMenuProvider({ chapterBrowser.isAvailable }, chapterBrowser::open,
-            { viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true }, {
+            { viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true },
+            { viewBinding.actionsView.isFolded }, { setControlsFolded(true) }, {
                 PdfToolsDialog().show(supportFragmentManager, "pdf-tools")
             }))
 
@@ -480,7 +483,6 @@ class ReaderActivity :
         adaptiveRate = null
         touchHelper.cancelBubble()
         dismissBubble(false)
-        scrollTimer.stopHold()
         touchedActionPage = null
         // Block new scroll callbacks before fragments pause. Webtoon then invalidates deferred
         // restores and BaseReaderFragment records the first (still live) visible position.
@@ -633,6 +635,7 @@ class ReaderActivity :
 
     override fun onGridLongTouch(area: TapGridArea) {
         if (isReaderResumed()) {
+            if (scrollTimer.isBoostActive()) return
             if (!controlDelegate.onGridLongTouch(area) && settings.isHoldScrollEnabled) {
                 scrollTimer.startHold(settings.holdScrollDirection(area))
             }
@@ -658,7 +661,7 @@ class ReaderActivity :
     }
 
     override fun onBubbleHold(area: TapGridArea, rawX: Float, rawY: Float): Boolean {
-        if (!isReaderResumed() || !settings.isSpeechBubbleZoomEnabled ||
+        if (scrollTimer.isBoostActive() || !isReaderResumed() || !settings.isSpeechBubbleZoomEnabled ||
             tapGridSettings.getTapAction(area, isLongTap = true) != null ||
             viewModel.getCurrentPage()?.url?.startsWith("file+pdf:") == true) return false
         val zoom = zoomController()
@@ -710,6 +713,11 @@ class ReaderActivity :
         }
     }
 
+    private fun touchesReaderControls(x: Int, y: Int) =
+        viewBinding.timerControl.hasGlobalPoint(x, y) || viewBinding.appbarTop.hasGlobalPoint(x, y) ||
+            (viewBinding.toolbarDocked ?: viewBinding.actionsView).hasGlobalPoint(x, y) ||
+            viewBinding.buttonTimer?.hasGlobalPoint(x, y) == true
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         adaptiveRate?.onTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -736,9 +744,8 @@ class ReaderActivity :
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> touchedActionPage = null
         }
         val bubbleHeld = touchHelper.dispatchTouchEvent(ev, bubbleZoom?.isEnabled == true || bubbleJob?.isActive == true)
-        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL ||
-            ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN ||
-            !viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
+        // Filter only the start. A drag ending over a control must still cancel the hold.
+        if (ev.actionMasked != MotionEvent.ACTION_DOWN || !touchesReaderControls(ev.rawX.toInt(), ev.rawY.toInt())) {
             scrollTimer.onTouchEvent(ev)
         }
         if (bubbleHeld) {
@@ -890,15 +897,28 @@ class ReaderActivity :
      * margins, lifts it off the nav-bar gutter, and shows rounded corners + elevation; docked mode
      * pins it to the bottom edge with no margins.
      */
+    private fun setControlsFolded(folded: Boolean) {
+        viewBinding.actionsView.isFolded = folded
+        if (viewBinding.toolbarDocked == null) {
+            viewBinding.actionsView.updateLayoutParams<ViewGroup.LayoutParams> {
+                width = if (folded) ViewGroup.LayoutParams.WRAP_CONTENT else resources.getDimensionPixelSize(R.dimen.reader_actions_tablet_width)
+            }
+        }
+        applyBottomBarLayout()
+        invalidateOptionsMenu()
+    }
+
     private fun applyBottomBarLayout() {
         val card = viewBinding.toolbarDocked as? com.google.android.material.card.MaterialCardView ?: return
         val floatGap = resources.getDimensionPixelSize(R.dimen.reader_toolbar_float_gap)
-        val floating = settings.isReaderFloatBar
+        val folded = viewBinding.actionsView.isFolded
+        val floating = folded || settings.isReaderFloatBar
         val bgAlpha = readerBarBgAlpha(settings.readerBottomBarOpacity)
         val barColor = MaterialColors.getColor(card, materialR.attr.colorSurfaceContainer)
         card.setCardBackgroundColor(ColorUtils.setAlphaComponent(barColor, bgAlpha))
         viewBinding.actionsView.setBarBackgroundAlpha(bgAlpha)
         val lp = card.layoutParams as? CoordinatorLayout.LayoutParams ?: return
+        lp.width = if (folded) getThemeDimensionPixelOffset(appcompatR.attr.actionBarSize) else ViewGroup.LayoutParams.MATCH_PARENT
         if (floating) {
             val marginH = resources.getDimensionPixelSize(R.dimen.reader_toolbar_float_margin_h)
             lp.leftMargin = marginH
@@ -1012,6 +1032,7 @@ class ReaderActivity :
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("controlsFolded", viewBinding.actionsView.isFolded)
         screenOrientationHelper.saveInstanceState(outState)
         super.onSaveInstanceState(outState)
     }

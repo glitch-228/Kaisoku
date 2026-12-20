@@ -1563,4 +1563,16 @@
     <string name="vault_recovery_code_input">Код восстановления</string>
     <string name="native_parsers_restart_button">Перезапустить для применения обновления источников</string>
     <string name="update_checks_wifi_summary">Общая настройка автоматических обновлений приложения и источников.</string>
+    <string name="fold_reader_controls">Свернуть панель чтения</string>
+    <string name="expand_reader_controls">Развернуть панель чтения</string>
+    <string name="scroll_percent">%1$d%% · ×%2$.1f</string>
+    <string name="scroll_page_duration">%1$.2f с на страницу</string>
+    <string name="novel_speech_from_here">Читать вслух отсюда</string>
+    <string name="novel_speech_pick">Нажмите на слово в нужном предложении</string>
+    <string name="novel_speech_preset">Профиль голоса %1$d</string>
+    <string name="novel_speech_pitch">Высота голоса</string>
+    <string name="novel_speech_rate">Скорость речи</string>
+    <string name="novel_speech_offline">Офлайн</string>
+    <string name="novel_speech_start">Начать чтение</string>
+    <string name="novel_speech_default_voice">Голос по умолчанию</string>
 </resources>

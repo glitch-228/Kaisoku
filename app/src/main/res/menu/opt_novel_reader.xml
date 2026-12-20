@@ -48,4 +48,6 @@
         android:title="@string/bookmark_add"
         android:visible="false"
         app:showAsAction="never" />
+    <item android:id="@+id/action_novel_speech_from_here"
+        android:title="@string/novel_speech_from_here" />
 </menu>

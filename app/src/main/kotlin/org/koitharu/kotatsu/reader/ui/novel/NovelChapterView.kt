@@ -92,6 +92,7 @@ class NovelChapterView @JvmOverloads constructor(
 	private val imageCache = LruCache<String, Bitmap>(20)
 	private val loadingImages = mutableSetOf<String>()
 	private val failedImages = mutableSetOf<String>()
+	internal var onTextTap: ((Float, Float) -> Boolean)? = null
 	private val gestureDetector: GestureDetectorCompat
 
 	init {
@@ -101,6 +102,7 @@ class NovelChapterView @JvmOverloads constructor(
 			override fun onDown(e: MotionEvent): Boolean = true
 
 			override fun onSingleTapUp(e: MotionEvent): Boolean {
+				if (onTextTap?.invoke(e.x, e.y) == true) return true
 				findInlineImageAt(e.x, e.y)?.let { image ->
 					onImageClickListener?.invoke(image)
 					return true
@@ -373,6 +375,13 @@ class NovelChapterView @JvmOverloads constructor(
 		else novelScrollPageIndex(offsetForProgress(ratio), height, viewportHeight)
 
 	private fun processedTextLength(): Int = displayLayout?.text?.length ?: 0
+
+	internal fun speechSelection(x: Float, y: Float): NovelSpeechSelection? {
+		val layout = displayLayout ?: return null
+		val offset = layout.speechOffset(x - paddingLeft - settings.marginHorizontal,
+			y - paddingTop - settings.marginVertical) ?: return null
+		return NovelSpeechSelection(chapterContent, layout.text.toString(), offset)
+	}
 
 	private fun findInlineImageAt(x: Float, y: Float): NovelInlineImageRequest? {
 		val localX = x - paddingLeft - settings.marginHorizontal

@@ -1586,4 +1586,16 @@
     <string name="vault_restore_description">Merge the selected library sections into this device? This recovery stays local and does not sign in or upload anything.</string>
     <string name="vault_recovery_code_input">Recovery code</string>
     <string name="update_checks_wifi_summary">Applies to automatic app and source updates.</string>
+    <string name="fold_reader_controls">Collapse reader controls</string>
+    <string name="expand_reader_controls">Expand reader controls</string>
+    <string name="scroll_percent">%1$d%% · ×%2$.1f</string>
+    <string name="scroll_page_duration">%1$.2f s per page</string>
+    <string name="novel_speech_from_here">Read aloud from here</string>
+    <string name="novel_speech_pick">Tap a word in the sentence to start reading</string>
+    <string name="novel_speech_preset">Voice preset %1$d</string>
+    <string name="novel_speech_pitch">Pitch</string>
+    <string name="novel_speech_rate">Speech rate</string>
+    <string name="novel_speech_offline">Offline</string>
+    <string name="novel_speech_start">Start reading</string>
+    <string name="novel_speech_default_voice">Default voice</string>
 </resources>

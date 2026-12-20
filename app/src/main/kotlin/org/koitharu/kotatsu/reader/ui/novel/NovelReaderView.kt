@@ -118,6 +118,7 @@ class NovelReaderView @JvmOverloads constructor(
 	private val failedImages = mutableSetOf<String>()
 	private val imageCache = LruCache<String, Bitmap>(50)
 
+	internal var onTextTap: ((Float, Float) -> Boolean)? = null
 	private val gestureDetector: GestureDetectorCompat
 	private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 	private val pageTurnThresholdFraction = 0.18f
@@ -252,6 +253,7 @@ class NovelReaderView @JvmOverloads constructor(
 			}
 
 			override fun onSingleTapUp(e: MotionEvent): Boolean {
+				if (onTextTap?.invoke(e.x, e.y) == true) return true
 				findInlineImageAt(e.x, e.y)?.let { image ->
 					onImageClickListener?.invoke(image)
 					return true
@@ -1565,6 +1567,18 @@ class NovelReaderView @JvmOverloads constructor(
 		if (!suppressPageChangeNotification) {
 			onPageChangeListener?.invoke(currentPageIndex, pages.size)
 		}
+	}
+
+	internal fun speechSelection(x: Float, y: Float): NovelSpeechSelection? {
+		val right = isDualPage && x >= width / 2f
+		val index = currentPageIndex + if (right) 1 else 0
+		val layout = pages.getOrNull(index)?.layout ?: return null
+		val left = if (right) width / 2f else 0f
+		val local = layout.speechOffset(x - left - paddingLeft - settings.marginHorizontal,
+			y - paddingTop - settings.marginVertical) ?: return null
+		// Join only on a deliberate pick. A sentence may span a page break.
+		val offset = (0 until index).sumOf { pages[it].text.length } + local
+		return NovelSpeechSelection(chapterContent, pages.joinToString("") { it.text }, offset)
 	}
 
 	private fun findInlineImageAt(x: Float, y: Float): NovelInlineImageRequest? {

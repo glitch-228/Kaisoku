@@ -86,6 +86,10 @@ class NovelReaderActivity :
     private var chapterLoadJob: kotlinx.coroutines.Job? = null
     private var preloadJob: kotlinx.coroutines.Job? = null
     private var translationJob: kotlinx.coroutines.Job? = null
+    private var sentencePrompt: Snackbar? = null
+    private val cancelSentencePick = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = finishSentencePick()
+    }
     private var speechJob: kotlinx.coroutines.Job? = null
     @Inject
     internal lateinit var speechController: NovelSpeechController
@@ -204,6 +208,10 @@ class NovelReaderActivity :
     }
 
     private fun setupReaderView() {
+        onBackPressedDispatcher.addCallback(this, cancelSentencePick)
+        viewBinding.readerView.onTextTap = { x, y ->
+            cancelSentencePick.isEnabled && pickSentence(lastLoadedChapterIndex, viewBinding.readerView.speechSelection(x, y))
+        }
         with(viewBinding.readerView) {
             imageHeadersProvider = { viewModel.imageHeaders }
             onTapAreaListener = { area -> onGridTouch(area) }
@@ -223,6 +231,9 @@ class NovelReaderActivity :
                 continuousAnchor()?.let { restoreContinuousAnchor(it.first, it.second) }
             },
         )
+        continuousAdapter?.onTextTap = { chapter, view, x, y ->
+            cancelSentencePick.isEnabled && pickSentence(chapter, view.speechSelection(x, y))
+        }
         viewBinding.continuousScrollView.adapter = continuousAdapter
         scrollLayoutManager = NovelScrollLayoutManager(this) { continuousAdapter?.getItems().orEmpty() }
         viewBinding.continuousScrollView.layoutManager = scrollLayoutManager
@@ -600,14 +611,49 @@ class NovelReaderActivity :
         speechController.stop()
     }
 
+    private fun finishSentencePick() {
+        cancelSentencePick.isEnabled = false
+        sentencePrompt?.dismiss()
+        sentencePrompt = null
+    }
+
+    private fun beginSentencePick() {
+        finishSentencePick()
+        cancelSentencePick.isEnabled = true
+        sentencePrompt = Snackbar.make(viewBinding.root, R.string.novel_speech_pick, Snackbar.LENGTH_INDEFINITE)
+            .setAction(R.string.cancel) { finishSentencePick() }
+            .addCallback(object : Snackbar.Callback() {
+                override fun onDismissed(bar: Snackbar?, event: Int) {
+                    if (bar === sentencePrompt) finishSentencePick()
+                }
+            }).also { it.show() }
+    }
+
+    private fun pickSentence(index: Int, selection: NovelSpeechSelection?): Boolean {
+        if (selection != null && index >= 0) {
+            finishSentencePick()
+            stopSpeech()
+            startSpeech(index to 0f, selection)
+        }
+        return true
+    }
+
     private fun toggleSpeech() {
+        finishSentencePick()
         if (speechController.isActive || speechJob?.isActive == true) { stopSpeech(); return }
-        val anchor = visibleAnchor() ?: return
+        startSpeech(visibleAnchor() ?: return, null)
+    }
+
+    private fun startSpeech(anchor: Pair<Int, Float>, pick: NovelSpeechSelection?) {
         speechJob = lifecycleScope.launch {
             try {
                 val text = withContext(Dispatchers.IO) { viewModel.loadChapterText(anchor.first) } ?: return@launch
                 ensureActive()
-                if (visibleAnchor()?.first != anchor.first) return@launch
+                if (pick == null && visibleAnchor()?.first != anchor.first) return@launch
+                if (pick != null && pick.original != text) {
+                    Snackbar.make(viewBinding.root, R.string.novel_speech_unavailable, Snackbar.LENGTH_SHORT).show()
+                    return@launch
+                }
                 val target = viewModel.manga.value ?: return@launch
                 val translated = viewModel.isChapterTranslated(anchor.first)
                 val locale = if (translated) Locale.forLanguageTag(settings.translateTargetLanguage)
@@ -616,7 +662,7 @@ class NovelReaderActivity :
                     manga = target,
                     chapters = viewModel.chapters.value.toList(),
                     firstChapter = anchor.first,
-                    firstText = text,
+                    firstText = pick?.fromSentence(locale ?: Locale.getDefault()) ?: text,
                     ratio = anchor.second,
                     locale = locale,
                     translated = translated,
@@ -729,6 +775,7 @@ class NovelReaderActivity :
                 return when (menuItem.itemId) {
                     R.id.action_open_chapter_browser -> { chapterBrowser.open(); true }
                     R.id.action_novel_read_aloud -> { toggleSpeech(); true }
+                    R.id.action_novel_speech_from_here -> { beginSentencePick(); true }
                     R.id.action_novel_sleep_timer -> { speechController.showSleepTimer(this@NovelReaderActivity); true }
                     R.id.action_novel_speech_pause -> { speechController.toggle(); true }
                     R.id.action_novel_translate -> { toggleChapterTranslation(); true }
@@ -894,6 +941,7 @@ class NovelReaderActivity :
     }
 
     override fun onStop() {
+        finishSentencePick()
         super.onStop()
         speechJob?.cancel()
         speechJob = null

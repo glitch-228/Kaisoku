@@ -16,4 +16,6 @@
 		app:showAsAction="always" />
 
 <item android:id="@+id/action_pdf_tools" android:title="@string/pdf_tools" android:visible="false" app:showAsAction="never" />
+    <item android:id="@+id/action_fold_reader_controls"
+        android:title="@string/fold_reader_controls" app:showAsAction="never" />
 </menu>
