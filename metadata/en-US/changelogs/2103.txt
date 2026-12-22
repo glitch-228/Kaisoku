@@ -1,0 +1,1 @@
+- Fixed sign-in redirects for AniList, MangaBaka, MyAnimeList and Shikimori.
