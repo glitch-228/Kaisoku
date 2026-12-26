@@ -133,6 +133,9 @@ class DownloadWorker @AssistedInject constructor(
     private val currentState: DownloadState
         get() = checkNotNull(lastPublishedState)
 
+    private val admission = ChapterAdmission { chapterDispatcher.acquire() }
+    private val pauseStore by lazy { applicationContext.getSharedPreferences("download_pauses", Context.MODE_PRIVATE) }
+
     private val etaEstimator = RealtimeEtaEstimator()
     private val notificationThrottler = Throttler(400)
 
@@ -143,12 +146,13 @@ class DownloadWorker @AssistedInject constructor(
         val downloadedIds = getDoneChapters(manga)
         return try {
             val pausingHandle = PausingHandle()
-            if (task.isPaused) {
+            if (pauseStore.getBoolean(id.toString(), task.isPaused)) {
                 pausingHandle.pause()
             }
             withContext(pausingHandle) {
                 downloadMangaImpl(manga, task, downloadedIds)
             }
+            pauseStore.edit().remove(id.toString()).apply()
             Result.success(currentState.toWorkData())
         } catch (_: CancellationException) {
             withContext(NonCancellable) {
@@ -207,6 +211,9 @@ class DownloadWorker @AssistedInject constructor(
             var output: LocalMangaOutput? = null
             var isCompleted = false
             try {
+                val handle = PausingHandle.current()
+                if (pauseStore.getBoolean(id.toString(), task.isPaused)) handle.pause() else handle.resume()
+                checkIsPaused()
                 if (manga.isLocal) {
                     manga = localMangaRepository.getRemoteManga(manga)
                         ?: error("Cannot obtain remote manga instance")
@@ -241,7 +248,7 @@ class DownloadWorker @AssistedInject constructor(
                         publishState(currentState.copy(downloadedChapters = currentState.downloadedChapters + 1))
                         continue
                     }
-                    val chapterPermit = chapterDispatcher.acquire()
+                    admission.begin()
                     try {
                         chapterDispatcher.awaitStart()
                         checkIsPaused()
@@ -343,7 +350,7 @@ class DownloadWorker @AssistedInject constructor(
                         }
                         publishState(currentState.copy(downloadedChapters = currentState.downloadedChapters + 1))
                     } finally {
-                        chapterPermit.close()
+                        admission.finish()
                     }
                 }
                 publishState(currentState.copy(isIndeterminate = true, eta = -1L, isStuck = false))
@@ -414,7 +421,9 @@ class DownloadWorker @AssistedInject constructor(
                     countDown = MAX_FAILSAFE_ATTEMPTS
                     pausingHandle.pause()
                     try {
+                        admission.release()
                         pausingHandle.awaitResumed()
+                        admission.resume()
                         if (pausingHandle.skipCurrentError()) {
                             return null
                         }
@@ -434,7 +443,9 @@ class DownloadWorker @AssistedInject constructor(
         if (pausingHandle.isPaused) {
             publishState(currentState.copy(isPaused = true, eta = -1L, isStuck = false))
             try {
+                admission.release()
                 pausingHandle.awaitResumed()
+                admission.resume()
             } finally {
                 publishState(currentState.copy(isPaused = false))
             }
@@ -643,15 +654,18 @@ class DownloadWorker @AssistedInject constructor(
 
         suspend fun cancel(id: UUID) {
             workManager.cancelWorkById(id).await()
+            context.getSharedPreferences("download_pauses", Context.MODE_PRIVATE).edit().remove(id.toString()).apply()
         }
 
         suspend fun cancelAll() {
             workManager.cancelAllWorkByTag(TAG).await()
+            context.getSharedPreferences("download_pauses", Context.MODE_PRIVATE).edit().clear().apply()
         }
 
-        fun pause(id: UUID) = context.sendBroadcast(
-            PausingReceiver.getPauseIntent(context, id),
-        )
+        fun pause(id: UUID) {
+            rememberPause(context, id, true)
+            context.sendBroadcast(PausingReceiver.getPauseIntent(context, id))
+        }
 
         suspend fun resumeVerified(id: UUID) {
             val work = workManager.getWorkInfoById(id).await() ?: return
@@ -659,9 +673,10 @@ class DownloadWorker @AssistedInject constructor(
                 work.progress.getBoolean(DownloadState.DATA_CHALLENGE, false)) resume(id)
         }
 
-        fun resume(id: UUID) = context.sendBroadcast(
-            PausingReceiver.getResumeIntent(context, id),
-        )
+        fun resume(id: UUID) {
+            rememberPause(context, id, false)
+            context.sendBroadcast(PausingReceiver.getResumeIntent(context, id))
+        }
 
         /** Retry terminal failures only; the worker reuses chapters already stored in the output. */
         suspend fun retry(id: UUID) = retryMutex.withLock {
@@ -678,13 +693,15 @@ class DownloadWorker @AssistedInject constructor(
             workManager.deleteWork(id)
         }
 
-        fun skip(id: UUID) = context.sendBroadcast(
-            PausingReceiver.getSkipIntent(context, id),
-        )
+        fun skip(id: UUID) {
+            rememberPause(context, id, false)
+            context.sendBroadcast(PausingReceiver.getSkipIntent(context, id))
+        }
 
-        fun skipAll(id: UUID) = context.sendBroadcast(
-            PausingReceiver.getSkipAllIntent(context, id),
-        )
+        fun skipAll(id: UUID) {
+            rememberPause(context, id, false)
+            context.sendBroadcast(PausingReceiver.getSkipAllIntent(context, id))
+        }
 
         suspend fun delete(id: UUID) {
             workManager.deleteWork(id)

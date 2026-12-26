@@ -20,7 +20,8 @@ class PausingReceiver(
 		if (uuid != id) {
 			return
 		}
-		when (intent.action) {
+		rememberPause(context, id, intent.action == ACTION_PAUSE)
+        when (intent.action) {
 			ACTION_RESUME -> pausingHandle.resume()
 			ACTION_SKIP -> pausingHandle.skip()
 			ACTION_SKIP_ALL -> pausingHandle.skipAll()
@@ -85,4 +86,9 @@ class PausingReceiver(
 			.setPackage(context.packageName)
 			.putExtra(EXTRA_UUID, id.toString())
 	}
+}
+
+internal fun rememberPause(context: Context, id: UUID, paused: Boolean) {
+    context.getSharedPreferences("download_pauses", Context.MODE_PRIVATE).edit()
+        .putBoolean(id.toString(), paused).apply()
 }

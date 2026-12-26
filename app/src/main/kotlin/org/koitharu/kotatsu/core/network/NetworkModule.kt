@@ -68,6 +68,9 @@ interface NetworkModule {
 			settings: AppSettings,
 			proxyProvider: ProxyProvider,
 		): OkHttpClient = OkHttpClient.Builder().apply {
+			val pool = okhttp3.ConnectionPool()
+			connectionPool(pool)
+			addInterceptor(IdleConnectionGuard(contextProvider.get(), pool))
 			addInterceptor(UnexpectedErrorInterceptor())
 			addInterceptor(org.koitharu.kotatsu.core.diagnostics.DiagnosticInterceptor())
 			connectTimeout(20, TimeUnit.SECONDS)
