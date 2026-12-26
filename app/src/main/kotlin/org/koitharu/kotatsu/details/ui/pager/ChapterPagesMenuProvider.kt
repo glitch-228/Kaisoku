@@ -38,8 +38,7 @@ class ChapterPagesMenuProvider(
         viewModel = viewModel,
         settings = settings,
         currentTab = {
-            val page = pager.currentItem
-            if (page > 0 && pager.adapter?.itemCount == 2) page + 1 else page
+            pager.adapter?.getItemId(pager.currentItem)?.toInt() ?: ChaptersPagesSheet.TAB_CHAPTERS
         },
         expandHost = sheet::expandAndLock,
         unlockHost = sheet::unlock,

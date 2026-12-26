@@ -170,6 +170,21 @@ class DetailsActivity :
     private var synopsisErrorDialog: android.app.Dialog? = null
     private var inlineChapters: InlineChaptersController? = null
     private var inlineChaptersEnabled = false
+    private var appliedBrightness = -1
+
+    private fun updateBackdropBrightness() {
+        val percent = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            .getInt("details_brightness", 100).coerceIn(40, 140)
+        if (percent == appliedBrightness) return
+        appliedBrightness = percent
+        val scale = percent / 100f
+        viewBinding.backdrop.colorFilter = if (percent == 100) null else {
+            android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                setScale(scale, scale, scale, 1f)
+            })
+        }
+    }
+
     private var backdropScroll: DetailsBackdropScroll? = null
     private var chapterBackground: ChapterBackground? = null
     override fun attachChapterBackground(list: RecyclerView, firstItem: Int): java.io.Closeable =
@@ -320,6 +335,7 @@ class DetailsActivity :
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         super.onResume()
         updateRelatedTitle()
+        updateBackdropBrightness()
         viewModel.inlineSynopsis.refreshConfiguration()
         actionRail?.place()
         if (inlineChaptersEnabled != settings.isDetailsChaptersInline) {
@@ -941,11 +957,7 @@ class DetailsActivity :
         backdrop.needsReadablePixels = true
         backdrop.exactImageSize = CoilSize(BACKDROP_CANONICAL_WIDTH_PX, BACKDROP_CANONICAL_HEIGHT_PX)
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-        val brightness = prefs.getInt("details_brightness", 100).coerceIn(40, 140) / 100f
-        if (brightness != 1f) {
-            val matrix = android.graphics.ColorMatrix().apply { setScale(brightness, brightness, brightness, 1f) }
-            backdrop.colorFilter = android.graphics.ColorMatrixColorFilter(matrix)
-        }
+        updateBackdropBrightness()
         val radius = prefs.getInt("details_blur", 16).coerceIn(0, 40).toFloat()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0) {
             backdrop.setRenderEffect(

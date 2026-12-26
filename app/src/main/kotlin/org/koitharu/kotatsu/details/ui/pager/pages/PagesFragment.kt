@@ -266,12 +266,25 @@ class PagesFragment :
 
 	private inner class ScrollListener : BoundsScrollListener(3, 3) {
 
+		private var direction = 0
+		private var initial = true
+
+		override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+			if (recyclerView.childCount == 0 || recyclerView.hasPendingAdapterUpdates()) return
+			// Adapter changes also dispatch dy=0. Only fill a short viewport on those passes.
+			if (!shouldPrefetchPages(dy, initial, recyclerView.canScrollVertically(-1) ||
+					recyclerView.canScrollVertically(1))) return
+			initial = false
+			direction = dy
+			super.onScrolled(recyclerView, dx, dy)
+		}
+
 		override fun onScrolledToStart(recyclerView: RecyclerView) {
-			viewModel.loadPrevChapter()
+			if (direction <= 0) viewModel.loadPrevChapter()
 		}
 
 		override fun onScrolledToEnd(recyclerView: RecyclerView) {
-			viewModel.loadNextChapter()
+			if (direction >= 0) viewModel.loadNextChapter()
 		}
 	}
 
@@ -296,3 +309,6 @@ class PagesFragment :
 		}
 	}
 }
+
+internal fun shouldPrefetchPages(dy: Int, initial: Boolean, scrollable: Boolean): Boolean =
+	dy != 0 || initial || !scrollable

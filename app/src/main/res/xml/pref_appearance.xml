@@ -237,6 +237,10 @@
             android:key="pages_tab"
             android:summary="@string/show_pages_thumbs_summary"
             android:title="@string/show_pages_thumbs" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="hide_empty_bookmarks_tab"
+            android:title="@string/hide_empty_bookmarks_tab" />
         <ListPreference
             android:defaultValue="-1"
             android:dependency="pages_tab"
@@ -318,6 +322,10 @@
             android:entries="@array/details_action_side_entries"
             android:entryValues="@array/details_action_side_values"
             app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:key="list_pinned_dates"
+            android:defaultValue="false"
+            android:title="@string/list_pinned_dates" />
         <SeekBarPreference android:key="details_blur" android:title="@string/details_blur"
             android:defaultValue="16" android:max="40" app:showSeekBarValue="true" />
         <SeekBarPreference android:key="details_brightness" android:title="@string/details_brightness"
@@ -327,6 +335,10 @@
             android:defaultValue="true"
             android:title="@string/refined_show_mascot"
             android:summary="@string/refined_show_mascot_summary" />
+        <SwitchPreferenceCompat
+            android:key="stats_milestones"
+            android:defaultValue="false"
+            android:title="@string/stats_milestones" />
         <SwitchPreferenceCompat
             android:key="animated_menus"
             android:defaultValue="true"

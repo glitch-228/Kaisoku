@@ -10,6 +10,8 @@ import androidx.core.view.isVisible
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
@@ -59,14 +61,13 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
         disableFitToContents()
 
         val args = arguments ?: Bundle.EMPTY
-        var defaultTab = args.getInt(AppRouter.KEY_TAB, settings.defaultDetailsTab)
-        val requestedDefaultTab = defaultTab
-        var hasDetails = viewModel.mangaDetails.value != null
-        val adapter = ChaptersPagesAdapter(this,
-            settings.isPagesTabEnabled && viewModel.mangaDetails.value?.supportsPageThumbnails == true)
-        if (!adapter.isPagesTabEnabled) {
-            defaultTab = (defaultTab - 1).coerceAtLeast(TAB_CHAPTERS)
-        }
+        val requestedTab = args.getInt(AppRouter.KEY_TAB, settings.defaultDetailsTab)
+        val hideEmpty = settings.hideEmptyBookmarksTab
+        val initialTabs = detailsTabs(
+            settings.isPagesTabEnabled && viewModel.mangaDetails.value?.supportsPageThumbnails == true,
+            !hideEmpty || !viewModel.bookmarks.value.isNullOrEmpty(),
+        )
+        val adapter = ChaptersPagesAdapter(this, initialTabs)
         (viewModel as? DetailsViewModel)?.let { dvm ->
             ReadButtonDelegate(binding.splitButtonRead, dvm, router).attach(viewLifecycleOwner)
         }
@@ -76,18 +77,25 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
         binding.pager.doOnPageChanged(::onPageChanged)
         TabLayoutMediator(binding.tabs, binding.pager, adapter).attach()
         binding.tabs.addOnTabSelectedListener(this)
-        binding.pager.setCurrentItem(defaultTab, false)
-        binding.tabs.isVisible = adapter.itemCount > 1
-        viewModel.mangaDetails.observe(viewLifecycleOwner) { details ->
-            if (details != null) {
-                val previousTab = if (hasDetails) adapter.getItemId(binding.pager.currentItem) else requestedDefaultTab.toLong()
-                hasDetails = true
-                adapter.isPagesTabEnabled = settings.isPagesTabEnabled && details.supportsPageThumbnails
-                binding.pager.setCurrentItem(when {
-                    previousTab == 2L -> adapter.itemCount - 1
-                    previousTab == 1L && !adapter.isPagesTabEnabled -> TAB_CHAPTERS
-                    else -> previousTab.toInt()
-                }, false)
+        binding.pager.setCurrentItem(initialTabs.indexOf(requestedTab).coerceAtLeast(0), false)
+        adjustLockState()
+        var initialized = false
+        combine(viewModel.mangaDetails, viewModel.bookmarks) { details, bookmarks ->
+            if (details == null || (hideEmpty && bookmarks == null)) null
+            else detailsTabs(
+                settings.isPagesTabEnabled && details.supportsPageThumbnails,
+                !hideEmpty || !bookmarks.isNullOrEmpty(),
+            )
+        }.distinctUntilChanged().observe(viewLifecycleOwner) { tabs ->
+            if (tabs != null) {
+                val selected = if (initialized) adapter.tabs.getOrNull(binding.pager.currentItem) else requestedTab
+                initialized = true
+                adapter.tabs = tabs
+                binding.pager.offscreenPageLimit = tabs.size
+                binding.pager.setCurrentItem(tabs.indexOf(selected ?: TAB_CHAPTERS).coerceAtLeast(0), false)
+                adjustLockState()
+                onNewChaptersChanged(viewModel.newChaptersCount.value)
+                binding.toolbar.invalidateMenu()
             }
         }
 
@@ -185,7 +193,7 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
         viewBinding?.toolbar?.invalidateMenu()
         if (viewModel.mangaDetails.value != null) {
             val adapter = viewBinding?.pager?.adapter as? ChaptersPagesAdapter ?: return
-            settings.lastDetailsTab = adapter.getItemId(position).toInt()
+            settings.lastDetailsTab = adapter.tabs.getOrNull(position) ?: return
         }
     }
 

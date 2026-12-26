@@ -929,6 +929,7 @@
     <string name="enable_source">Enable source</string>
     <string name="unsupported_source">This manga source is not supported</string>
     <string name="show_pages_thumbs">Show pages thumbnails</string>
+    <string name="hide_empty_bookmarks_tab">Hide the Bookmarks tab when empty</string>
     <string name="show_pages_thumbs_summary">Enable the \"Pages\" tab on the details screen</string>
     <string name="error_no_data_received">No data was received from server</string>
     <string name="error_empty_file_on_server">The source served an empty file for this page</string>

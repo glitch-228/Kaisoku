@@ -163,13 +163,10 @@ abstract class ChaptersPagesViewModel(
         }
     }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(), null)
 
-    val bookmarks = mangaDetails.flatMapLatest {
-        if (it != null) {
-            bookmarksRepository.observeBookmarks(it.toManga()).withErrorHandling()
-        } else {
-            flowOf(emptyList())
-        }
-    }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, emptyList())
+    val bookmarks = mangaDetails.flatMapLatest { details ->
+        if (details == null) flowOf(null)
+        else bookmarksRepository.observeBookmarks(details.toManga()).withErrorHandling()
+    }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, null)
 
     val exactChapterReads = mangaDetails.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) flowOf(null) else historyRepository.chapterReads.observe(id)
@@ -203,7 +200,7 @@ abstract class ChaptersPagesViewModel(
                 currentChapterId = currentChapterId,
                 newCount = news,
                 branch = branch,
-                bookmarks = bookmarks,
+                bookmarks = bookmarks.orEmpty(),
                 isGrid = grid,
                 isDownloadedOnly = downloadedOnly,
             ).orEmpty()

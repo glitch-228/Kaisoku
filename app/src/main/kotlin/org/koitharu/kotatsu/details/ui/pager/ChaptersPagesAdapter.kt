@@ -11,46 +11,38 @@ import org.koitharu.kotatsu.details.ui.pager.pages.PagesFragment
 
 class ChaptersPagesAdapter(
 	fragment: Fragment,
-	isPagesTabEnabled: Boolean,
-) : FragmentStateAdapter(fragment),
-	TabLayoutMediator.TabConfigurationStrategy {
+	initialTabs: List<Int>,
+) : FragmentStateAdapter(fragment), TabLayoutMediator.TabConfigurationStrategy {
 
-	var isPagesTabEnabled: Boolean = isPagesTabEnabled
+	var tabs = initialTabs
 		set(value) {
 			if (field == value) return
 			field = value
 			notifyDataSetChanged()
 		}
 
-	override fun getItemId(position: Int): Long = if (!isPagesTabEnabled && position == 1) 2L else position.toLong()
+	override fun getItemId(position: Int): Long = tabs.getOrNull(position)?.toLong() ?: -1L
+	override fun containsItem(itemId: Long): Boolean = tabs.any { it.toLong() == itemId }
+	override fun getItemCount(): Int = tabs.size
 
-	override fun containsItem(itemId: Long): Boolean = itemId == 0L || itemId == 2L || (itemId == 1L && isPagesTabEnabled)
-
-	override fun getItemCount(): Int = if (isPagesTabEnabled) 3 else 2
-
-	override fun createFragment(position: Int): Fragment = when (position) {
-		0 -> ChaptersFragment()
-		1 -> if (isPagesTabEnabled) PagesFragment() else BookmarksFragment()
-		2 -> BookmarksFragment()
-		else -> throw IllegalArgumentException("Invalid position $position")
+	override fun createFragment(position: Int): Fragment = when (tabs[position]) {
+		ChaptersPagesSheet.TAB_CHAPTERS -> ChaptersFragment()
+		ChaptersPagesSheet.TAB_PAGES -> PagesFragment()
+		ChaptersPagesSheet.TAB_BOOKMARKS -> BookmarksFragment()
+		else -> error("Invalid tab")
 	}
 
 	override fun onConfigureTab(tab: TabLayout.Tab, position: Int) {
-		tab.setIcon(
-			when (position) {
-				0 -> R.drawable.ic_list
-				1 -> if (isPagesTabEnabled) R.drawable.ic_grid else R.drawable.ic_bookmark
-				2 -> R.drawable.ic_bookmark
-				else -> 0
-			},
-		)
-		// tab.setText(
-		// 	when (position) {
-		// 		0 -> R.string.chapters
-		// 		1 -> if (isPagesTabEnabled) R.string.pages else R.string.bookmarks
-		// 		2 -> R.string.bookmarks
-		// 		else -> 0
-		// 	},
-		// )
+		when (tabs[position]) {
+			ChaptersPagesSheet.TAB_CHAPTERS -> tab.setIcon(R.drawable.ic_list).setContentDescription(R.string.chapters)
+			ChaptersPagesSheet.TAB_PAGES -> tab.setIcon(R.drawable.ic_grid).setContentDescription(R.string.pages)
+			ChaptersPagesSheet.TAB_BOOKMARKS -> tab.setIcon(R.drawable.ic_bookmark).setContentDescription(R.string.bookmarks)
+		}
 	}
+}
+
+internal fun detailsTabs(pages: Boolean, bookmarks: Boolean) = buildList {
+	add(ChaptersPagesSheet.TAB_CHAPTERS)
+	if (pages) add(ChaptersPagesSheet.TAB_PAGES)
+	if (bookmarks) add(ChaptersPagesSheet.TAB_BOOKMARKS)
 }

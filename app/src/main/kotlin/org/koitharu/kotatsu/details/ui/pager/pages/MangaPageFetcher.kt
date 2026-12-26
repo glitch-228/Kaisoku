@@ -19,7 +19,7 @@ import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
 import okio.buffer
-import okio.openZip
+import org.koitharu.kotatsu.core.archive.openMangaZip
 import okio.source
 import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.image.BitmapDecoderCompat
@@ -149,7 +149,7 @@ class MangaPageFetcher(
         val uri = pageUrl.toUri()
         if (org.koitharu.kotatsu.core.archive.ArchiveImageUris.isSensitive(options.context, uri)) return null
         val bytes = when {
-            uri.isZipUri() -> FileSystem.SYSTEM.openZip(uri.schemeSpecificPart.toPath()).use { zipFs ->
+            uri.isZipUri() -> FileSystem.SYSTEM.openMangaZip(uri.schemeSpecificPart.toPath()).use { zipFs ->
                 val entryPath = ("/" + uri.fragment.orEmpty()).toPath()
                 zipFs.source(entryPath).use { it.buffer().readByteArray() }
             }

@@ -654,6 +654,7 @@
     <string name="enable_source">Включить источник</string>
     <string name="unsupported_source">Этот источник манги не поддерживается</string>
     <string name="show_pages_thumbs">Показать миниатюры страниц</string>
+    <string name="hide_empty_bookmarks_tab">Скрывать вкладку «Закладки», если закладок нет</string>
     <string name="show_pages_thumbs_summary">Включить вкладку «Страницы» на экране сведений</string>
     <string name="error_no_data_received">Данные не были получены с сервера</string>
     <string name="hours_short">%d ч.</string>
