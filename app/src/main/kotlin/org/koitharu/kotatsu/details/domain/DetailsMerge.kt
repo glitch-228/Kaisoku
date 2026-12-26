@@ -19,6 +19,7 @@ internal fun isMangaDetailsUrl(failedUrl: String, sourceUrl: String, publicUrl: 
 	val path = failed.encodedPath.trimEnd('/')
 	if (listOfNotNull(source, public).any { failed.host == it.host && path == it.encodedPath.trimEnd('/') }) return true
 	val slug = sourceUrl.trim('/').takeUnless { it.contains('/') || it.isBlank() } ?: return false
-	return failed.host == "api.cdnlibs.org" && path == "/api/manga/$slug" &&
-		public?.host in setOf("mangalib.org", "mangalib.me", "hentailib.me", "hentailib.org", "slashlib.me")
+	return failed.host in setOf("api.cdnlibs.org", "hapi.hentaicdn.org") && path == "/api/manga/$slug" &&
+		public?.host in setOf("mangalib.org", "mangalib.me", "hentailib.me", "hentailib.org", "v1.hentailib.org",
+			"slashlib.me", "v2.slashlib.me", "v2.shlib.life")
 }

@@ -47,7 +47,7 @@ data class MangaDetails(
         get() = !manga.source.name.startsWith("lnreader:") && !manga.source.hasChapterText()
 
     val local: LocalManga?
-        get() = localManga ?: if (manga.isLocal) LocalManga(manga) else null
+        get() = localManga ?: if (manga.isLocal && isLocalFileUrl(manga.url)) LocalManga(manga) else null
 
     val coverUrl: String?
         get() = override?.coverUrl
@@ -132,4 +132,11 @@ data class MangaDetails(
                 matches(lc.getDisplayLanguage(Locale.ENGLISH))
         }
     }
+}
+
+/** A restored local entry can still carry a source link or a document URI. */
+internal fun isLocalFileUrl(url: String): Boolean {
+    if (!url.startsWith("file:/") || (url.startsWith("file://") && !url.startsWith("file:///"))) return false
+    val path = url.substringBefore('?').substringBefore('#')
+    return path.length > 6 && path.drop(6).any { it != '/' }
 }

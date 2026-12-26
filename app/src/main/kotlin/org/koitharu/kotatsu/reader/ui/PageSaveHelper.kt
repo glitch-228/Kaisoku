@@ -21,7 +21,7 @@ import okio.IOException
 import okio.Path.Companion.toPath
 import okio.Source
 import okio.buffer
-import okio.openZip
+import org.koitharu.kotatsu.core.archive.openMangaZip
 import okio.sink
 import okio.source
 import org.koitharu.kotatsu.core.LocalizedAppContext
@@ -184,7 +184,7 @@ class PageSaveHelper @AssistedInject constructor(
             } finally { bitmap.recycle() }
         }
         uri.isFileUri() -> uri.toFile().source()
-        uri.isZipUri() -> FileSystem.SYSTEM.openZip(uri.schemeSpecificPart.toPath())
+        uri.isZipUri() -> FileSystem.SYSTEM.openMangaZip(uri.schemeSpecificPart.toPath())
             .source(requireNotNull(uri.fragment).toPath())
 
         else -> throw IllegalArgumentException("Bad uri $uri: unsupported scheme")

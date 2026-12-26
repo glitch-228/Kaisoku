@@ -7,6 +7,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Sink
 import okio.Source
+import okio.openZip
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -90,3 +91,12 @@ class ArchiveFileSystem(private val file: File, private val archives: ArchiveRep
     }
     private fun readOnly(): Nothing = throw IOException("Archive access is read-only; export a separate copy to change protection")
 }
+
+// Okio can list ZIP64 entries yet fail to read a local header beyond the 32-bit offset limit.
+// Keep nested archives on their owning filesystem and use the same path for indexes and images.
+internal fun FileSystem.openMangaZip(path: Path, repository: () -> ArchiveRepository = { ArchiveAccess.repository }): FileSystem =
+    if (this === FileSystem.SYSTEM && path.toFile().length() >= 0xffff_ffffL) {
+        ArchiveFileSystem(path.toFile(), repository())
+    } else {
+        openZip(path)
+    }

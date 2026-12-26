@@ -13,7 +13,7 @@ import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
-import okio.openZip
+import org.koitharu.kotatsu.core.archive.openMangaZip
 import okio.buffer
 import org.koitharu.kotatsu.local.data.NovelChapterArchive
 import org.jetbrains.annotations.Blocking
@@ -209,7 +209,7 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
                     // MULTIPLE_CBZ stores one nested archive per chapter. Inspect only a bounded
                     // number of directory entries, never chapter contents or image allocations.
                     runCatchingCancellable {
-                        fileSystem.openZip(path).use { zip ->
+                        fileSystem.openMangaZip(path).use { zip ->
                             zip.listRecursively(Path.DIRECTORY_SEPARATOR.toPath()).take(256)
                                 .any { it.isChapterHtml() && zip.isRegularFile(it) }
                         }
@@ -291,7 +291,7 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
                     return@runCatchingCancellable uri.child(file, resolve = true)
                 }
                 if (recursive && file.isZip()) {
-                    openZip(file).use { zipFs ->
+                    openMangaZip(file).use { zipFs ->
                         zipFs.findFirstImageUri(Path.DIRECTORY_SEPARATOR.toPath())?.let { subUri ->
                             val subPath = subUri.path.orEmpty().removePrefix(uri.path.orEmpty())
                                 .replace(REGEX_PARENT_PATH_PREFIX, "")
@@ -410,7 +410,7 @@ class LocalMangaParser(private val uri: Uri) : org.koitharu.kotatsu.core.parser.
 
         private fun archiveFileSystem(file: File): FileSystem = if (
             org.koitharu.kotatsu.core.archive.ArchiveRepository.inspectEntries(file).any { it.isEncrypted }
-        ) ArchiveFileSystem(file, ArchiveAccess.repository) else FileSystem.SYSTEM.openZip(file.toOkioPath())
+        ) ArchiveFileSystem(file, ArchiveAccess.repository) else FileSystem.SYSTEM.openMangaZip(file.toOkioPath())
 
         private fun String.toRootedPath(): Path = if (startsWith(Path.DIRECTORY_SEPARATOR)) {
             this

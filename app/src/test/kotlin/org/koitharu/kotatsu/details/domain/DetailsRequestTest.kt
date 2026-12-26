@@ -31,6 +31,11 @@ class DetailsRequestTest {
 		assertFalse(isMangaDetailsUrl("https://images.example/title", "/title", "https://readmanga.ru/title"))
 	}
 	@Test fun mangaLibApiMetadataIsDistinctFromChapters() {
+		for (domain in listOf("v2.shlib.life", "v2.slashlib.me", "v1.hentailib.org")) {
+			val title = "https://$domain/ru/manga/1--title"
+			assertTrue(isMangaDetailsUrl("https://hapi.hentaicdn.org/api/manga/1--title", "1--title", title))
+			assertFalse(isMangaDetailsUrl("https://hapi.hentaicdn.org/api/manga/1--title/chapters", "1--title", title))
+		}
 		assertTrue(isMangaDetailsUrl("https://api.cdnlibs.org/api/manga/1--title?fields[]=summary", "1--title", "https://mangalib.org/ru/manga/1--title"))
 		assertFalse(isMangaDetailsUrl("https://api.cdnlibs.org/api/manga/1--title/chapters", "1--title", "https://mangalib.org/ru/manga/1--title"))
 	}

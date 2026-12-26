@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.details.data
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaParserSource
@@ -12,6 +13,14 @@ class MangaDetailsLocaleTest {
         null, null, emptySet(), null, emptySet(), null, null, null, source)
     private fun chapter(id: Long, branch: String) = MangaChapter(id, "Chapter", 1f, 0,
         "/$id", null, 0, branch, source)
+
+    @Test fun restoredLocalEntriesRequireFilePaths() {
+        for (invalid in listOf("https://example.org/title", "content://documents/title", "file:", "file:///","file://host/book", "file:/?q=1")) {
+            assertNull(MangaDetails(manga.copy(source = LocalMangaSource, url = invalid)).local)
+        }
+        assertTrue(isLocalFileUrl("file:/storage/series/book.cbz"))
+        assertTrue(isLocalFileUrl("file:///storage/series/book%201.cbz"))
+    }
 
     @Test fun selectedLanguageBranchOverridesSourceLanguageWithoutMutatingChapters() {
         val chapters = listOf(chapter(1, "English"), chapter(2, "Русский"))

@@ -13,7 +13,7 @@ import coil3.toAndroidUri
 import kotlinx.coroutines.runInterruptible
 import okio.Path.Companion.toPath
 import okio.buffer
-import okio.openZip
+import org.koitharu.kotatsu.core.archive.openMangaZip
 import org.koitharu.kotatsu.core.util.MimeTypes
 import org.koitharu.kotatsu.core.util.ext.isZipUri
 import coil3.Uri as CoilUri
@@ -35,7 +35,7 @@ class CbzFetcher(
 		val filePath = uri.schemeSpecificPart.toPath()
 		val entryName = requireNotNull(uri.fragment)
 		val entryPath = entryName.toPath()
-		val fs = options.fileSystem.openZip(filePath)
+		val fs = options.fileSystem.openMangaZip(filePath)
 		val mimeType = fs.source(entryPath).buffer().inputStream().use { input ->
 			BitmapDecoderCompat.probeMimeType(input, MimeTypes.getMimeTypeFromExtension(entryName))
 		}
