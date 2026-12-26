@@ -1,0 +1,9 @@
+- Save reading profiles for comics and novels.
+- Filter History and Favorites by content type.
+- Adjust page swipes and fit wide spreads.
+- Hide empty bookmarks and pin date headings.
+- Fixed page grid scrolling and large CBZ imports.
+- Update trackers from browser chapters.
+- Switch source languages and resume paused downloads.
+- Updated SlashLib, MangaLib, MangaGeko, AinzScans and Manhuaus.
+- Added BKKManga and We Tried TLS.
