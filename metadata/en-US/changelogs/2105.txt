@@ -1,0 +1,8 @@
+- Open Synchronization directly from Services or search for individual settings.
+- Choose all Google Drive sync sections in one place.
+- Switch Google accounts and confirm what to merge.
+- Pause Google Drive sync without changing your sync provider.
+- Choose manual sync or include additional sections in scheduled syncs.
+- Check Google storage and see clearer sync errors.
+- Skip unchanged transfers and keep the last cloud copy of unchecked sections.
+- Keep syncing other sections when custom covers are too large.
