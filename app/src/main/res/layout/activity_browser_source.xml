@@ -119,7 +119,15 @@
         app:trackCornerRadius="0dp"
         tools:visibility="visible" />
 
-    <!-- FAB: Open in Tsuki Reader (shown on chapter pages) -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_tracker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="16dp"
+        android:contentDescription="@string/tracker_manual_chapter"
+        android:visibility="gone"
+        app:srcCompat="@drawable/ic_sync" />
     <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fab_open_reader"
         android:layout_width="wrap_content"

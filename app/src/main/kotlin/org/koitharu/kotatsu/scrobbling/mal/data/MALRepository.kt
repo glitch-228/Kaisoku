@@ -129,6 +129,11 @@ class MALRepository @Inject constructor(
             requireNotNull(session.accountId).toString(), mediaId.toString(), title, row)
     }
 
+    override suspend fun readWithTotals(mediaId: Long) =
+        org.koitharu.kotatsu.scrobbling.common.data.TrackerRawMutation.readWithTotals(
+            this, ScrobblerService.MAL, okHttp, mediaId,
+        )
+
     override val supportsRawWrites: Boolean get() = true
 
     override suspend fun mutateRawEntry(

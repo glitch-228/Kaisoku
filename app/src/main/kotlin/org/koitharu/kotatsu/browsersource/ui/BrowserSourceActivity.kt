@@ -1,6 +1,12 @@
 package org.koitharu.kotatsu.browsersource.ui
 
 import android.content.Context
+import androidx.lifecycle.lifecycleScope
+import org.koitharu.kotatsu.core.ui.dialog.setEditText
+import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -56,6 +62,9 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class BrowserSourceActivity : AppCompatActivity() {
 
+    @Inject lateinit var trackers: Set<@JvmSuppressWildcards Scrobbler>
+    private var editionUrl: String? = null
+    private var submittingChapter = false
     @Inject lateinit var adBlock: AdBlock
     @Inject lateinit var settings: AppSettings
     @Inject lateinit var browserSourceRepository: BrowserSourceRepository
@@ -227,6 +236,7 @@ class BrowserSourceActivity : AppCompatActivity() {
                 binding.progressBar.isVisible = true
                 updateNavButtons()
                 binding.fabOpenReader.hide()
+                binding.fabTracker.hide()
                 binding.fabAddToLibrary.hide()
             }
 
@@ -248,7 +258,11 @@ class BrowserSourceActivity : AppCompatActivity() {
 
                     when {
                         BrowserSourceChapterDetector.isChapterUrl(pageUrl) -> maybeShowOpenReaderFab()
-                        BrowserSourceChapterDetector.isDetailUrl(pageUrl)  -> binding.fabAddToLibrary.show()
+                        BrowserSourceChapterDetector.isDetailUrl(pageUrl) -> {
+                            editionUrl = pageUrl
+                            binding.fabAddToLibrary.show()
+                        }
+                        else -> editionUrl = null
                     }
 
                     view.evaluateJavascript(BrowserSourceChapterDetector.GET_PAGE_META_JS) { json ->
@@ -316,6 +330,68 @@ class BrowserSourceActivity : AppCompatActivity() {
 
     private fun maybeShowOpenReaderFab() {
         binding.fabOpenReader.show()
+        val detail = editionUrl ?: return
+        val host = android.net.Uri.parse(baseUrl).host ?: return
+        val chapterUrl = binding.webView.url ?: return
+        if (settings.isIncognitoModeEnabled || listOf(detail, chapterUrl).any {
+                val uri = android.net.Uri.parse(it)
+                uri.scheme !in setOf("http", "https") || !uri.host.equals(host, ignoreCase = true)
+            }) return
+        val source = customSourcesRepository.findById(sourceId)?.let(::CustomMangaSource) ?: return
+        val titleId = "${source.name}:$detail".longHashCode()
+        binding.fabTracker.show()
+        binding.fabTracker.setOnClickListener {
+            if (submittingChapter) return@setOnClickListener
+            lifecycleScope.launch {
+                val matches = trackers.filter { it.isEnabled }.mapNotNull { tracker ->
+                    runCatchingCancellable { tracker.getScrobblingInfoOrNull(titleId) }.getOrNull()
+                        ?.let { tracker to it }
+                }
+                if (binding.webView.url != chapterUrl || isFinishing) return@launch
+                if (matches.isEmpty()) {
+                    Toast.makeText(this@BrowserSourceActivity, R.string.tracker_link_first, Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                MaterialAlertDialogBuilder(this@BrowserSourceActivity).setTitle(R.string.tracker_manual_chapter)
+                    .setItems(matches.map { (_, info) -> getString(info.scrobbler.titleResId) + " · " + info.title }
+                        .toTypedArray()) { _, index ->
+                        val (tracker, info) = matches[index]
+                        chooseChapter(tracker, info, chapterUrl)
+                    }.show()
+            }
+        }
+    }
+
+    private fun chooseChapter(tracker: Scrobbler, info: ScrobblingInfo, url: String) {
+        val builder = MaterialAlertDialogBuilder(this).setTitle(info.title)
+        val input = builder.setEditText(android.text.InputType.TYPE_CLASS_NUMBER, singleLine = true).apply {
+            hint = getString(R.string.tracker_manual_chapter)
+            setText((info.chapter + 1).toString())
+            selectAll()
+        }
+        builder
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply) { _, _ ->
+                val number = input.text.toString().toIntOrNull() ?: return@setPositiveButton
+                if (number <= info.chapter) {
+                    Toast.makeText(this, R.string.tracker_higher, Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                MaterialAlertDialogBuilder(this).setTitle(info.scrobbler.titleResId)
+                    .setMessage(getString(R.string.tracker_chapter_review, info.title, number))
+                    .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply) confirm@{ _, _ ->
+                        if (binding.webView.url != url || submittingChapter || settings.isIncognitoModeEnabled) return@confirm
+                        submittingChapter = true
+                        lifecycleScope.launch {
+                            try {
+                                val result = runCatchingCancellable { tracker.submitChapter(info, number) }
+                                Toast.makeText(this@BrowserSourceActivity,
+                                    if (result.isSuccess) R.string.updated else R.string.error, Toast.LENGTH_LONG).show()
+                            } finally {
+                                submittingChapter = false
+                            }
+                        }
+                    }.show()
+            }.show()
     }
 
     // ── Reader integration ────────────────────────────────────────────────────

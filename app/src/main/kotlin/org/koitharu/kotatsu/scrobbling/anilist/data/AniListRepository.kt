@@ -292,6 +292,11 @@ class AniListRepository @Inject constructor(
             owner.toString(), mediaId.toString(), title, row)
     }
 
+    override suspend fun readWithTotals(mediaId: Long) =
+        org.koitharu.kotatsu.scrobbling.common.data.TrackerRawMutation.readWithTotals(
+            this, ScrobblerService.ANILIST, okHttp, mediaId,
+        )
+
     override val supportsRawWrites: Boolean get() = true
 
     override suspend fun mutateRawEntry(

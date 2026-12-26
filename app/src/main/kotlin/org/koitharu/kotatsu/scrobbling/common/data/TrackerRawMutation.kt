@@ -42,13 +42,23 @@ internal object TrackerRawMutation {
         expected: TrackerReference,
         patch: TrackerPatch,
         allowCreate: Boolean,
-    ): TrackerRemoteEntry = repository.storage.mutationMutex.withLock {
+    ): TrackerRemoteEntry = withWire(repository, service, baseClient) { owner, wire ->
+        require(owner == expected.owner) { "Tracker account changed" }
+        mutate(service, owner, expected, patch, allowCreate, wire)
+    }
+
+    suspend fun readWithTotals(repository: ScrobblerRepository, service: ScrobblerService,
+        baseClient: OkHttpClient, mediaId: Long): TrackerRemoteEntry? =
+        withWire(repository, service, baseClient) { owner, wire -> read(service, owner, mediaId.toString(), wire).entry }
+
+    private suspend fun <T> withWire(repository: ScrobblerRepository, service: ScrobblerService,
+        baseClient: OkHttpClient, action: suspend (TrackerOwner, TrackerRawMutationWire) -> T): T = repository.storage.mutationMutex.withLock {
         val session = repository.accountSession()
         val client = privateTrackerClient(baseClient)
         repository.storage.withSession(session) {
             withTrackerRequestGuard({ repository.storage.checkSession(session) }) {
                 val owner = repository.readRawOwner()
-                require(owner == expected.owner && owner.provider == service.name) { "Tracker account changed" }
+                require(owner.provider == service.name) { "Tracker account changed" }
                 val wire = TrackerRawMutationWire { original ->
                     currentCoroutineContext().ensureActive()
                     repository.storage.checkSession(session)
@@ -61,7 +71,7 @@ internal object TrackerRawMutation {
                         currentCoroutineContext().ensureActive()
                     }
                 }
-                mutate(service, owner, expected, patch, allowCreate, wire).also { repository.storage.checkSession(session) }
+                action(owner, wire).also { repository.storage.checkSession(session) }
             }
         }
     }

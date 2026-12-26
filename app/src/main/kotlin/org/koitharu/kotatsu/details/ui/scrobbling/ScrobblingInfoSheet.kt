@@ -25,6 +25,9 @@ import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.sanitize
 import org.koitharu.kotatsu.databinding.SheetScrobblingBinding
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.details.ui.DetailsViewModel
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
@@ -86,11 +89,30 @@ class ScrobblingInfoSheet :
 
 
     override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-        viewModel.updateScrobbling(
-            index = scrobblerIndex,
-            rating = requireViewBinding().ratingBar.rating / requireViewBinding().ratingBar.numStars,
-            status = ScrobblingStatus.entries.getOrNull(position),
-        )
+        val selected = ScrobblingStatus.entries.getOrNull(position) ?: return
+        val info = viewModel.scrobblingInfo.value.getOrNull(scrobblerIndex) ?: return
+        if (info.status == selected) return
+        val rating = requireViewBinding().ratingBar.run { rating / numStars }
+        fun statusOnly() {
+            if (info == viewModel.scrobblingInfo.value.getOrNull(scrobblerIndex)) {
+                viewModel.updateScrobbling(scrobblerIndex, rating, selected)
+            }
+        }
+        if (selected != ScrobblingStatus.COMPLETED) return statusOnly()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val total = runCatchingCancellable {
+                viewModel.completionTarget(info)
+            }.getOrNull()
+            if (requireViewBinding().spinnerStatus.selectedItemPosition != position ||
+                info != viewModel.scrobblingInfo.value.getOrNull(scrobblerIndex)) return@launch
+            if (total == null) return@launch statusOnly()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setMessage(getString(R.string.tracker_chapter_review, info.title, total))
+                .setPositiveButton(R.string.apply) { _, _ -> viewModel.completeWithProgress(info, total) }
+                .setNegativeButton(R.string.tracker_keep_progress) { _, _ -> statusOnly() }
+                .setOnCancelListener { viewBinding?.spinnerStatus?.setSelection(info.status?.ordinal ?: -1) }
+                .show()
+        }
     }
 
     override fun onNothingSelected(parent: AdapterView<*>?) = Unit

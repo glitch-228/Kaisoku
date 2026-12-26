@@ -36,6 +36,9 @@ interface ScrobblerRepository {
         throw UnsupportedOperationException("This tracker does not support incoming progress")
     }
 
+    suspend fun readWithTotals(mediaId: Long): org.koitharu.kotatsu.scrobbling.v2.TrackerRemoteEntry? =
+        readRawEntry(mediaId)
+
     /** Independent read-only catalogue page; never adopts a list entry or updates progress. */
     suspend fun readCataloguePage(query: String, cursor: String? = null):
         org.koitharu.kotatsu.search.unified.CataloguePage {

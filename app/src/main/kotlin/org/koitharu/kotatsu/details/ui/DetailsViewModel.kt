@@ -338,6 +338,16 @@ class DetailsViewModel @Inject constructor(
         }
     }
 
+    suspend fun completionTarget(info: ScrobblingInfo): Int? =
+        scrobblers.firstOrNull { it.scrobblerService == info.scrobbler }?.completionTarget(info)
+
+    fun completeWithProgress(info: ScrobblingInfo, chapter: Int) {
+        val tracker = scrobblers.firstOrNull { it.scrobblerService == info.scrobbler } ?: return
+        launchJob(Dispatchers.Default) {
+            tracker.submitChapter(info, chapter, complete = true)
+        }
+    }
+
     fun updateScrobbling(index: Int, rating: Float, status: ScrobblingStatus?) {
         val scrobbler = getScrobbler(index) ?: return
         launchJob(Dispatchers.Default) {

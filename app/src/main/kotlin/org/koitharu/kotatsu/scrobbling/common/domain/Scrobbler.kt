@@ -188,6 +188,39 @@ abstract class Scrobbler(
             trackerRepository.storage.invalidateLibrary(requireNotNull(trackerRepository.storage.requestSession().accountId))
         } }
 
+    suspend fun completionTarget(info: ScrobblingInfo): Int? = withAccount {
+        if (info.accountId != trackerRepository.storage.requestSession().accountId) return@withAccount null
+        val remote = runCatchingCancellable { trackerRepository.readWithTotals(info.targetId) }.getOrNull()
+            ?: return@withAccount null
+        if (remote.reference.owner != trackerRepository.readRawOwner() ||
+            remote.reference.mediaId != info.targetId.toString() ||
+            remote.reference.owner.provider != info.scrobbler.name ||
+            remote.progress?.unit != "chapter") return@withAccount null
+        val progress = remote.progress.number?.toIntOrNull() ?: return@withAccount null
+        remote.total?.toIntOrNull()?.takeIf { it > maxOf(progress, info.chapter) }
+    }
+
+    /** Explicit single-account correction. Never synthesize a read or a local history record. */
+    suspend fun submitChapter(info: ScrobblingInfo, chapter: Int, complete: Boolean = false) = withAccount {
+        trackerRepository.storage.mutationMutex.withLock {
+            val owner = requireNotNull(trackerRepository.storage.requestSession().accountId)
+            require(info.scrobbler == scrobblerService && info.accountId == owner && chapter > 0)
+            val link = requireNotNull(db.getScrobblingDao().find(scrobblerService.id, info.mangaId, owner))
+            check(link.targetId == info.targetId && link.id == info.rateId && chapter > link.chapter)
+            val status = if (complete) requireNotNull(statuses[ScrobblingStatus.COMPLETED]) else null
+            val edition = outgoingRawOwner(info.mangaId)
+            withOutgoingLinkGuard(link, edition) {
+                trackerRepository.storage.progress.invalidate(owner, info.mangaId, manual = true)
+                trackerRepository.updateRate(link.id, info.mangaId, chapter)
+                trackerRepository.storage.invalidateLibrary(owner)
+            }
+            if (status != null) withOutgoingLinkGuard(link, edition) {
+                trackerRepository.updateStatus(link.id, info.mangaId, status)
+                trackerRepository.storage.invalidateLibrary(owner)
+            }
+        }
+    }
+
     suspend fun updateStatusOnly(mangaId: Long, status: ScrobblingStatus) = withAccount {
         trackerRepository.storage.mutationMutex.withLock {
             val owner = requireNotNull(trackerRepository.storage.requestSession().accountId)
@@ -266,6 +299,8 @@ abstract class Scrobbler(
             coverUrl = mangaInfo.cover,
             description = mangaInfo.descriptionHtml.parseAsHtml().sanitize(),
             externalUrl = mangaInfo.url,
+            accountId = accountId,
+            rateId = id,
         )
     }
 }
