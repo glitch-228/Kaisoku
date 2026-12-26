@@ -9,7 +9,7 @@
     <string name="extended_drive_status">Extended Drive status</string>
     <string name="extended_drive_resume">Resume saved publication</string>
     <string name="extended_drive_resume_description">Check and finish the saved upload with its original content. Newer local edits stay on this device and can be sent with a later Sync now. Files whose causal or privacy state cannot be preserved remain paused for review.</string>
-    <string name="extended_drive_automatic">Sync automatically every six hours</string>
+    <string name="extended_drive_automatic">Use the Google Drive sync schedule</string>
     <string name="extended_drive_copy">Copy sync diagnostics</string>
     <string name="extended_drive_ready">Account checked; extended Drive sync enabled</string>
     <string name="extended_drive_running">Extended Drive sync is running</string>

@@ -48,14 +48,9 @@
         android:title="@string/google_drive">
 
         <Preference
-            android:key="extended_drive_settings"
-            android:fragment="org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveSettingsFragment"
-            android:title="@string/extended_drive_title" />
-
-        <Preference
             android:key="drive_authorize"
             android:persistent="false"
-            android:title="@string/drive_connect" />
+            android:title="@string/drive_account" />
 
         <Preference
             android:key="drive_sync_now"
@@ -74,24 +69,31 @@
             android:entries="@array/drive_content_sections"
             android:entryValues="@array/drive_content_section_values"
             android:key="drive_content"
+            android:summary="@string/drive_sections_hint"
             android:persistent="false"
             android:title="@string/sync_content" />
 
         <SwitchPreferenceCompat
             android:key="drive_wifi_only"
             android:persistent="false"
-            android:title="@string/wifi_only" />
+            android:title="@string/drive_unmetered" />
 
         <SwitchPreferenceCompat
             android:key="drive_sync_on_start"
             android:persistent="false"
             android:title="@string/sync_on_start" />
 
+        <SwitchPreferenceCompat android:key="drive_extra_auto" android:persistent="false"
+            android:title="@string/drive_extra_auto" />
+        <Preference android:key="drive_resume" android:title="@string/extended_drive_resume" />
+        <Preference android:key="drive_details" android:title="@string/drive_details" />
+
         <Preference
             android:key="drive_disconnect"
             android:persistent="false"
             android:summary="@string/drive_disconnect_summary"
-            android:title="@string/disconnect" />
+            android:title="@string/drive_disable" />
+        <Preference android:key="drive_revoke" android:title="@string/drive_revoke" />
     </PreferenceCategory>
 
 </PreferenceScreen>

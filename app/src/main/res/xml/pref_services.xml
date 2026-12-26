@@ -132,37 +132,21 @@
             android:summary="@string/reading_time_estimation_summary"
             android:title="@string/reading_time_estimation" />
     </PreferenceScreen>
-    <PreferenceScreen
-        android:key="section_services_sync"
+    <Preference
+        android:fragment="org.koitharu.kotatsu.settings.SyncSettingsFragment"
+        android:key="sync_settings"
         android:title="@string/section_services_sync_title"
         android:summary="@string/section_services_sync_summary"
         android:persistent="false"
         app:iconSpaceReserved="false"
-        android:widgetLayout="@layout/preference_widget_section">
-        <extra
-            android:name="kaisoku_settings_section"
-            android:value="true" />
-        <PreferenceScreen
-            android:fragment="org.koitharu.kotatsu.settings.SyncSettingsFragment"
-            android:key="sync_settings"
-            android:title="@string/sync" />
-    </PreferenceScreen>
-    <PreferenceScreen
-        android:key="section_services_libraries"
+        android:widgetLayout="@layout/preference_widget_section" />
+    <Preference
+        android:key="remote_libraries_beta"
         android:title="@string/section_services_libraries_title"
         android:summary="@string/section_services_libraries_summary"
         android:persistent="false"
         app:iconSpaceReserved="false"
-        android:widgetLayout="@layout/preference_widget_section">
-        <extra
-            android:name="kaisoku_settings_section"
-            android:value="true" />
-        <Preference
-            android:key="remote_libraries_beta"
-            android:persistent="false"
-            android:title="@string/remote_library_title"
-            android:summary="@string/remote_library_summary" />
-    </PreferenceScreen>
+        android:widgetLayout="@layout/preference_widget_section" />
     <PreferenceScreen
         android:key="section_services_discord"
         android:title="@string/section_services_discord_title"

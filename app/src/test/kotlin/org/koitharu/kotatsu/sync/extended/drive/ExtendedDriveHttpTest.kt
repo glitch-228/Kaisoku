@@ -50,6 +50,42 @@ class ExtendedDriveHttpTest {
     }
     @After fun tearDown() { if (::server.isInitialized) server.stop(); executor.shutdownNow() }
 
+    @Test fun verifiedCacheReusesUnchangedContentAndRepairsCorruption() = runBlocking<Unit> {
+        val cache = java.nio.file.Files.createTempDirectory("drive-cache").toFile()
+        try {
+            val base = "http://127.0.0.1:" + server.address.port
+            val client = ExtendedDriveHttp(OkHttpClient(), "$base/drive/v3/".toHttpUrl(),
+                "$base/upload/drive/v3/".toHttpUrl(), cache)
+            handler = { exchange ->
+                if (exchange.requestURI.rawQuery?.contains("alt=media") == true) exchange.bytes(body)
+                else exchange.reply(file.metadata())
+            }
+            assertArrayEquals(body, client.download(session, file))
+            val calls = received.get()
+            assertArrayEquals(body, client.download(session, file))
+            assertEquals(calls, received.get())
+            val stored = cache.listFiles()!!.single()
+            stored.writeBytes(ByteArray(body.size))
+            assertArrayEquals(body, client.download(session, file))
+            assertEquals(calls * 2, received.get())
+            assertArrayEquals(body, stored.readBytes())
+        } finally {
+            cache.deleteRecursively()
+        }
+    }
+
+    @Test fun rateLimitKeepsReasonAndDelayWithoutResponseText() = runBlocking<Unit> {
+        handler = {
+            it.responseHeaders.set("Retry-After", "90")
+            it.bytes("""{"error":{"message":"private","errors":[{"reason":"userRateLimitExceeded"}]}}""".toByteArray(), 403)
+        }
+        val before = System.currentTimeMillis()
+        val failure = runCatching { transport.user(token) {} }.exceptionOrNull() as ExtendedDriveHttpException
+        assertTrue(failure.failure.retryable)
+        assertTrue(checkNotNull(failure.failure.retryAt) >= before + 90_000)
+        assertFalse(failure.toString().contains("private"))
+    }
+
     @Test fun authenticatedAboutUsesOpaquePermissionIdAndNeverNeedsEmail() = runBlocking<Unit> {
         var authorization: String? = null
         var fields: String? = null

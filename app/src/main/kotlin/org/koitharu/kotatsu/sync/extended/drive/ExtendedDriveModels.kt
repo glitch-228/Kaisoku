@@ -136,8 +136,12 @@ internal interface ExtendedDriveTransport {
 enum class ExtendedDriveStatus {
     DISABLED, READY, RUNNING, SUCCESS, PARTIAL, SIGN_IN_REQUIRED, STALE_SESSION, RECOVERY_REQUIRED,
     REVIEW_REQUIRED, STORAGE_ERROR, NETWORK_ERROR, QUOTA, BUSY,
+    RATE_LIMIT, PROJECT_LIMIT, POLICY, PERMISSION, TOO_LARGE, WAITING_NETWORK,
 }
 
 data class ExtendedDriveResult(val status: ExtendedDriveStatus, val lanes: Map<String, ExtendedDriveStatus> = emptyMap())
 
-internal class ExtendedDriveHttpException(val status: Int) : IOException("Extended Drive HTTP $status")
+internal class ExtendedDriveHttpException(val status: Int, body: String = "", retryAfter: String? = null) :
+    IOException("Extended Drive HTTP $status") {
+    val failure = org.koitharu.kotatsu.sync.drive.DriveApiException(status, body, retryAfter, "extended")
+}

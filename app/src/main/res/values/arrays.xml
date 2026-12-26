@@ -33,6 +33,7 @@
 		<item>GOOGLE_DRIVE</item>
 	</string-array>
 	<string-array name="drive_sync_intervals">
+		<item>@string/drive_manual_only</item>
 		<item>@string/every_15_minutes</item>
 		<item>@string/every_hour</item>
 		<item>@string/every_6_hours</item>
@@ -40,6 +41,7 @@
 		<item>@string/daily</item>
 	</string-array>
 	<string-array name="drive_sync_interval_values" translatable="false">
+		<item>0</item>
 		<item>15</item>
 		<item>60</item>
 		<item>360</item>

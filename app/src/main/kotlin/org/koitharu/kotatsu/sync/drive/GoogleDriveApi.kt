@@ -15,12 +15,14 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import org.koitharu.kotatsu.core.network.BaseHttpClient
+import org.koitharu.kotatsu.parsers.util.await
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClient) {
+class GoogleDriveApi internal constructor(baseClient: OkHttpClient, private val driveBase: String, private val uploadBase: String) {
+    @Inject constructor(@BaseHttpClient client: OkHttpClient) : this(client, DRIVE_BASE, UPLOAD_BASE)
 
 	private val client = baseClient.newBuilder().apply {
 		interceptors().clear()
@@ -29,7 +31,7 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 		connectTimeout(20, TimeUnit.SECONDS)
 		readTimeout(60, TimeUnit.SECONDS)
 		writeTimeout(60, TimeUnit.SECONDS)
-		callTimeout(0, TimeUnit.SECONDS)
+		callTimeout(150, TimeUnit.SECONDS)
 	}.build()
 	private val json = Json { ignoreUnknownKeys = true }
 
@@ -47,6 +49,7 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 	data class DriveUser(
 		@SerialName("displayName") val displayName: String? = null,
 		@SerialName("emailAddress") val emailAddress: String? = null,
+		@SerialName("permissionId") val permissionId: String? = null,
 	)
 
 	@Serializable
@@ -56,14 +59,23 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
     )
 
 	@Serializable
-	private data class AboutResponse(@SerialName("user") val user: DriveUser? = null)
+	data class AboutResponse(val user: DriveUser? = null, val storageQuota: StorageQuota? = null)
+
+	@Serializable
+	data class StorageQuota(val limit: String? = null, val usage: String? = null) {
+		fun availableBytes(): Long? {
+			val total = limit?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
+			val used = usage?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
+			return (total - used).coerceAtLeast(0)
+		}
+	}
 
     suspend fun listSyncFiles(token: String): List<DriveFile> {
         val files = mutableListOf<DriveFile>()
         val seen = hashSetOf<String>()
         var page: String? = null
         do {
-            val result = executeJson(Request.Builder().url("$DRIVE_BASE/files".toHttpUrl().newBuilder()
+            val result = executeJson(Request.Builder().url("$driveBase/files".toHttpUrl().newBuilder()
                 .addQueryParameter("spaces", "appDataFolder")
                 .addQueryParameter("q", "(name = '$SYNC_FILE_NAME' or name contains '$REPLICA_PREFIX') and trashed = false")
                 .addQueryParameter("pageSize", "1000")
@@ -80,7 +92,7 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 	suspend fun getFile(token: String, fileId: String): DriveFile = executeJson(
 		Request.Builder()
 			.url(
-				"$DRIVE_BASE/files/$fileId".toHttpUrl().newBuilder()
+				"$driveBase/files/$fileId".toHttpUrl().newBuilder()
 					.addQueryParameter("fields", "id,name,modifiedTime,version,size,md5Checksum")
 					.build(),
 		)
@@ -89,27 +101,36 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 		DriveFile.serializer(),
 	)
 
-	suspend fun getUser(token: String): DriveUser? = executeJson(
+	suspend fun getAbout(token: String): AboutResponse = executeJson(
 		Request.Builder()
-			.url("$DRIVE_BASE/about?fields=user")
+			.url("$driveBase/about?fields=user,storageQuota(limit,usage)")
 			.bearer(token)
 			.build(),
 		AboutResponse.serializer(),
-	).user
+	)
 
 	suspend fun openDownload(token: String, fileId: String, offset: Long): Response = withContext(Dispatchers.IO) {
 		val request = Request.Builder()
-			.url("$DRIVE_BASE/files/$fileId?alt=media")
+			.url("$driveBase/files/$fileId?alt=media")
 			.bearer(token)
 			.apply { if (offset > 0L) header("Range", "bytes=$offset-") }
 			.build()
-		client.newCall(request).execute().also { response ->
+		newCall(request).await().also { response ->
 			if (response.code !in setOf(200, 206)) {
-				val message = response.body.string().take(500)
-				response.close()
-				throw DriveApiException(response.code, message)
+				throw response.use { it.toException() }
 			}
 		}
+	}
+
+	@Serializable
+	private data class GeneratedIds(val space: String, val ids: List<String>)
+
+	internal suspend fun generateId(token: String): String {
+		val result = executeJson(Request.Builder()
+			.url("$driveBase/files/generateIds?space=appDataFolder&count=1&type=files")
+			.bearer(token).build(), GeneratedIds.serializer())
+		check(result.space == "appDataFolder")
+		return result.ids.single().also { check(it.matches(Regex("[A-Za-z0-9_-]{1,256}"))) }
 	}
 
 	suspend fun beginResumableUpload(
@@ -117,18 +138,20 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 		fileId: String?,
 		length: Long,
         fileName: String = SYNC_FILE_NAME,
+        createId: String? = null,
     ): String = withContext(Dispatchers.IO) {
 		val metadata = if (fileId == null) {
 			json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
+                "id" to JsonPrimitive(checkNotNull(createId)),
                 "name" to JsonPrimitive(fileName), "parents" to JsonArray(listOf(JsonPrimitive("appDataFolder"))),
             )))
 		} else {
 			"{}"
 		}
 		val url = if (fileId == null) {
-			"$UPLOAD_BASE/files?uploadType=resumable"
+			"$uploadBase/files?uploadType=resumable"
 		} else {
-			"$UPLOAD_BASE/files/$fileId?uploadType=resumable"
+			"$uploadBase/files/$fileId?uploadType=resumable"
 		}
 		val requestBody = metadata.toRequestBody(JSON_MEDIA_TYPE)
 		val builder = Request.Builder()
@@ -137,7 +160,7 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 			.header("X-Upload-Content-Type", if (fileName.endsWith(".gz")) "application/gzip" else "application/json")
 			.header("X-Upload-Content-Length", length.toString())
 			.method(if (fileId == null) "POST" else "PATCH", requestBody)
-		client.newCall(builder.build()).execute().use { response ->
+		newCall(builder.build()).await().use { response ->
 			if (!response.isSuccessful) throw response.toException()
 			response.header("Location") ?: throw DriveApiException(response.code, "Missing resumable session URL")
 		}
@@ -149,7 +172,7 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 			.header("Content-Range", "bytes */$length")
 			.put(ByteArray(0).toRequestBody(JSON_MEDIA_TYPE))
 			.build()
-		client.newCall(request).execute().use(::parseUploadResponse)
+		newCall(request).await().use(::parseUploadResponse)
 	}
 
 	suspend fun uploadChunk(
@@ -164,11 +187,11 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 			.header("Content-Range", "bytes $offset-$end/$length")
 			.put(bytes.toRequestBody(JSON_MEDIA_TYPE))
 			.build()
-		client.newCall(request).execute().use(::parseUploadResponse)
+		newCall(request).await().use(::parseUploadResponse)
 	}
 
 	suspend fun deleteFile(token: String, fileId: String) = withContext(Dispatchers.IO) {
-		client.newCall(Request.Builder().url("$DRIVE_BASE/files/$fileId").bearer(token).delete().build()).execute().use {
+		newCall(Request.Builder().url("$driveBase/files/$fileId").bearer(token).delete().build()).await().use {
 			if (!it.isSuccessful && it.code != 404) throw it.toException()
 		}
 	}
@@ -188,15 +211,32 @@ class GoogleDriveApi @Inject constructor(@BaseHttpClient baseClient: OkHttpClien
 		request: Request,
 		serializer: kotlinx.serialization.KSerializer<T>,
 	): T = withContext(Dispatchers.IO) {
-		client.newCall(request).execute().use { response ->
+		newCall(request).await().use { response ->
 			if (!response.isSuccessful) throw response.toException()
 			json.decodeFromString(serializer, response.body.string())
 		}
 	}
 
+	private fun newCall(request: Request): okhttp3.Call {
+		DriveRunStats.current.get()?.let {
+			it.guard()
+			it.requests++
+			if (request.method == "PUT") it.uploaded += request.body?.contentLength() ?: 0L
+		}
+		return client.newCall(request)
+	}
+
 	private fun Request.Builder.bearer(token: String) = header("Authorization", "Bearer $token")
 
-	private fun Response.toException() = DriveApiException(code, body.string().take(500).ifBlank { message })
+	private fun Response.toException() = DriveApiException(code, peekBody(16_384L).string(), header("Retry-After"),
+		when {
+			request.url.encodedPath.endsWith("/about") -> "about"
+			request.url.encodedPath.endsWith("/generateIds") -> "allocate"
+			request.method != "GET" -> "upload"
+			request.url.queryParameter("alt") == "media" -> "download"
+			request.url.encodedPath.endsWith("/files") -> "list"
+			else -> "metadata"
+		})
 
 	data class DriveUploadResponse(val nextOffset: Long, val complete: Boolean, val file: DriveFile?)
 

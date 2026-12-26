@@ -79,6 +79,9 @@ class AppBackupAgent : BackupAgent() {
         mode: Long,
         mtime: Long
     ) {
+        // Old backups also contain a writer ID and resumable session from the other installation.
+        if (destination?.parentFile?.name == "shared_prefs" && destination.name in setOf("google_drive_sync.xml",
+                "google_drive_download.xml", "google_drive_replica_metadata.xml", "google_drive_pref_versions.xml")) return
         if (destination?.name?.endsWith(".bk.zip") == true) {
             restoreBackupFile(
                 data.fileDescriptor,

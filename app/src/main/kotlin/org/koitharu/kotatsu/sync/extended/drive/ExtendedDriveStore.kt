@@ -149,6 +149,13 @@ internal class ExtendedDriveStore(val directory: File) {
             (value["lanes"] as? JsonObject)?.mapValues { ExtendedDriveStatus.valueOf(it.value.stringValue()) }.orEmpty())
     }
 
+    @Synchronized fun hasPending(configuration: ExtendedDriveConfiguration): Boolean {
+        val owner = configuration.permissionId ?: return false
+        return configuration.enabled && configuration.namespaces.any {
+            File(publications, laneKey(owner, it) + ".pending").isFile
+        }
+    }
+
     @Synchronized fun publication(owner: String, namespace: String): ExtendedDrivePublication? {
         val file = File(publications, laneKey(owner, namespace) + ".pending")
         if (!file.exists()) return null

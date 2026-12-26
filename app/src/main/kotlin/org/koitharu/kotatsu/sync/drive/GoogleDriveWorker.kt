@@ -40,7 +40,14 @@ class GoogleDriveWorker(
 ) : CoroutineWorker(context, params) {
 
 	override suspend fun doWork(): Result = coroutineScope {
-		if (settings.backend != SyncBackend.GOOGLE_DRIVE) return@coroutineScope Result.success()
+		val automatic = !inputData.getBoolean(MANUAL, false)
+		val generation = inputData.getString(GENERATION)
+		if (!settings.acceptsWork(generation)) return@coroutineScope Result.success()
+		if (!settings.isDriveActive) return@coroutineScope Result.success()
+		if (automatic && (settings.intervalMinutes <= 0 || !android.content.ContentResolver.getMasterSyncAutomatically() ||
+			settings.storageBlocked || (inputData.getBoolean(STARTUP, false) && !settings.isSyncOnStart))
+		) return@coroutineScope Result.success()
+		if (settings.retryAt > System.currentTimeMillis()) return@coroutineScope Result.retry()
 		setForeground(getForegroundInfo())
 		val progressJob = launch {
 			repository.progress.collectLatest { progress ->
@@ -55,7 +62,7 @@ class GoogleDriveWorker(
 			}
 		}
 		try {
-			when (val result = repository.sync()) {
+			when (val result = repository.sync(automatic, generation ?: "/", inputData.getBoolean(RESUME, false))) {
 				DriveSyncResult.Success -> Result.success()
 				DriveSyncResult.SignInRequired -> Result.failure()
 				is DriveSyncResult.Error -> if (result.retryable && runAttemptCount < 3) Result.retry() else Result.failure()
@@ -114,33 +121,57 @@ class GoogleDriveWorker(
 	) : PeriodicWorkScheduler {
 
 		override suspend fun schedule() {
-			if (settings.backend != SyncBackend.GOOGLE_DRIVE || settings.intervalMinutes <= 0) {
+			retireLegacyWorkers()
+			if (!settings.isDriveActive) {
 				unschedule()
+				return
+			}
+			if (settings.intervalMinutes <= 0) {
+				cancelAutomatic()
 				return
 			}
 			val request = PeriodicWorkRequestBuilder<GoogleDriveWorker>(
 				settings.intervalMinutes.coerceAtLeast(15).toLong(),
 				TimeUnit.MINUTES,
 			)
+				.setInputData(androidx.work.workDataOf(GENERATION to settings.generation))
+				.setInitialDelay(settings.intervalMinutes.toLong(), TimeUnit.MINUTES)
 				.setConstraints(constraints())
 				.setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
 				.build()
 			workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request).await()
 		}
 
-		override suspend fun unschedule() {
+		private suspend fun cancelAutomatic() {
 			workManager.cancelUniqueWork(WORK_NAME).await()
+			workManager.cancelUniqueWork(WORK_START_NAME).await()
+		}
+
+		private suspend fun retireLegacyWorkers() {
+			if (settings.legacyWorkersRetired) return
+			workManager.cancelUniqueWork("extended-drive-sync").await()
+			workManager.cancelUniqueWork("extended-drive-startup").await()
+			settings.legacyWorkersRetired = true
+		}
+
+		override suspend fun unschedule() {
+			retireLegacyWorkers()
+			cancelAutomatic()
 			workManager.cancelUniqueWork(WORK_NOW_NAME).await()
 		}
 
 		override suspend fun isScheduled(): Boolean =
 			workManager.awaitUniqueWorkInfoByName(WORK_NAME).any { !it.state.isFinished }
 
-		suspend fun startNow() {
+		suspend fun startNow(automatic: Boolean = false, resume: Boolean = false) {
+			if (!settings.isDriveActive) return
+			if (automatic && (settings.intervalMinutes <= 0 || !settings.isSyncOnStart || settings.storageBlocked)) return
 			val request = OneTimeWorkRequestBuilder<GoogleDriveWorker>()
+				.setInputData(androidx.work.workDataOf(GENERATION to settings.generation, MANUAL to !automatic, STARTUP to automatic, RESUME to resume))
+				.setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
 				.setConstraints(constraints(requireBatteryNotLow = false))
 				.build()
-			workManager.enqueueUniqueWork(WORK_NOW_NAME, ExistingWorkPolicy.KEEP, request).await()
+			workManager.enqueueUniqueWork(if (automatic) WORK_START_NAME else WORK_NOW_NAME, ExistingWorkPolicy.KEEP, request).await()
 		}
 
 		private fun constraints(requireBatteryNotLow: Boolean = true) = Constraints.Builder()
@@ -150,6 +181,11 @@ class GoogleDriveWorker(
 	}
 
 	companion object {
+		private const val GENERATION = "drive_generation"
+		private const val RESUME = "drive_resume"
+		private const val MANUAL = "manual"
+		private const val STARTUP = "startup"
+		private const val WORK_START_NAME = "google-drive-startup"
 		private const val WORK_NAME = "google-drive-sync"
 		private const val WORK_NOW_NAME = "google-drive-sync-now"
 		private const val CHANNEL_ID = "google_drive_sync"

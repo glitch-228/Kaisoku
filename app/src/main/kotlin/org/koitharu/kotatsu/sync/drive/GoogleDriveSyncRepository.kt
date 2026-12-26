@@ -1,11 +1,13 @@
 package org.koitharu.kotatsu.sync.drive
 
 import android.content.Context
+import android.text.format.Formatter
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,10 +15,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveRepository
+import org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveStatus
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,35 +41,123 @@ class GoogleDriveSyncRepository @Inject constructor(
 	private val auth: GoogleDriveAuth,
 	private val api: GoogleDriveApi,
     private val replicaStore: DriveReplicaStore,
+    private val extended: ExtendedDriveRepository,
 ) {
 
 	private val mutex = Mutex()
+	// Scoped to the account resolved by the current serialized sync.
+	private var availableBytes: Long? = null
+	private var generation = ""
+	private var cacheScope = ""
+	private lateinit var stats: DriveRunStats
+	private val downloads by lazy { DriveDownloadCache(File(context.cacheDir, "drive-snapshots")) }
 	private val mutableProgress = MutableStateFlow(DriveSyncProgress(DriveSyncProgress.Stage.IDLE))
 	val progress = mutableProgress.asStateFlow()
 
-	suspend fun sync(): DriveSyncResult = mutex.withLock {
-		if (settings.backend != SyncBackend.GOOGLE_DRIVE) return DriveSyncResult.Success
-		try {
-			mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.AUTHORIZING)
-			val authorization = auth.authorize()
-			if (authorization !is DriveAuthorization.Token) {
-				settings.lastSyncError = context.getString(R.string.drive_authorization_required)
-				return DriveSyncResult.SignInRequired
+	suspend fun selectedUser(token: DriveAuthorization.Token): GoogleDriveApi.DriveUser {
+		val user = api.getAbout(token.value).user
+		check(user != null && !user.emailAddress.isNullOrBlank() && !user.permissionId.isNullOrBlank()) {
+			context.getString(R.string.drive_authorization_required)
+		}
+		return user
+	}
+
+	// Wait for cancelled work (including any in-flight database transaction) before
+	// replacing the account. Only local transfer staging files belong to this session.
+	suspend fun useAccount(user: GoogleDriveApi.DriveUser) = withContext(Dispatchers.IO) {
+		mutex.withLock {
+			val email = requireNotNull(user.emailAddress).also { require(it.isNotBlank()) }
+			if (!settings.matchesDriveAccount(email, user.permissionId)) {
+				settings.clearUploadState()
+				context.getSharedPreferences(DOWNLOAD_PREFS, Context.MODE_PRIVATE)
+					.getString(KEY_DOWNLOAD_PATH, null)?.let { File(it).delete() }
+				clearDownloadState()
+				downloads.clear()
+				settings.diagnostic = ""
+				settings.lastSyncTimestamp = 0L
+				settings.retryAt = 0L
+				settings.storageBlocked = false
 			}
-			val result = runSyncWithTokenRetry(authorization.value)
+			settings.lastSyncError = null
+			settings.invalidateSelection()
+			settings.identify(user)
+		}
+	}
+
+    suspend fun storageQuota(): GoogleDriveApi.StorageQuota? = withContext(Dispatchers.IO) {
+        val token = auth.authorize(accountEmail = settings.accountEmail) as? DriveAuthorization.Token
+            ?: throw DriveAuthorizationRequiredException()
+        val about = api.getAbout(token.value)
+        val user = checkNotNull(about.user)
+        check(settings.matchesDriveAccount(user.emailAddress, user.permissionId))
+        about.storageQuota
+    }
+
+    suspend fun sync(automatic: Boolean, queuedGeneration: String, resume: Boolean): DriveSyncResult =
+        run(queuedGeneration, automatic, resume) {
+            (auth.authorize(accountEmail = settings.accountEmail) as? DriveAuthorization.Token)?.value
+        }
+
+    internal suspend fun run(queuedGeneration: String, automatic: Boolean, resume: Boolean,
+        tokenProvider: suspend () -> String?): DriveSyncResult = withContext(Dispatchers.IO) {
+        serialized(queuedGeneration, automatic, resume, tokenProvider)
+    }
+
+    private suspend fun serialized(queuedGeneration: String, automatic: Boolean, resume: Boolean,
+        tokenProvider: suspend () -> String?): DriveSyncResult = mutex.withLock {
+        generation = settings.generation
+        if (!settings.acceptsWork(queuedGeneration) || !settings.isDriveActive) return DriveSyncResult.Success
+        if (automatic && (settings.intervalMinutes <= 0 || settings.storageBlocked)) return DriveSyncResult.Success
+        if (settings.retryAt > System.currentTimeMillis()) return DriveSyncResult.Error(settings.lastSyncError, true)
+        stats = DriveRunStats(::checkSelection)
+        var completed = false
+        try {
+            val config = extended.storage.configuration()
+            val extra = config.enabled && (!automatic || config.automatic)
+            if (resume && (!extra || !extended.storage.store.hasPending(config))) return DriveSyncResult.Success
+            if (settings.contentSections.isEmpty() && !extra) return DriveSyncResult.Success
+            availableBytes = null
+            mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.AUTHORIZING)
+            val result = withContext(stats.context()) {
+                runSyncWithTokenRetry(tokenProvider, automatic, resume, extra)
+            }
+            completed = result == DriveSyncResult.Success
 			if (result is DriveSyncResult.Success) {
+				requireDriveEnabled()
+				settings.storageBlocked = false
 				settings.lastSyncTimestamp = System.currentTimeMillis()
 				settings.lastSyncError = null
 			}
 			result
 		} catch (e: CancellationException) {
 			throw e
+		} catch (e: DriveReplicaSizeException) {
+			val message = context.getString(R.string.drive_replica_too_large)
+			settings.lastSyncError = message
+			DriveSyncResult.Error(message, retryable = false)
 		} catch (e: DriveSchemaException) {
 			settings.lastSyncError = e.message
 			DriveSyncResult.Error(e.message, retryable = false)
 		} catch (e: DriveApiException) {
-			settings.lastSyncError = e.message
-			DriveSyncResult.Error(e.message, retryable = DriveTransferPolicy.isRetryableHttp(e.code))
+			stats.lastFailure = e
+			val message = when {
+				e.quotaExceeded -> {
+					val free = availableBytes
+					val size = settings.uploadLength
+					if (free != null && size > 0) context.getString(
+						R.string.drive_quota_details,
+						Formatter.formatShortFileSize(context, free),
+						Formatter.formatShortFileSize(context, size),
+					) else context.getString(R.string.drive_quota_error)
+				}
+				else -> context.getString(e.messageId, e.code)
+			}
+			// A refused resumable session is not reusable, even after space is freed.
+			checkSelection()
+			settings.recordLimit(e)
+			if (stats.basic == "incomplete" && !e.retryable && (e.code == 403 || e.quotaExceeded || e.code == 413 || e.code == 409)) settings.clearUploadState()
+			settings.lastSyncError = message
+			DriveSyncResult.Error(message, retryable = e.retryable || e.code == 409)
 		} catch (e: ApiException) {
 			val message = when {
 				DriveAuthorizationErrorPolicy.isApiConsoleSetupError(e.statusCode, e.message) -> {
@@ -74,7 +166,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 				}
 				e.statusCode == CommonStatusCodes.API_NOT_CONNECTED ->
 					"Google Identity Authorization API is unavailable; update or enable Google Play services"
-				else -> e.message ?: "Google Drive authorization failed (${e.statusCode})"
+				else -> "Google Drive authorization failed (${e.statusCode})"
 			}
 			settings.lastSyncError = message
 			DriveSyncResult.Error(
@@ -82,38 +174,113 @@ class GoogleDriveSyncRepository @Inject constructor(
 				retryable = e.statusCode == CommonStatusCodes.NETWORK_ERROR ||
 					e.statusCode == CommonStatusCodes.CONNECTION_SUSPENDED_DURING_CALL,
 			)
-		} catch (e: Throwable) {
-			settings.lastSyncError = e.message
-			DriveSyncResult.Error(e.message, retryable = true)
+		} catch (e: Exception) {
+			val diskFull = e is java.io.IOException && e.message?.contains("ENOSPC") == true
+			val message = context.getString(if (diskFull) R.string.drive_local_space else R.string.drive_sync_failed)
+			settings.lastSyncError = message
+			DriveSyncResult.Error(message, retryable = !diskFull && e is java.io.IOException)
 		} finally {
+			if (generation == settings.generation && settings.isDriveActive &&
+				mutableProgress.value.stage != DriveSyncProgress.Stage.IDLE) {
+				settings.diagnostic = stats.report(if (completed) "OK" else "incomplete", settings.retryAt)
+			}
 			mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.IDLE)
 		}
 	}
 
-	private suspend fun runSyncWithTokenRetry(initialToken: String): DriveSyncResult {
-		var token = initialToken
-		repeat(2) { attempt ->
-			try {
-				return syncWithToken(token)
-			} catch (e: DriveApiException) {
-				if (e.code != 401 || attempt != 0) throw e
-				auth.clearRejectedToken(token)
-				token = (auth.authorize() as? DriveAuthorization.Token)?.value
-					?: return DriveSyncResult.SignInRequired
-			}
-		}
-		return DriveSyncResult.Error("Google Drive authorization failed", retryable = false)
-	}
+    private suspend fun runSyncWithTokenRetry(
+        tokenProvider: suspend () -> String?, automatic: Boolean, resume: Boolean, extra: Boolean,
+    ): DriveSyncResult {
+        repeat(2) { attempt ->
+            requireDriveEnabled()
+            val token = tokenProvider() ?: return signInRequired()
+            try {
+                val about = api.getAbout(token)
+                availableBytes = about.storageQuota?.availableBytes()
+                requireDriveEnabled()
+                val user = about.user ?: return signInRequired()
+                val owner = user.permissionId?.takeIf(String::isNotBlank) ?: return signInRequired()
+                if (user.emailAddress.isNullOrBlank() || !settings.matchesDriveAccount(user.emailAddress, owner)) {
+                    settings.lastSyncError = context.getString(R.string.drive_account_mismatch)
+                    return DriveSyncResult.SignInRequired
+                }
+                settings.identify(user)
+                var sizeError: Int? = null
+                if (!resume && settings.contentSections.isNotEmpty()) {
+                    stats.basic = "incomplete"
+                    val sections = settings.backupSections
+                    try {
+                        exchange(token, settings.journalAccount, owner, sections)
+                        stats.basic = "OK"
+                    } catch (_: DrivePreferencesSizeException) {
+                        // Only retry a failed local merge. Keep the last published Settings records frozen.
+                        requireDriveEnabled()
+                        val rest = sections - DriveContentSection.SETTINGS.backupSections
+                        if (rest.any { it != BackupSection.INDEX }) {
+                            exchange(token, settings.journalAccount, owner, rest)
+                            stats.basic = "partial"
+                        }
+                        sizeError = R.string.drive_preferences_limit
+                    } catch (_: DriveReplicaSizeException) {
+                        sizeError = R.string.drive_replica_too_large
+                    }
+                }
+                if (extra) {
+                    requireDriveEnabled()
+                    if (extended.storage.configuration().permissionId != owner) return signInRequired()
+                    mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.MERGING)
+                    val result = extended.run(token, owner, automatic, resume, ::checkSelection)
+                    stats.additional = result.lanes.entries.joinToString("\n") { it.key + "=" + it.value.name }
+                    stats.lastFailure?.let { throw it }
+                    if (result.status != ExtendedDriveStatus.SUCCESS) {
+                        val failed = result.lanes.values + result.status
+                        val message = context.getString(when {
+                            ExtendedDriveStatus.RECOVERY_REQUIRED in failed -> R.string.extended_drive_recovery
+                            ExtendedDriveStatus.NETWORK_ERROR in failed -> R.string.extended_drive_network
+                            ExtendedDriveStatus.STORAGE_ERROR in failed -> R.string.extended_drive_storage
+                            else -> R.string.extended_drive_review
+                        })
+                        settings.lastSyncError = message
+                        return DriveSyncResult.Error(message, ExtendedDriveStatus.NETWORK_ERROR in failed)
+                    }
+                }
+                if (sizeError != null) {
+                    requireDriveEnabled()
+                    val message = context.getString(sizeError)
+                    settings.lastSyncError = message
+                    return DriveSyncResult.Error(message, false)
+                }
+                return DriveSyncResult.Success
+            } catch (e: DriveApiException) {
+                if (e.code != 401 || attempt != 0) throw e
+                auth.clearRejectedToken(token)
+                stats.lastFailure = null
+            }
+        }
+        return signInRequired()
+    }
 
-    private suspend fun syncWithToken(token: String, remoteRefreshAttempt: Int = 0): DriveSyncResult {
-        val user = api.getUser(token) ?: throw IllegalStateException("Google Drive account identity is unavailable")
-        val account = user.emailAddress?.lowercase()?.takeIf(String::isNotBlank)
-            ?: throw IllegalStateException("Google Drive account identity is unavailable")
-        settings.accountEmail = user.emailAddress
-        settings.accountName = user.displayName
+    private fun signInRequired(): DriveSyncResult {
+        settings.lastSyncError = context.getString(R.string.drive_authorization_required)
+        return DriveSyncResult.SignInRequired
+    }
+
+    private suspend fun exchange(
+        token: String, account: String, owner: String, selected: Set<BackupSection>, remoteRefreshAttempt: Int = 0,
+    ) {
+        requireDriveEnabled()
+        val sectionScope = selected.map { it.name }.sorted().joinToString(",")
+        cacheScope = "$owner/$sectionScope"
         var remoteFiles = api.listSyncFiles(token).sortedBy { it.modifiedTime }
+        // Do not replay a session rejected by an earlier release or a payload without a session.
+        if (settings.uploadPayloadPath != null && (settings.uploadSessionUrl == null ||
+                settings.lastSyncError?.contains("storageQuotaExceeded") == true)) {
+            settings.clearUploadState()
+        }
         if (settings.uploadSessionUrl != null) {
-            if (settings.uploadAccount != account) settings.clearUploadState()
+            if (settings.uploadGeneration != generation || settings.uploadAccount != account ||
+                settings.uploadFileId == null && remoteFiles.any { it.name == settings.uploadFileName }
+            ) settings.clearUploadState()
             else resumeUploadIfValid(token, remoteFiles.find { it.id == settings.uploadFileId })
             remoteFiles = api.listSyncFiles(token).sortedBy { it.modifiedTime }
             // A resumed payload can predate local edits: continue and capture the current state.
@@ -121,74 +288,119 @@ class GoogleDriveSyncRepository @Inject constructor(
         val replicas = mutableListOf<DriveReplica>()
         val legacy = mutableListOf<DriveReplicaStore.Legacy>()
         val temporary = mutableListOf<File>()
-        val ownFiles = mutableListOf<GoogleDriveApi.DriveFile>()
+        var ownFile: GoogleDriveApi.DriveFile? = null
+        var ownHash: String? = null
+        var bridgeHash: String? = null
         var compatibility: GoogleDriveApi.DriveFile? = null
-        val sectionScope = settings.backupSections.map { it.name }.sorted().joinToString(",")
+        requireDriveEnabled()
         val migrationScope = "$account/$sectionScope"
+        stats.cloudBytes = remoteFiles.sumOf { it.size?.toLongOrNull() ?: 0L }
+        stats.duplicates = 0
+        suspend fun snapshotFor(remote: GoogleDriveApi.DriveFile): File = withContext(Dispatchers.IO) {
+            requireDriveEnabled()
+            downloads.find(cacheScope, remote)?.let { return@withContext it }
+            val fresh = download(token, remote)
+            clearDownloadState()
+            downloads.retainVerified(cacheScope, remote, fresh).also { if (it == fresh) temporary.add(it) }
+        }
         try {
             for (remote in remoteFiles.filter { it.name != GoogleDriveApi.SYNC_FILE_NAME }) {
-                val snapshot = download(token, remote).also(temporary::add)
+                val snapshot = snapshotFor(remote)
                 val replica = DriveReplicaCodec.read(snapshot)
                 check(remote.name == GoogleDriveApi.replicaName(replica.device)) { "Google Drive replica identity mismatch" }
                 replicas += replica
-                if (replica.device == settings.deviceId) ownFiles += remote
-                clearDownloadState()
+                if (replica.device == settings.deviceId) {
+                    settings.observedFile(checkNotNull(remote.name), remote.id)
+                    if (ownFile != null) stats.duplicates++
+                    ownFile = remote
+                    ownHash = DriveSnapshotCodec.sha256(snapshot)
+                }
             }
             for (remote in remoteFiles.filter { it.name == GoogleDriveApi.SYNC_FILE_NAME }) {
-                val snapshot = download(token, remote).also(temporary::add)
+                val snapshot = snapshotFor(remote)
                 val backup = tempFile("drive-legacy", ".zip").also(temporary::add)
                 val metadata = DriveSnapshotCodec.read(snapshot, backup)
-                if (metadata.deviceId == settings.deviceId && metadata.replicaBridge) compatibility = remote
+                if (metadata.deviceId == settings.deviceId && metadata.replicaBridge) {
+                    settings.observedFile(GoogleDriveApi.SYNC_FILE_NAME, remote.id)
+                    if (compatibility != null) stats.duplicates++
+                    compatibility = remote
+                    bridgeHash = metadata.replicaHash
+                }
                 val hasReplica = metadata.replicaBridge && replicas.any { it.device == metadata.deviceId }
                 if (!hasReplica && !replicaStore.hasLegacyVersion(migrationScope, remote.id, remote.version.orEmpty())) {
                     legacy += DriveReplicaStore.Legacy(remote.id, remote.version.orEmpty(), backup, metadata)
                 }
-                clearDownloadState()
             }
             mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.MERGING)
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            if (settings.backend != SyncBackend.GOOGLE_DRIVE) return DriveSyncResult.Success
-            val replica = replicaStore.merge(account, settings.deviceId, settings.backupSections, replicas, legacy)
-            // Check every file, including legacy duplicates, before publication. Another device only writes its own replica.
-            val changed = remoteFiles.any { api.getFile(token, it.id).version != it.version }
-            if (changed) {
-                if (remoteRefreshAttempt < 1) return syncWithToken(token, remoteRefreshAttempt + 1)
-                throw DriveApiException(409, "Google Drive sync data changed during merge")
-            }
+            requireDriveEnabled()
+            val merged = replicaStore.merge(account, settings.deviceId, selected, replicas, legacy, beforeMerge = ::checkSelection)
+            val frozen = DriveReplicaMerge.preservePaused(merged, replicas)
+            val replica = frozen.copy(sections = frozen.sections.toSortedSet(),
+                records = frozen.records.sortedWith(compareBy({ it.section }, { it.key })),
+                legacyVersions = frozen.legacyVersions.toSortedMap())
             mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.PREPARING)
-            val payload = tempFile("drive-replica", ".json.gz")
+            requireDriveEnabled()
+            val payload = tempFile("drive-replica", ".json.gz").also(temporary::add)
             DriveReplicaCodec.write(payload, replica)
-            startUpload(token, ownFiles.lastOrNull(), payload, account, GoogleDriveApi.replicaName(settings.deviceId))
+            val hash = DriveSnapshotCodec.sha256(payload)
+            if (ownHash != hash || bridgeHash != hash) {
+                val latest = api.listSyncFiles(token)
+                if (latest.associate { it.id to it.version } != remoteFiles.associate { it.id to it.version }) {
+                    if (remoteRefreshAttempt < 1) return exchange(token, account, owner, selected, remoteRefreshAttempt + 1)
+                    throw DriveApiException(409, "Drive listing changed")
+                }
+            }
+            if (ownHash != hash) {
+                startUpload(token, ownFile, payload, account, GoogleDriveApi.replicaName(settings.deviceId), hash)
+            }
             replicaStore.acknowledgeLegacy(migrationScope, replica)
+            // A failed bridge upload must be repaired even if the primary replica is current.
+            if (bridgeHash == hash) return
+            requireDriveEnabled()
             // A schema-1 bridge lets older clients read newer data. New clients ignore bridges when the matching
             // authoritative replica exists. If an old client edits one, its ordinary writer removes the marker.
             val backup = tempFile("drive-compatibility", ".zip").also(temporary::add)
             replicaStore.writeCompatibilityBackup(backup, replica)
-            val bridge = tempFile("drive-bridge", ".json")
+            val bridge = tempFile("drive-bridge", ".json").also(temporary::add)
             DriveSnapshotCodec.write(bridge, backup, settings.deviceId,
-                sourceSettings = replicaStore.replicaSourceSettings(replica), replicaBridge = true)
+                sourceSettings = replicaStore.replicaSourceSettings(replica), replicaBridge = true, replicaHash = hash)
             startUpload(token, compatibility, bridge, account, GoogleDriveApi.SYNC_FILE_NAME)
-            return DriveSyncResult.Success
         } finally {
-            temporary.forEach(File::delete)
+            val pending = settings.uploadPayloadPath
+            temporary.forEach { if (it.absolutePath != pending) it.delete() }
         }
     }
 
+	private suspend fun requireDriveEnabled() {
+		currentCoroutineContext().ensureActive()
+		checkSelection()
+	}
+
+	private fun checkSelection() {
+		if (!settings.isDriveActive || settings.generation != generation) {
+			throw CancellationException("Drive settings changed")
+		}
+	}
+
 	private suspend fun startUpload(
         token: String, remote: GoogleDriveApi.DriveFile?, payload: File, account: String, fileName: String,
+        hash: String = DriveSnapshotCodec.sha256(payload),
     ) {
+        requireDriveEnabled()
 		settings.clearUploadState(deletePayload = true)
 		settings.uploadPayloadPath = payload.absolutePath
+		settings.uploadGeneration = generation
         settings.uploadAccount = account
         settings.uploadFileName = fileName
-		settings.uploadPayloadHash = DriveSnapshotCodec.sha256(payload)
+		settings.uploadPayloadHash = hash
 		settings.uploadLength = payload.length()
 		settings.uploadOffset = 0L
 		settings.uploadFileId = remote?.id
 		settings.uploadBaseVersion = remote?.version
 		settings.uploadCreatedAt = System.currentTimeMillis()
-		settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(),
-            settings.uploadFileName ?: GoogleDriveApi.SYNC_FILE_NAME)
+		val createId = if (remote == null) settings.reserveCreate(fileName) { api.generateId(token) } else null
+		requireDriveEnabled()
+		settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(), fileName, createId)
 		uploadPendingPayload(token)
 	}
 
@@ -208,21 +420,22 @@ class GoogleDriveSyncRepository @Inject constructor(
 			return false
 		}
 		val session = settings.uploadSessionUrl ?: return false
+		requireDriveEnabled()
 		val state = try {
 			api.queryUpload(session, payload.length())
 		} catch (e: DriveApiException) {
-			if (e.code != 404) throw e
-			settings.uploadOffset = 0L
-			settings.uploadCreatedAt = System.currentTimeMillis()
-			settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(),
-            settings.uploadFileName ?: GoogleDriveApi.SYNC_FILE_NAME)
-			null
+			if (e.code != 404 && e.code != 410) throw e
+			// A lost completion response can look like an expired session. Re-list
+			// and merge before deciding whether a new file is needed.
+			settings.clearUploadState()
+			return false
 		}
-		if (state?.complete == true) {
+		if (state.complete) {
+			confirmUpload(token, payload)
 			settings.clearUploadState()
 			return true
 		}
-		if (state != null) settings.uploadOffset = state.nextOffset
+		settings.uploadOffset = state.nextOffset
 		uploadPendingPayload(token)
 		return true
 	}
@@ -235,6 +448,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 			var session = checkNotNull(settings.uploadSessionUrl)
 			var restartedSession = false
 			while (offset < total) {
+				requireDriveEnabled()
 				mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.UPLOADING, offset, total)
 				input.seek(offset)
 				val bytes = ByteArray(minOf(UPLOAD_CHUNK_SIZE.toLong(), total - offset).toInt())
@@ -242,7 +456,12 @@ class GoogleDriveSyncRepository @Inject constructor(
 				val response = try {
 					api.uploadChunk(session, bytes, offset, total)
 				} catch (e: DriveApiException) {
-					if (e.code != 404 || restartedSession) throw e
+					if ((e.code != 404 && e.code != 410) || restartedSession) throw e
+					requireDriveEnabled()
+					if (settings.uploadFileId == null) {
+						settings.clearUploadState()
+						throw java.io.IOException("Drive upload expired before confirmation")
+					}
 					session = api.beginResumableUpload(token, settings.uploadFileId, total,
                         settings.uploadFileName ?: GoogleDriveApi.SYNC_FILE_NAME)
 					settings.uploadSessionUrl = session
@@ -255,13 +474,24 @@ class GoogleDriveSyncRepository @Inject constructor(
 				if (response.complete) {
 					offset = total
 				} else {
-					check(response.nextOffset > offset) { "Google Drive did not acknowledge upload progress" }
+					check(response.nextOffset in (offset + 1)..total) { "Google Drive did not acknowledge upload progress" }
 					offset = response.nextOffset
 				}
 				settings.uploadOffset = offset
 			}
 		}
+		confirmUpload(token, payload)
 		settings.clearUploadState()
+	}
+
+	private suspend fun confirmUpload(token: String, payload: File) {
+		requireDriveEnabled()
+		val name = checkNotNull(settings.uploadFileName)
+		val id = settings.uploadFileId ?: checkNotNull(settings.reservedId(name))
+		val file = api.getFile(token, id)
+		check(file.id == id && file.name == name && file.size?.toLongOrNull() == payload.length() &&
+			file.md5Checksum == payload.md5()) { "Drive did not confirm the upload" }
+		downloads.retainVerified(cacheScope, file, payload)
 	}
 
 	private suspend fun download(token: String, remote: GoogleDriveApi.DriveFile): File = withContext(Dispatchers.IO) {
@@ -303,9 +533,11 @@ class GoogleDriveSyncRepository @Inject constructor(
 				val body = it.body.byteStream()
 				val buffer = ByteArray(64 * 1024)
 				while (true) {
+					currentCoroutineContext().ensureActive()
 					val count = body.read(buffer)
 					if (count < 0) break
 					output.write(buffer, 0, count)
+					stats.downloaded += count
 					offset += count
 					mutableProgress.value = DriveSyncProgress(
 						DriveSyncProgress.Stage.DOWNLOADING,
@@ -328,19 +560,6 @@ class GoogleDriveSyncRepository @Inject constructor(
 
 	private fun tempFile(prefix: String, suffix: String): File =
 		File.createTempFile(prefix, suffix, File(context.noBackupFilesDir, "drive-sync").apply { mkdirs() })
-
-	private fun File.md5(): String {
-		val digest = MessageDigest.getInstance("MD5")
-		inputStream().use { input ->
-			val buffer = ByteArray(64 * 1024)
-			while (true) {
-				val count = input.read(buffer)
-				if (count < 0) break
-				digest.update(buffer, 0, count)
-			}
-		}
-		return digest.digest().joinToString("") { "%02x".format(it) }
-	}
 
 	companion object {
 		private const val UPLOAD_CHUNK_SIZE = 1024 * 1024

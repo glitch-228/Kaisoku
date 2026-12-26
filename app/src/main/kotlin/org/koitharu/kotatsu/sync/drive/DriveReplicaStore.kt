@@ -49,6 +49,7 @@ class DriveReplicaStore @Inject constructor(
         remote: List<DriveReplica>,
         legacy: List<Legacy>,
         checkCurrent: (() -> Unit)? = null,
+        beforeMerge: (() -> Unit)? = null,
     ): DriveReplica {
         currentCoroutineContext().ensureActive()
         val sections = requestedSections.filterNotTo(hashSetOf()) { it.isExtended }
@@ -58,9 +59,10 @@ class DriveReplicaStore @Inject constructor(
         return withContext(NonCancellable) {
         val mergedReplica = database.withTransaction {
         val db = database.openHelper.writableDatabase
+        beforeMerge?.invoke()
         checkCurrent?.invoke()
-        if (checkCurrent == null && context.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE)
-                .getString(SyncBackendSettings.KEY_BACKEND, null) != SyncBackend.GOOGLE_DRIVE.name) {
+        if (checkCurrent == null && !SyncBackendSettings.driveActive(
+                context.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE))) {
             throw kotlinx.coroutines.CancellationException("Google Drive synchronization was disabled")
         }
         val selected = sections.filter { it != BackupSection.INDEX }.mapTo(hashSetOf()) { it.entryName }
@@ -149,7 +151,7 @@ class DriveReplicaStore @Inject constructor(
                         authoritativeRecords = true,
                         preserveSettingsKeys = existingNetworkSettingsKeys(appSettings.getAllValues()),
                         mergedMangaIds = mergedMangaIds)
-                    check(result.isAllSuccess) { result.failures.firstOrNull()?.message ?: "Could not apply Google Drive replica" }
+                    result.failures.firstOrNull()?.let { throw it }
                 }
             } finally {
                 backup.delete()
@@ -176,11 +178,11 @@ class DriveReplicaStore @Inject constructor(
         }
     }
 
-    suspend fun writeCompatibilityBackup(file: File, replica: DriveReplica) = database.withTransaction {
-        val sections = BackupSection.entries.filterTo(hashSetOf()) { !it.isExtended && it.entryName in replica.sections }
-        ZipOutputStream(file.outputStream().buffered()).use {
-            backupRepository.createBackup(it, null, sections, includeCustomCovers = true)
-        }
+    fun writeCompatibilityBackup(file: File, replica: DriveReplica) {
+        // Use the same immutable snapshot for both formats. Archive-local category IDs
+        // keep frozen favourites linked even if their category was removed locally.
+        val ids = hashMapOf<String, Long>()
+        DriveReplicaBackup.write(file, replica.records) { uid -> ids.getOrPut(uid) { ids.size + 1L } }
     }
 
     fun replicaSourceSettings(replica: DriveReplica): Map<String, Map<String, String>> = replica.records

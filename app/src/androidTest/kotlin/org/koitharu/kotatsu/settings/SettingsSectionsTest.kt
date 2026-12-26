@@ -57,6 +57,11 @@ class SettingsSectionsTest {
         assertEquals("section_reader_translation", results.single { it.key == "translate_model" }.sectionKey)
         assertEquals("section_appearance_themes", results.single { it.key == "color_theme" }.sectionKey)
         assertEquals("section_sources_content", results.single { it.key == "no_nsfw" }.sectionKey)
+        assertEquals(SyncSettingsFragment::class.java, results.single { it.key == "drive_sync_now" }.fragmentClass)
+        val services = PreferenceManager(context).inflateFromResource(context, R.xml.pref_services, null)
+        val sync = services.findPreference<Preference>("sync_settings")!!
+        assertSame(services, sync.parent)
+        assertEquals(SyncSettingsFragment::class.java.name, sync.fragment)
         assertTrue(results.single { it.key == "reader_hold_left" }.breadcrumbs.any { it.contains("Controls") })
         val root = PreferenceManager(context).inflateFromResource(context, R.xml.pref_appearance, null)
         assertNotNull(root.findPreference<Preference>("nav_main")?.fragment)

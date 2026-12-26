@@ -24,7 +24,7 @@ class SettingsFragmentEntryPointsTest {
                 }
             }
         }
-        assertTrue(names.contains("org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveSettingsFragment"))
+        assertTrue(names.contains("org.koitharu.kotatsu.settings.SyncSettingsFragment"))
         assertTrue(names.contains("org.koitharu.kotatsu.sync.extended.appserver.ServerExtendedSettingsFragment"))
         val factory = FragmentFactory()
         for (name in names) {

@@ -95,7 +95,7 @@ object DriveReplicaBackup {
                         JsonObject(data + ("category_id" to JsonPrimitive(id)))
                     } else data
                 })
-                output.putNextEntry(ZipEntry(section.entryName))
+                output.putNextEntry(ZipEntry(section.entryName).apply { time = 0L })
                 output.write(value.toString().toByteArray(Charsets.UTF_8))
                 output.closeEntry()
             }

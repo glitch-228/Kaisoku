@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.sync.drive
 
+import android.accounts.Account
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
@@ -8,6 +9,7 @@ import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
 import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -58,15 +60,22 @@ data class DriveClientIdentity(
 class GoogleDriveAuth @Inject constructor(@ApplicationContext private val context: Context) {
 
 	private val client = Identity.getAuthorizationClient(context)
-	private val request = AuthorizationRequest.builder()
-		.setRequestedScopes(listOf(Scope(SCOPE_APPDATA)))
-		.build()
 
-	suspend fun authorize(activity: Activity? = null): DriveAuthorization {
+	suspend fun authorize(
+		activity: Activity? = null,
+		accountEmail: String? = null,
+		chooseAccount: Boolean = false,
+	): DriveAuthorization {
+		val request = authorizationRequest(accountEmail, chooseAccount)
 		val authorizationClient = activity?.let(Identity::getAuthorizationClient) ?: client
 		val result = authorizationClient.authorize(request).await()
 		return result.toAuthorization()
 	}
+
+	suspend fun revoke(account: String) {
+        client.revokeAccess(RevokeAccessRequest.builder().setAccount(Account(account, "com.google"))
+            .setScopes(listOf(Scope(SCOPE_APPDATA))).build()).await()
+    }
 
 	fun authorizationFromIntent(data: Intent?): DriveAuthorization.Token {
 		val result = client.getAuthorizationResultFromIntent(data)
@@ -118,11 +127,18 @@ class GoogleDriveAuth @Inject constructor(@ApplicationContext private val contex
 	}
 
 	companion object {
+		internal fun authorizationRequest(email: String?, chooseAccount: Boolean): AuthorizationRequest =
+			AuthorizationRequest.builder()
+				.setRequestedScopes(listOf(Scope(SCOPE_APPDATA)))
+				.apply {
+					if (chooseAccount) setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+					else if (!email.isNullOrBlank()) setAccount(Account(email, "com.google"))
+				}
+				.build()
+
 		const val SCOPE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"
 	}
 }
-
-class DriveApiException(val code: Int, message: String) : IOException(message)
 
 class DriveSchemaException(val remoteVersion: Int) :
 	IOException("Google Drive sync data uses newer schema $remoteVersion")

@@ -88,7 +88,7 @@ class VaultSyncRepository @Inject constructor(
 
     private suspend fun updateJournal() = database.withTransaction {
         database.openHelper.writableDatabase.execSQL("UPDATE ${DriveReplicaJournal.STATE} SET enabled=? WHERE id=1",
-            arrayOf(if (connection.enabled || backend.backend == SyncBackend.GOOGLE_DRIVE) 1 else 0))
+            arrayOf(if (connection.enabled || backend.isDriveActive) 1 else 0))
     }
 
     suspend fun accountLabel(): String? = connection.read()?.let { "${it.email} · ${it.url.toHttpUrl().host}" }

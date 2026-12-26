@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okio.utf8Size
 import java.io.File
 import java.io.InputStream
 import java.io.ByteArrayOutputStream
@@ -40,6 +41,16 @@ data class DriveReplicaRecord(
 }
 
 object DriveReplicaMerge {
+    // Opting out freezes only this device's last published values, including deletions.
+    // Never use local changes or copies from another device to fill an unchecked section.
+    internal fun preservePaused(current: DriveReplica, remote: List<DriveReplica>): DriveReplica {
+        val own = remote.filter { it.device == current.device }
+        val paused = own.flatMapTo(linkedSetOf()) { it.sections } - current.sections
+        if (paused.isEmpty()) return current
+        val frozen = merge(own).values.filter { it.section in paused }
+        return current.copy(sections = current.sections + paused, records = current.records + frozen)
+    }
+
     /** Tombstones participate in the same ordering; absence never means remote deletion. */
     fun merge(replicas: Iterable<DriveReplica>): Map<Pair<String, String>, DriveReplicaRecord> {
         val result = linkedMapOf<Pair<String, String>, DriveReplicaRecord>()
@@ -124,13 +135,16 @@ object DriveReplicaMerge {
     }
 }
 
+internal class DrivePreferencesSizeException : IllegalStateException("Manga preferences exceed the size limit")
+internal class DriveReplicaSizeException : IllegalStateException("Drive replica exceeds 128 MiB")
+
 object DriveReplicaCodec {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     fun write(file: File, replica: DriveReplica) {
-        GZIPOutputStream(file.outputStream().buffered()).use { output ->
-            output.write(json.encodeToString(DriveReplica.serializer(), replica).toByteArray(Charsets.UTF_8))
-        }
+        val jsonText = json.encodeToString(DriveReplica.serializer(), replica)
+        checkSize(jsonText.utf8Size())
+        GZIPOutputStream(file.outputStream().buffered()).bufferedWriter().use { it.write(jsonText) }
     }
 
     fun read(file: File): DriveReplica {
@@ -145,15 +159,20 @@ object DriveReplicaCodec {
         }
     }
 
-    fun InputStream.readBounded(max: Int): ByteArray {
+    fun InputStream.readBounded(max: Int, onOverflow: () -> Nothing = { error("Google Drive payload is too large") }): ByteArray {
         val output = ByteArrayOutputStream(minOf(max, 64 * 1024))
         val buffer = ByteArray(64 * 1024)
         while (true) {
             val count = read(buffer, 0, minOf(buffer.size, max - output.size() + 1))
             if (count < 0) return output.toByteArray()
-            check(output.size() + count <= max) { "Google Drive payload is too large" }
+            if (max == MAX_BYTES) checkSize(output.size().toLong() + count)
+            else if (output.size() + count > max) onOverflow()
             output.write(buffer, 0, count)
         }
+    }
+
+    internal fun checkSize(bytes: Long) {
+        if (bytes > MAX_BYTES) throw DriveReplicaSizeException()
     }
 
     private const val MAX_BYTES = 128 * 1024 * 1024

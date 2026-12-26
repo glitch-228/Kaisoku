@@ -1,0 +1,17 @@
+<resources>
+    <string name="drive_account">Аккаунт Google Диска</string>
+    <string name="drive_use">Подключить и синхронизировать</string>
+    <string name="drive_consent">Объединить выбранные данные на устройстве с Google Диском аккаунта %1$s</string>
+    <string name="drive_details">Подробности синхронизации</string>
+    <string name="drive_revoke">Отозвать доступ Kaisoku</string>
+    <string name="drive_revoke_info">Google отзовёт все выданные Kaisoku разрешения для этого аккаунта.</string>
+    <string name="drive_extra_auto">Включать дополнительные данные в автообмен</string>
+    <string name="drive_extra_name">%1$s · дополнительно</string>
+    <string name="drive_space">Хранилище Google: занято %1$s, лимит %2$s</string>
+    <string name="drive_inspect_space">Проверить место на Диске</string>
+    <string name="drive_ready">Готово к синхронизации</string>
+    <string name="drive_master_off">Автосинхронизация Android выключена</string>
+    <string name="drive_setup">Проверьте сервисы Google Play и настройки Drive API для этой сборки</string>
+    <string name="drive_local_space">Недостаточно места на устройстве</string>
+    <string name="drive_preferences_limit">Синхронизация настроек приостановлена. Уменьшите размер своих обложек или сохранённых настроек произведений и повторите попытку.</string>
+</resources>

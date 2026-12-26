@@ -4,12 +4,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.IOException
+import org.koitharu.kotatsu.sync.drive.DriveApiException.Reason
 
 /** Every create is immutable and journaled; only explicit Resume attempts an unknown publication/cleanup. */
 internal class ExtendedDriveCoordinator(
     private val store: ExtendedDriveStore,
     private val api: ExtendedDriveTransport,
     private val payloads: ExtendedDrivePayloads,
+    private val onLimit: (org.koitharu.kotatsu.sync.drive.DriveApiException) -> Unit = {},
 ) {
     suspend fun sync(session: ExtendedDriveSession, resume: Boolean = false,
         automatic: Boolean = false): ExtendedDriveResult = store.withWriter {
@@ -20,6 +22,7 @@ internal class ExtendedDriveCoordinator(
         if (configuration.permissionId != session.permissionId) {
             return@withWriter ExtendedDriveResult(ExtendedDriveStatus.STALE_SESSION)
         }
+        if (resume && !store.hasPending(configuration)) return@withWriter store.result()
         val context = currentCoroutineContext()
         val guard = {
             context.ensureActive()
@@ -92,7 +95,7 @@ internal class ExtendedDriveCoordinator(
                         } catch (error: CancellationException) { throw error }
                         catch (error: Exception) {
                             guard()
-                            statuses[namespace] = if (error is ReviewRequired) ExtendedDriveStatus.REVIEW_REQUIRED
+                            statuses[namespace] = if (error is ReviewRequired || error is ExtendedDriveHttpException) classify(error)
                                 else ExtendedDriveStatus.RECOVERY_REQUIRED
                         }
                     } catch (error: CancellationException) { throw error }
@@ -214,10 +217,16 @@ internal class ExtendedDriveCoordinator(
     }
 
     private fun classify(error: Exception): ExtendedDriveStatus = when (error) {
-        is ExtendedDriveHttpException -> when (error.status) {
-            401, 403 -> ExtendedDriveStatus.SIGN_IN_REQUIRED
-            413, 507 -> ExtendedDriveStatus.QUOTA
-            else -> ExtendedDriveStatus.NETWORK_ERROR
+        is ExtendedDriveHttpException -> when (error.failure.also(onLimit).reason) {
+            Reason.SIGN_IN -> ExtendedDriveStatus.SIGN_IN_REQUIRED
+            Reason.STORAGE -> ExtendedDriveStatus.QUOTA
+            Reason.RATE -> ExtendedDriveStatus.RATE_LIMIT
+            Reason.DAILY -> ExtendedDriveStatus.PROJECT_LIMIT
+            Reason.POLICY -> ExtendedDriveStatus.POLICY
+            Reason.SETUP -> ExtendedDriveStatus.PERMISSION
+            Reason.SIZE -> ExtendedDriveStatus.TOO_LARGE
+            Reason.PERMISSION -> ExtendedDriveStatus.PERMISSION
+            Reason.OTHER -> if (error.status == 403) ExtendedDriveStatus.PERMISSION else ExtendedDriveStatus.NETWORK_ERROR
         }
         is ReviewRequired, is IllegalArgumentException, is IllegalStateException -> ExtendedDriveStatus.REVIEW_REQUIRED
         is IOException -> ExtendedDriveStatus.NETWORK_ERROR

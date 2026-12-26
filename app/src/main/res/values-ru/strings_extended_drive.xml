@@ -9,7 +9,7 @@
     <string name="extended_drive_status">Состояние расширенной синхронизации с Google Drive</string>
     <string name="extended_drive_resume">Возобновить сохранённую отправку</string>
     <string name="extended_drive_resume_description">Проверяет и завершает сохранённую отправку с исходными данными. Более свежие локальные изменения останутся на этом устройстве: их можно отправить позже кнопкой «Синхронизировать сейчас». Если нельзя сохранить порядок изменений или условия конфиденциальности для файла, отправка останется на паузе до проверки.</string>
-    <string name="extended_drive_automatic">Синхронизировать автоматически каждые шесть часов</string>
+    <string name="extended_drive_automatic">Использовать расписание синхронизации с Google Диском</string>
     <string name="extended_drive_copy">Копировать данные диагностики</string>
     <string name="extended_drive_ready">Аккаунт проверен, расширенная синхронизация с Google Drive включена</string>
     <string name="extended_drive_running">Идёт расширенная синхронизация с Google Drive</string>

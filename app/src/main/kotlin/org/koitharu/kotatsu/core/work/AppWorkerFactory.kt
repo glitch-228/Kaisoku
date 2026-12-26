@@ -87,7 +87,6 @@ class AppWorkerFactory @Inject constructor(
     private val remoteLibraries: Provider<org.koitharu.kotatsu.remote.library.RemoteLibraryManager>,
     private val libraryImages: Provider<org.koitharu.kotatsu.remote.library.RemoteLibraryImageCache>,
     private val serverExtendedRepository: Provider<org.koitharu.kotatsu.sync.extended.appserver.ServerExtendedSyncRepository>,
-    private val extendedDriveRepository: Provider<org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveRepository>,
     private val outgoingProgress: Provider<org.koitharu.kotatsu.scrobbling.v2.progress.OutgoingProgressEngine>,
     private val outgoingCoordinator: Provider<org.koitharu.kotatsu.scrobbling.v2.progress.OutgoingProgressCoordinator>,
     private val community: Provider<org.koitharu.kotatsu.community.data.CommunityRepository>,
@@ -174,11 +173,6 @@ class AppWorkerFactory @Inject constructor(
         org.koitharu.kotatsu.sync.extended.appserver.ServerExtendedWorker::class.java.name ->
             org.koitharu.kotatsu.sync.extended.appserver.ServerExtendedWorker(
                 appContext, workerParameters, serverExtendedRepository.get(), syncBackendSettings.get(),
-            )
-
-        org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveWorker::class.java.name ->
-            org.koitharu.kotatsu.sync.extended.drive.ExtendedDriveWorker(
-                appContext, workerParameters, extendedDriveRepository.get(),
             )
 
         AniListProgressWorker::class.java.name -> AniListProgressWorker(

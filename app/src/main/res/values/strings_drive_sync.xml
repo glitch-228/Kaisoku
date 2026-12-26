@@ -1,0 +1,17 @@
+<resources>
+    <string name="drive_account">Google Drive account</string>
+    <string name="drive_use">Connect and sync</string>
+    <string name="drive_consent">Merge the selected data on this device with Google Drive account %1$s</string>
+    <string name="drive_details">Sync details</string>
+    <string name="drive_revoke">Revoke Kaisoku access</string>
+    <string name="drive_revoke_info">Google will revoke all permissions granted to Kaisoku for this account.</string>
+    <string name="drive_extra_auto">Include additional data in automatic sync</string>
+    <string name="drive_extra_name">%1$s · additional</string>
+    <string name="drive_space">Google storage: %1$s used, limit %2$s</string>
+    <string name="drive_inspect_space">Check Google storage</string>
+    <string name="drive_ready">Ready to sync</string>
+    <string name="drive_master_off">Android automatic sync is off</string>
+    <string name="drive_setup">Check Google Play services and this build’s Drive API configuration</string>
+    <string name="drive_local_space">Insufficient storage on this device</string>
+    <string name="drive_preferences_limit">Settings sync paused. Reduce the size of custom covers or saved title preferences and try again.</string>
+</resources>

@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.settings.ReaderSettingsFragment
 import org.koitharu.kotatsu.settings.ServicesSettingsFragment
 import org.koitharu.kotatsu.settings.StorageAndNetworkSettingsFragment
 import org.koitharu.kotatsu.settings.SuggestionsSettingsFragment
+import org.koitharu.kotatsu.settings.SyncSettingsFragment
 import org.koitharu.kotatsu.settings.SettingsSections
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
 import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
@@ -58,6 +59,10 @@ class SettingsSearchHelper @Inject constructor(
         preferenceManager.inflateTo(result, R.xml.pref_downloads, emptyList(), DownloadsSettingsFragment::class.java)
         preferenceManager.inflateTo(result, R.xml.pref_tracker, emptyList(), TrackerSettingsFragment::class.java)
         preferenceManager.inflateTo(result, R.xml.pref_services, emptyList(), ServicesSettingsFragment::class.java)
+        preferenceManager.inflateTo(
+            result, R.xml.pref_sync, listOf(context.getString(R.string.services), context.getString(R.string.sync)),
+            SyncSettingsFragment::class.java,
+        )
         preferenceManager.inflateTo(result, R.xml.pref_about, emptyList(), AboutSettingsFragment::class.java)
         if (BuildConfig.ENABLE_RESTORE_PERFORMANCE) {
             preferenceManager.inflateTo(result, R.xml.pref_debug_common, emptyList(), DebugSettingsFragment::class.java)

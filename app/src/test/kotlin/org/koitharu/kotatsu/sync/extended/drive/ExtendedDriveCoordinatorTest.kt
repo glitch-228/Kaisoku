@@ -11,6 +11,24 @@ import java.io.IOException
 import java.nio.file.Files
 
 class ExtendedDriveCoordinatorTest {
+    @Test fun knownQuotaDenialDoesNotHideBehindRecoveryStatus() = fixture { value ->
+        value.enable()
+        value.api.afterCreate = {
+            throw ExtendedDriveHttpException(403, """{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""")
+        }
+        assertEquals(ExtendedDriveStatus.QUOTA, value.sync().lanes[CHAPTERS])
+        assertTrue(value.store.hasPending(value.store.configuration()))
+    }
+
+    @Test fun resumeWithoutPendingUploadPreservesLastResult() = fixture { value ->
+        value.enable()
+        val previous = ExtendedDriveResult(ExtendedDriveStatus.NETWORK_ERROR)
+        value.store.result(previous)
+        assertFalse(value.store.hasPending(value.store.configuration()))
+        assertEquals(previous, value.coordinator.sync(value.session, resume = true))
+        assertEquals(previous, value.store.result())
+    }
+
     @Test fun configurationFinalGuardFailureRetainsPreviousConsent() = fixture { value ->
         value.enable()
         val before = value.store.configuration()
