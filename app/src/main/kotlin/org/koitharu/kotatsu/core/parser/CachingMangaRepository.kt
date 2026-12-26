@@ -48,15 +48,20 @@ abstract class CachingMangaRepository(
     final override suspend fun getPages(manga: Manga, chapter: MangaChapter): List<MangaPage> =
         getPagesCached(manga, chapter)
 
+    protected open fun reusePages(manga: Manga?): Boolean = true
+
     private suspend fun getPagesCached(manga: Manga?, chapter: MangaChapter): List<MangaPage> =
         pagesMutex.withLock(MemoryContentCache.Key(source, chapter.url, manga?.url)) {
-		cache.getPages(source, chapter.url, manga?.url)?.let { return it }
-		val pages = asyncSafe {
-			(if (manga == null) getPagesImpl(chapter) else getPagesImpl(manga, chapter)).distinctById()
-		}
-		cache.putPages(source, chapter.url, pages, manga?.url)
-		pages
-	}.await()
+            val reuse = reusePages(manga)
+            if (reuse) cache.getPages(source, chapter.url, manga?.url)?.let { return it }
+            else cache.removePages(source)
+            val generation = MemoryContentCache.Accounts.current()
+            val pages = asyncSafe {
+                (if (manga == null) getPagesImpl(chapter) else getPagesImpl(manga, chapter)).distinctById()
+            }
+            if (reuse) cache.putPages(source, chapter.url, pages, manga?.url, generation)
+            pages
+        }.await()
 
 	final override suspend fun getRelated(seed: Manga): List<Manga> = relatedMangaMutex.withLock(seed.id) {
 		cache.getRelatedManga(source, seed.url)?.let { return it }

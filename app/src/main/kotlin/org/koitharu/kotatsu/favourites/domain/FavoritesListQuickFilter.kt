@@ -21,7 +21,9 @@ class FavoritesListQuickFilter @AssistedInject constructor(
 	}
 
 	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
-		add(ListFilterOption.Downloaded)
+		add(ListFilterOption.Macro.COMICS)
+        add(ListFilterOption.Macro.NOVELS)
+        add(ListFilterOption.Downloaded)
 		add(ListFilterOption.NOT_DOWNLOADED)
 		if (settings.isTrackerEnabled) {
 			add(ListFilterOption.Macro.NEW_CHAPTERS)

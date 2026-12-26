@@ -345,6 +345,9 @@ class PageLoader @Inject constructor(
                 }
             } catch (e: Throwable) {
                 if (!isPrefetch && e !is CancellationException) {
+                    if (page.source is org.koitharu.kotatsu.core.parser.mihon.MihonMangaSource) {
+                        org.koitharu.kotatsu.core.cache.MemoryContentCache.Accounts.changed()
+                    }
                     pageResultsFlow.tryEmit(PageLoadResult.Failed(page.id, page.source, e))
                 }
                 throw e

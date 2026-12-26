@@ -103,6 +103,10 @@
         <extra
             android:name="kaisoku_settings_section"
             android:value="true" />
+        <SwitchPreferenceCompat
+            android:key="extension_page_cache"
+            android:defaultValue="true"
+            android:title="@string/extension_page_cache" />
         <PreferenceScreen
             android:fragment="org.koitharu.kotatsu.settings.sources.manage.SourcesManageFragment"
             android:key="remote_sources"

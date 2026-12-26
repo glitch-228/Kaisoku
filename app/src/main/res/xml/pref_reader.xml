@@ -13,6 +13,14 @@
         <extra
             android:name="kaisoku_settings_section"
             android:value="true" />
+        <SwitchPreferenceCompat
+            android:key="reader_divider_card"
+            android:defaultValue="false"
+            android:title="@string/reader_divider_card" />
+        <SwitchPreferenceCompat
+            android:key="reader_spreads"
+            android:defaultValue="true"
+            android:title="@string/reader_spreads" />
         <ListPreference
             android:entries="@array/reader_modes"
             android:key="reader_mode"
@@ -105,6 +113,10 @@
             <extra
                 android:name="kaisoku_settings_section"
                 android:value="true" />
+            <SeekBarPreference android:key="reader_swipe_distance"
+                android:title="@string/reader_swipe_distance"
+                android:summary="@string/reader_swipe_hint"
+                android:defaultValue="0" android:max="96" app:showSeekBarValue="true" />
             <MultiSelectListPreference
                 android:entries="@array/reader_controls"
                 android:key="reader_controls"
@@ -257,6 +269,10 @@
             <extra
                 android:name="kaisoku_settings_section"
                 android:value="true" />
+        <SwitchPreferenceCompat
+            android:key="reader_immersive_controls"
+            android:defaultValue="false"
+            android:title="@string/reader_immersive_controls" />
             <SwitchPreferenceCompat
                 android:defaultValue="true"
                 android:key="reader_fullscreen"

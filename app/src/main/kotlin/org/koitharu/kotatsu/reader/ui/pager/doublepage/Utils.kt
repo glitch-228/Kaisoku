@@ -19,12 +19,12 @@ fun RecyclerView.allPageHolders(): Sequence<PageHolder> {
 	}
 }
 
-fun List<ReaderPage>.padForDoublePage(coverPage: Boolean): List<ReaderPage> {
+fun List<ReaderPage>.padForDoublePage(coverPage: Boolean, wide: Set<ReaderPage> = emptySet()): List<ReaderPage> {
 	if (isEmpty()) return this
 	val result = ArrayList<ReaderPage>(size + size / 20 + 1)
 	var currentChapterId = first().chapterId
 
-	if (coverPage) {
+	if (coverPage && first() !in wide) {
 		val first = first()
 		result.add(
 			ReaderPage(
@@ -45,13 +45,20 @@ fun List<ReaderPage>.padForDoublePage(coverPage: Boolean): List<ReaderPage> {
 				result.addSpacer(last.chapterId, last.source)
 			}
 			currentChapterId = page.chapterId
-			if (coverPage) {
+			if (coverPage && page !in wide) {
 				result.addSpacer(page.chapterId, page.source)
 			}
 		}
-		result.add(page)
+        if (page in wide) {
+            if (result.size % 2 != 0) result.addSpacer(page.chapterId, page.source)
+            result.add(page)
+            result.addSpacer(page.chapterId, page.source)
+        } else {
+            result.add(page)
+        }
 	}
-	return result
+    if (result.size % 2 != 0) result.addSpacer(last().chapterId, last().source)
+    return result
 }
 
 private fun MutableList<ReaderPage>.addSpacer(chapterId: Long, source: MangaSource) {

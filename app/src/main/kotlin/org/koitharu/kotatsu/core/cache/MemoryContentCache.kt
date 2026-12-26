@@ -17,8 +17,24 @@ class MemoryContentCache @Inject constructor(application: Application) : Compone
 	private val isLowRam = application.isLowRamDevice()
 
 	private val detailsCache = ExpiringLruCache<SafeDeferred<Manga>>(if (isLowRam) 1 else 4, 5, TimeUnit.MINUTES)
-	private val pagesCache =
-		ExpiringLruCache<SafeDeferred<List<MangaPage>>>(if (isLowRam) 1 else 4, 10, TimeUnit.MINUTES)
+	private val extensionPages = ExpiringLruCache<PageEntry>(if (isLowRam) 1 else 4, 90, TimeUnit.SECONDS)
+    private var generation = extensionGeneration.get()
+
+    @Synchronized
+    private fun pagesFor(source: MangaSource): ExpiringLruCache<PageEntry> {
+        if (source !is org.koitharu.kotatsu.core.parser.mihon.MihonMangaSource) return pagesCache
+        val current = extensionGeneration.get()
+        if (current != generation) {
+            extensionPages.clear()
+            generation = current
+        }
+        return extensionPages
+    }
+
+    fun removePages(source: MangaSource) = pagesFor(source).removeAll(source)
+
+    private val pagesCache =
+		ExpiringLruCache<PageEntry>(if (isLowRam) 1 else 4, 10, TimeUnit.MINUTES)
 	private val relatedMangaCache =
 		ExpiringLruCache<SafeDeferred<List<Manga>>>(if (isLowRam) 1 else 3, 10, TimeUnit.MINUTES)
 
@@ -39,12 +55,36 @@ class MemoryContentCache @Inject constructor(application: Application) : Compone
     }
 
 	suspend fun getPages(source: MangaSource, url: String, mangaUrl: String? = null): List<MangaPage>? {
-		return pagesCache[Key(source, url, mangaUrl)]?.awaitOrNull()
-	}
+		val key = Key(source, url, mangaUrl)
+        val store = pagesFor(source)
+        val cached = store[key] ?: return null
+        val pages = cached.request.awaitOrNull()
+        if (store === extensionPages && (cached.generation != extensionGeneration.get() ||
+                pages.isNullOrEmpty() || !cached.canReuse(pages))) {
+            store.remove(key, cached)
+            return null
+        }
+        return pages
+    }
 
-	fun putPages(source: MangaSource, url: String, pages: SafeDeferred<List<MangaPage>>, mangaUrl: String? = null) {
-		pagesCache[Key(source, url, mangaUrl)] = pages
-	}
+    fun putPages(source: MangaSource, url: String, pages: SafeDeferred<List<MangaPage>>,
+        mangaUrl: String? = null, generation: Long = extensionGeneration.get()) {
+        pagesFor(source)[Key(source, url, mangaUrl)] = PageEntry(pages, generation)
+    }
+
+    private class PageEntry(val request: SafeDeferred<List<MangaPage>>, val generation: Long) {
+        @Volatile private var reusable: Boolean? = null
+
+        fun canReuse(pages: List<MangaPage>): Boolean = reusable ?: pages.none { page ->
+            val uri = android.net.Uri.parse(page.url)
+            when {
+                !uri.isHierarchical -> false
+                uri.scheme == "https" || uri.scheme == "http" -> uri.query != null
+                else -> uri.getQueryParameter("image_url")?.contains('?') == true ||
+                    uri.getQueryParameter("page_url")?.contains('?') == true
+            }
+        }.also { reusable = it }
+    }
 
 	suspend fun getRelatedManga(source: MangaSource, url: String): List<Manga>? {
 		return relatedMangaCache[Key(source, url)]?.awaitOrNull()
@@ -57,6 +97,7 @@ class MemoryContentCache @Inject constructor(application: Application) : Compone
 	fun clear(source: MangaSource) {
 		clearCache(detailsCache, source)
 		clearCache(pagesCache, source)
+        clearCache(extensionPages, source)
 		clearCache(relatedMangaCache, source)
 	}
 
@@ -67,6 +108,7 @@ class MemoryContentCache @Inject constructor(application: Application) : Compone
 	override fun onTrimMemory(level: Int) {
 		trimCache(detailsCache, level)
 		trimCache(pagesCache, level)
+        trimCache(extensionPages, level)
 		trimCache(relatedMangaCache, level)
 	}
 
@@ -88,9 +130,16 @@ class MemoryContentCache @Inject constructor(application: Application) : Compone
 		cache.removeAll(source)
 	}
 
-	data class Key(
+	internal object Accounts {
+        fun changed() { extensionGeneration.incrementAndGet() }
+        fun current() = extensionGeneration.get()
+    }
+
+    data class Key(
 		val source: MangaSource,
 		val url: String,
         val mangaUrl: String? = null,
 	)
 }
+
+private val extensionGeneration = java.util.concurrent.atomic.AtomicLong()

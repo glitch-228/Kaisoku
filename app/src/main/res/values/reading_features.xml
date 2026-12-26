@@ -1,0 +1,23 @@
+<resources>
+    <string name="reader_spreads">Fit wide images across both pages</string>
+    <string name="reader_divider_card">Show a card between chapters</string>
+    <string name="reader_immersive_controls">Keep system bars hidden with reader controls</string>
+    <string name="list_pinned_dates">Pin dates in History and Feed</string>
+    <string name="stats_milestones">Show milestones in reading statistics</string>
+    <string name="extension_page_cache">Reuse recent extension page lists</string>
+    <string name="reader_swipe_distance">Minimum page swipe (dp)</string>
+    <string name="reader_swipe_hint">Set to 0 for standard page turns</string>
+    <string name="reading_profiles">Reading profiles</string>
+    <string name="reading_save_profile">Save current settings</string>
+    <string name="reading_profile_name">Profile name</string>
+    <string name="reading_novels">Novels</string>
+    <string name="reading_manga">Comics</string>
+    <string name="reading_milestone">Titles read · %1$d</string>
+    <string name="tracker_chapter_review">Update %1$s to chapter %2$d?</string>
+    <string name="tracker_keep_progress">Keep current progress</string>
+    <string name="tracker_manual_chapter">Set tracker chapter</string>
+    <string name="reader_sibling_language">Source language</string>
+    <string name="reading_profile_unique">Enter a new profile name</string>
+    <string name="tracker_link_first">Link a tracker on the title page first</string>
+    <string name="tracker_higher">Choose a chapter above the current progress</string>
+</resources>

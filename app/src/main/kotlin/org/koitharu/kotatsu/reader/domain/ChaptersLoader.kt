@@ -63,6 +63,7 @@ class ChaptersLoader internal constructor(
 	private val chapterPages = ChapterPages()
 	private val mutex = Mutex()
     private lateinit var manga: Manga
+    internal var privateSession: () -> Boolean = { false }
 
 	val size: Int
 		get() = chapters.size()
@@ -139,7 +140,11 @@ class ChaptersLoader internal constructor(
 	private suspend fun loadChapter(chapterId: Long): List<ReaderPage> {
 		val chapter = checkNotNull(chapters[chapterId]) { "Requested chapter not found" }
 		val repo = repositoryForSource(chapter.source)
-		return retryTransient { repo.getPages(manga, chapter) }.mapIndexed { index, page ->
+		return retryTransient {
+            if (privateSession() && repo is org.koitharu.kotatsu.core.parser.mihon.MihonMangaRepository) {
+                repo.getPrivatePages(manga, chapter)
+            } else repo.getPages(manga, chapter)
+        }.mapIndexed { index, page ->
 			ReaderPage(page, index, chapterId)
 		}
 	}

@@ -28,6 +28,10 @@ class HistoryListFragment : MangaListFragment() {
 
 	override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(requireContext())
+                .getBoolean("list_pinned_dates", false)) {
+            binding.recyclerView.addItemDecoration(org.koitharu.kotatsu.list.ui.adapter.PinnedSection(binding.recyclerView, viewLifecycleOwner))
+        }
 		RecyclerScrollKeeper(binding.recyclerView).attach()
 		addMenuProvider(HistoryListMenuProvider(binding.root.context, router, viewModel))
 		viewModel.isStatsEnabled.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))

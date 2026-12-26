@@ -243,6 +243,10 @@ class ReaderViewModel @Inject constructor(
 
     val isIncognitoMode = MutableStateFlow(savedStateHandle.get<Boolean>(ReaderIntent.EXTRA_INCOGNITO))
 
+    init {
+        chaptersLoader.privateSession = { isIncognitoMode.value != false }
+    }
+
     val content = MutableStateFlow(ReaderContent(emptyList(), null))
 
     val pageAnimation = settings.observeAsStateFlow(

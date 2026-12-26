@@ -160,7 +160,15 @@ open class MihonMangaRepository(
         return update.manga to update.chapters
     }
 
-	override suspend fun getPagesImpl(chapter: MangaChapter): List<MangaPage> = withContext(Dispatchers.IO) {
+	internal suspend fun getPrivatePages(manga: Manga, chapter: MangaChapter): List<MangaPage> =
+        getPagesImpl(manga, chapter).distinctBy { it.id }
+
+    override fun reusePages(manga: Manga?): Boolean =
+        appSettings.cacheExtensionPages && !appSettings.isIncognitoModeEnabled(
+            source.isNsfwSource || manga?.contentRating == ContentRating.ADULT,
+        )
+
+    override suspend fun getPagesImpl(chapter: MangaChapter): List<MangaPage> = withContext(Dispatchers.IO) {
         fetchPages(chapter.toSChapter())
     }
 
@@ -199,7 +207,10 @@ open class MihonMangaRepository(
 		val httpSource = mihonSource as? HttpSource ?: return@withContext rawPageUrl
 		val resolvedUrl = runCatching {
 			absolutizeUrl(httpSource.getImageUrl(Page(index = index, url = rawPageUrl)))
-		}.getOrElse { throw mapPageFailure(it) }
+        }.getOrElse {
+            invalidateCache()
+            throw mapPageFailure(it)
+        }
 		rememberPageHeaders(
 			url = resolvedUrl,
 			page = Page(index = index, url = rawPageUrl, imageUrl = resolvedUrl),

@@ -10,8 +10,11 @@ internal class LazyCookieJar(factory: () -> MutableCookieJar) : MutableCookieJar
 
     override fun loadForRequest(url: HttpUrl) = delegate.loadForRequest(url)
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        if (cookies.isNotEmpty()) delegate.saveFromResponse(url, cookies)
+        if (cookies.isNotEmpty()) {
+            delegate.saveFromResponse(url, cookies)
+            org.koitharu.kotatsu.core.cache.MemoryContentCache.Accounts.changed()
+        }
     }
-    override fun removeCookies(url: HttpUrl, predicate: Predicate<Cookie>?) = delegate.removeCookies(url, predicate)
-    override suspend fun clear() = delegate.clear()
+    override fun removeCookies(url: HttpUrl, predicate: Predicate<Cookie>?) = delegate.removeCookies(url, predicate).also { org.koitharu.kotatsu.core.cache.MemoryContentCache.Accounts.changed() }
+    override suspend fun clear() = delegate.clear().also { org.koitharu.kotatsu.core.cache.MemoryContentCache.Accounts.changed() }
 }

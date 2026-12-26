@@ -9,9 +9,11 @@ import org.koitharu.kotatsu.databinding.ItemPageBinding
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.config.ReaderSettings
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
+import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 
 class DoublePagesAdapter(
-	private val lifecycleOwner: LifecycleOwner,
+	private val onWide: (ReaderPage, Int) -> Boolean,
+    private val lifecycleOwner: LifecycleOwner,
 	loader: PageLoader,
 	readerSettingsProducer: ReaderSettings.Producer,
 	networkState: NetworkState,
@@ -34,7 +36,8 @@ class DoublePagesAdapter(
 		networkState: NetworkState,
 		exceptionResolver: ExceptionResolver,
 	) = DoublePageHolder(
-		owner = lifecycleOwner,
+		onWide = onWide,
+        owner = lifecycleOwner,
 		binding = ItemPageBinding.inflate(LayoutInflater.from(parent.context), parent, false),
 		loader = loader,
 		readerSettingsProducer = readerSettingsProducer,

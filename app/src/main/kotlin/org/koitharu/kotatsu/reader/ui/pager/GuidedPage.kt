@@ -2722,3 +2722,29 @@ internal class GuidedPage(private val original: IntArray, private val width: Int
         const val LN2 = 0.6931471805599453
     }
 }
+
+/** Only merge consecutive, touching balloons with a shared edge in reading order. */
+internal fun List<GuidedBubble>.connectedStops(): List<GuidedBubble> {
+    if (size < 2) return this
+    val stops = ArrayList<GuidedBubble>(size)
+    var previous: GuidedBubble? = null
+    for (hit in this) {
+        val prior = previous
+        previous = hit
+        if (prior != null && connected(prior.bounds, hit.bounds) && stops.last().bubble.bodies < 3) {
+            val first = stops.removeAt(stops.lastIndex)
+            val box = first.bounds.union(hit.bounds)
+            val contour = intArrayOf(box.left, box.top, box.right, box.top, box.right, box.bottom, box.left, box.bottom)
+            stops.add(GuidedBubble(DetectedBubble(box, contour, first.bubble.paperColor, null,
+                first.bubble.bodies + hit.bubble.bodies), 0, 0))
+        } else stops.add(hit)
+    }
+    return stops
+}
+
+internal fun connected(a: BubbleBounds, b: BubbleBounds): Boolean {
+    val dx = minOf(a.right, b.right) - maxOf(a.left, b.left)
+    val dy = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
+    return (dx in -1..minOf(a.width, b.width) / 4 && dy * 2 >= minOf(a.height, b.height)) ||
+        (dy in -1..minOf(a.height, b.height) / 4 && dx * 2 >= minOf(a.width, b.width))
+}

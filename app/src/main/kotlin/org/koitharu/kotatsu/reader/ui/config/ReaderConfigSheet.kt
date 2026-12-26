@@ -90,6 +90,14 @@ class ReaderConfigSheet :
         savedInstanceState: Bundle?,
     ) {
         super.onViewBindingCreated(binding, savedInstanceState)
+        binding.buttonProfiles.setOnClickListener {
+            org.koitharu.kotatsu.reader.ui.ReadingProfiles.show(requireContext(), mode = mode.name) { savedMode ->
+                val callback = findParentCallback(Callback::class.java)
+                ReaderMode.entries.firstOrNull { it.name == savedMode }?.let { callback?.onReaderModeChanged(it) }
+                callback?.onDoubleModeChanged(settings.isReaderDoubleOnLandscape)
+                dismiss()
+            }
+        }
         observeScreenOrientation()
         binding.buttonStandard.isChecked = mode == ReaderMode.STANDARD
         binding.buttonReversed.isChecked = mode == ReaderMode.REVERSED

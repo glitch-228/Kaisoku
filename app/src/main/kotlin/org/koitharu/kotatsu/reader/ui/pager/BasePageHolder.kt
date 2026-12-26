@@ -112,12 +112,6 @@ abstract class BasePageHolder<B : ViewBinding>(
     private val translationMarkers by lazy { itemView.findViewById<TranslationMarkerOverlay>(R.id.translation_markers) }
 
     init {
-        lifecycleScope.launch(Dispatchers.Main) {
-            ssiv.bindToLifecycle(this@BasePageHolder)
-            ssiv.isEagerLoadingEnabled = !context.isLowRamDevice()
-            ssiv.addOnImageEventListener(viewModel)
-            ssiv.addOnImageEventListener(this@BasePageHolder)
-        }
         val clickListener = View.OnClickListener { v ->
             when (v.id) {
                 R.id.button_retry -> if (viewModel.state.value is PageState.Hidden) {
@@ -319,9 +313,14 @@ abstract class BasePageHolder<B : ViewBinding>(
 
     override fun onCreate() {
         super.onCreate()
+        // Attach listeners before an already-loaded page can emit its state.
+        ssiv.bindToLifecycle(this)
+        ssiv.isEagerLoadingEnabled = !context.isLowRamDevice()
+        ssiv.addOnImageEventListener(viewModel)
+        ssiv.addOnImageEventListener(this)
         context.registerComponentCallbacks(this)
-        viewModel.state.observe(this, ::onStateChanged)
         viewModel.settingsProducer.observe(this, ::onConfigChanged)
+        viewModel.state.observe(this, ::onStateChanged)
     }
 
     override fun onStart() {

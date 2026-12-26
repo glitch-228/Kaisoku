@@ -1,0 +1,23 @@
+<resources>
+    <string name="reader_spreads">Показывать широкие изображения на весь разворот</string>
+    <string name="reader_divider_card">Показывать карточку при смене главы</string>
+    <string name="reader_immersive_controls">Скрывать системные панели при показе меню чтения</string>
+    <string name="list_pinned_dates">Закреплять даты в истории и ленте</string>
+    <string name="stats_milestones">Показывать достижения в статистике чтения</string>
+    <string name="extension_page_cache">Запоминать списки страниц расширений ненадолго</string>
+    <string name="reader_swipe_distance">Минимальная длина свайпа (dp)</string>
+    <string name="reader_swipe_hint">0 — обычное перелистывание</string>
+    <string name="reading_profiles">Профили чтения</string>
+    <string name="reading_save_profile">Сохранить текущие настройки</string>
+    <string name="reading_profile_name">Название профиля</string>
+    <string name="reading_novels">Романы</string>
+    <string name="reading_manga">Комиксы</string>
+    <string name="reading_milestone">Прочитано произведений · %1$d</string>
+    <string name="tracker_chapter_review">Обновить прогресс «%1$s» до главы %2$d?</string>
+    <string name="tracker_keep_progress">Оставить текущий прогресс</string>
+    <string name="tracker_manual_chapter">Указать главу для трекера</string>
+    <string name="reader_sibling_language">Язык источника</string>
+    <string name="reading_profile_unique">Введите новое название профиля</string>
+    <string name="tracker_link_first">Сначала привяжите трекер на странице произведения</string>
+    <string name="tracker_higher">Выберите главу после текущей</string>
+</resources>

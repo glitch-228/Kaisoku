@@ -278,6 +278,7 @@ class ReaderActivity :
         }
         viewBinding.timerControl.onVisibilityChangeListener = this
         viewBinding.timerControl.attach(scrollTimer, this)
+        if (settings.rememberScrollControl) viewBinding.timerControl.show()
         if (resources.getBoolean(R.bool.is_tablet)) {
             viewBinding.timerControl.updateLayoutParams<CoordinatorLayout.LayoutParams> {
                 topMargin = marginEnd + getThemeDimensionPixelOffset(appcompatR.attr.actionBarSize)
@@ -463,6 +464,35 @@ class ReaderActivity :
         idlingDetector.onUserInteraction()
     }
 
+    private var chapterCard: org.koitharu.kotatsu.databinding.ReaderChapterCardBinding? = null
+    private val dismissChapterCard = Runnable { chapterCard?.root?.isVisible = false }
+
+    private fun showChapterCard(title: String, position: Int, count: Int) {
+        val card = chapterCard ?: org.koitharu.kotatsu.databinding.ReaderChapterCardBinding
+            .inflate(layoutInflater, viewBinding.root, true).also {
+                chapterCard = it
+                it.root.setOnClickListener { dismissChapterCard.run() }
+            }
+        card.chapterPosition.text = getString(R.string.chapter_d_of_d, position, count)
+        card.chapterTitle.text = title
+        card.root.contentDescription = listOf(card.chapterPosition.text, title, getString(R.string.close)).joinToString(". ")
+        card.root.removeCallbacks(dismissChapterCard)
+        card.root.isVisible = true
+        if (isAnimationsEnabled) {
+            card.root.alpha = 0f
+            card.root.animate().alpha(1f).setDuration(150L).start()
+        }
+        card.root.postDelayed(dismissChapterCard, 2500L)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && settings.isReaderFullscreenEnabled && settings.immersiveControls &&
+            currentFocus !is android.widget.EditText) {
+            systemUiController.setSystemUiVisible(false)
+        }
+    }
+
     override fun onResume() {
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
         viewModel.onResume()
@@ -495,6 +525,7 @@ class ReaderActivity :
     }
 
     override fun onDestroy() {
+        chapterCard?.root?.removeCallbacks(dismissChapterCard)
         dismissBubble(false)
         sourceSwitchDialog?.dismiss()
         sourceSwitchDialog = null
@@ -836,7 +867,7 @@ class ReaderActivity :
             viewBinding.infoBar.isGone = isUiVisible || (!viewModel.isInfoBarEnabled.value)
             viewBinding.infoBar.showSystemIndicators = isFullscreen
             updateScrollTimerButton()
-            systemUiController.setSystemUiVisible(isUiVisible || !isFullscreen)
+            systemUiController.setSystemUiVisible(!isFullscreen || (isUiVisible && !settings.immersiveControls))
             viewBinding.root.requestApplyInsets()
         }
     }
@@ -1025,6 +1056,7 @@ class ReaderActivity :
 
     override fun onScrollTimerClick(isLongClick: Boolean) {
         if (isLongClick) {
+            settings.rememberScrollControl = !scrollTimer.isActive.value
             scrollTimer.setActive(!scrollTimer.isActive.value)
         } else {
             viewBinding.timerControl.showOrHide()
@@ -1099,11 +1131,15 @@ class ReaderActivity :
             else -> chapterTitle
         }
         if (
-            settings.isReaderChapterToastEnabled &&
-            chapterTitle != previous?.getChapterTitle(resources) &&
+            (settings.isReaderChapterToastEnabled || settings.chapterCards) &&
+            uiState.chapter.id != previous?.chapter?.id &&
             chapterTitle.isNotEmpty()
         ) {
-            viewBinding.toastView.showTemporary(chapterTitle, TOAST_DURATION)
+            if (settings.chapterCards && previous != null) {
+                showChapterCard(chapterTitle, uiState.chapterNumber, uiState.chaptersTotal)
+            } else if (settings.isReaderChapterToastEnabled) {
+                viewBinding.toastView.showTemporary(chapterTitle, TOAST_DURATION)
+            }
         }
         flashOnPageChanged(previous, uiState)
         if (uiState.isSliderAvailable()) {

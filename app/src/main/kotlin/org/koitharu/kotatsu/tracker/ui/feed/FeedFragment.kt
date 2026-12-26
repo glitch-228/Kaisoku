@@ -66,6 +66,7 @@ class FeedFragment :
 
 	override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
+
 		val sizeResolver = StaticItemSizeResolver(resources.getDimensionPixelSize(R.dimen.smaller_grid_width))
 		val feedAdapter = FeedAdapter(this, sizeResolver) { item, v ->
 			viewModel.onItemClick(item)
@@ -76,6 +77,11 @@ class FeedFragment :
 			setPadding(0, paddingVertical, 0, paddingVertical)
 			layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
 			adapter = feedAdapter
+			if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+					.getBoolean("list_pinned_dates", false)
+			) {
+				addItemDecoration(org.koitharu.kotatsu.list.ui.adapter.PinnedSection(this, viewLifecycleOwner))
+			}
 			setHasFixedSize(true)
 			addOnScrollListener(PaginationScrollListener(4, this@FeedFragment))
 			addItemDecoration(TypedListSpacingDecoration(context, true))

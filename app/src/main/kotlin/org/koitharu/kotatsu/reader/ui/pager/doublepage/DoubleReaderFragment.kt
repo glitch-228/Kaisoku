@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.view.children
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -84,15 +85,43 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 
     override fun onDestroyView() {
         requireViewBinding().frame.onUserZoomChanged = null
+        repackPending = false
         recyclerLifecycleDispatcher = null
         requireViewBinding().recyclerView.adapter = null
         super.onDestroyView()
     }
 
+    private val wide = HashSet<ReaderPage>()
+    private val layoutRevision = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private var repackPending = false
+
+    override fun readerContent() = kotlinx.coroutines.flow.combine(viewModel.content, layoutRevision) { content, revision ->
+        // Repacking an already displayed generation must anchor the current page, not replay its initial jump.
+        if (revision > 0 && readerAdapter?.hasItems == true && adapterContentGeneration == content.generation) {
+            content.copy(state = null, forceStateRestore = false)
+        } else content
+    }
+
+    private fun onWide(page: ReaderPage, index: Int): Boolean {
+        if (!settings.fitWideSpreads || index < 0 || viewBinding == null) return false
+        if (wide.add(page) && !repackPending) {
+            repackPending = true
+            viewBinding?.recyclerView?.post {
+                repackPending = false
+                if (viewBinding != null) layoutRevision.value++
+            }
+        }
+        // Wait for the partner to be a spacer. A decoded image must never mask a real page.
+        val adapter = readerAdapter ?: return false
+        return adapter.getItemOrNull(index xor 1)?.index == -1
+    }
+
     override fun adapterPages(pages: List<ReaderPage>): List<ReaderPage> =
-        pages.padForDoublePage(coverPage = settings.isReaderDoubleCoverPage)
+        pages.padForDoublePage(settings.isReaderDoubleCoverPage, wide)
 
     override suspend fun onPagesChanged(pages: List<ReaderPage>, pendingState: ReaderState?) = coroutineScope {
+        if (!settings.fitWideSpreads) wide.clear()
+        else if (wide.isNotEmpty()) wide.retainAll(pages.toHashSet())
         originalPageCount = pages.size
         val paddedPages = adapterPages(pages)
         positionMap = IntArray(paddedPages.size)
@@ -109,6 +138,11 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
             yield()
             viewBinding?.recyclerView?.let { rv ->
                 recyclerLifecycleDispatcher?.invalidate(rv)
+                if (wide.isNotEmpty()) rv.doOnLayout {
+                    for (i in 0 until rv.childCount) {
+                        (rv.getChildViewHolder(rv.getChildAt(i)) as? DoublePageHolder)?.updatePairPosition()
+                    }
+                }
             }
         }
         if (pendingState != null) {
@@ -131,6 +165,7 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
     }
 
     override fun onCreateAdapter() = DoublePagesAdapter(
+        onWide = ::onWide,
         lifecycleOwner = viewLifecycleOwner,
         loader = pageLoader,
         readerSettingsProducer = viewModel.readerSettingsProducer,
@@ -148,7 +183,9 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 
     override fun switchPageBy(delta: Int) {
         if (delta.absoluteValue > 1 || !isAnimationEnabled()) {
-            switchPageTo(getCurrentItem() + delta + delta, false)
+            val lm = viewBinding?.recyclerView?.layoutManager as? LinearLayoutManager ?: return
+            val offset = (getCurrentItem() + delta * 2).coerceIn(0, (positionMap.size - 1).coerceAtLeast(0))
+            lm.scrollToPositionWithOffset(offset.toPagePosition(), 0)
             return
         }
         val rv = viewBinding?.recyclerView ?: return
@@ -159,7 +196,7 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
     override fun switchPageTo(position: Int, smooth: Boolean) {
         val lm = viewBinding?.recyclerView?.layoutManager as? LinearLayoutManager ?: return
         val targetPosition = positionMap.indexOf(position).takeIf { it >= 0 } ?: position.toPagePosition()
-        lm.scrollToPositionWithOffset(targetPosition, 0)
+        lm.scrollToPositionWithOffset(targetPosition.toPagePosition(), 0)
     }
 
     override fun getCurrentState(): ReaderState? = viewBinding?.run {

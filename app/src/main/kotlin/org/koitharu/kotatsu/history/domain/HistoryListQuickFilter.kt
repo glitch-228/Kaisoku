@@ -18,7 +18,9 @@ class HistoryListQuickFilter @Inject constructor(
 	}
 
 	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
-		add(ListFilterOption.Downloaded)
+		add(ListFilterOption.Macro.COMICS)
+        add(ListFilterOption.Macro.NOVELS)
+        add(ListFilterOption.Downloaded)
 		if (settings.isTrackerEnabled) {
 			add(ListFilterOption.Macro.NEW_CHAPTERS)
 		}

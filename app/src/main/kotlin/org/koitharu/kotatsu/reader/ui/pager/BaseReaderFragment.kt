@@ -32,7 +32,7 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 		super.onViewBindingCreated(binding, savedInstanceState)
 		readerAdapter = onCreateAdapter()
 
-		viewModel.content.observe(viewLifecycleOwner) {
+		readerContent().observe(viewLifecycleOwner) {
 			val adapterHadItems = readerAdapter?.hasItems == true
 			val currentState = viewModel.getCurrentState()
 			val replacementState = viewModel.getPendingReaderReplacementState(it.replacementId)
@@ -150,8 +150,11 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 		contentGeneration = adapterContentGeneration,
 	)
 
-	/** The exact ordering/padding submitted to the adapter, also used for anchor comparisons. */
-	protected open fun adapterPages(pages: List<ReaderPage>): List<ReaderPage> = pages
+    /** Additional layout changes must be serialized with the same content collector. */
+    protected open fun readerContent(): kotlinx.coroutines.flow.Flow<org.koitharu.kotatsu.reader.ui.ReaderContent> =
+        viewModel.content
+
+    protected open fun adapterPages(pages: List<ReaderPage>): List<ReaderPage> = pages
 
 	protected abstract fun onCreateAdapter(): BaseReaderAdapter<*>
 

@@ -51,7 +51,9 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 	View.OnClickListener,
 	CompoundButton.OnCheckedChangeListener {
 
-	private val viewModel: StatsViewModel by viewModels()
+	@javax.inject.Inject lateinit var appSettings: org.koitharu.kotatsu.core.prefs.AppSettings
+
+    private val viewModel: StatsViewModel by viewModels()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -79,6 +81,7 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		viewModel.onActionDone.observeEvent(this, ReversibleActionObserver(viewBinding.recyclerView))
 		viewModel.readingStats.observe(this) {
 			val sum = it.sumOf { it.duration }
+            updateMilestones(it.sumOf { record -> record.titleCount }, sum)
 			viewBinding.chart.setData(
 				it.map { v ->
 					PieChartView.Segment(
@@ -94,7 +97,27 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		}
 	}
 
-	override fun onApplyWindowInsets(
+	private fun updateMilestones(count: Int, duration: Long) {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+        val milestone = MILESTONES.lastOrNull { it <= count }
+        val toolbar = viewBinding.toolbar
+        if (milestone == null || !appSettings.readingMilestones || appSettings.isIncognitoModeEnabled) {
+            toolbar.subtitle = null
+            return
+        }
+        val text = getString(R.string.reading_milestone, milestone)
+        toolbar.subtitle = if (!prefs.getBoolean("refined_show_mascot", true)) text else {
+            val icon = if (duration >= 3600000L) R.drawable.refined_mascot_welcome else R.drawable.refined_mascot_idle
+            val size = (24 * resources.displayMetrics.density).toInt()
+            val image = requireNotNull(androidx.appcompat.content.res.AppCompatResources.getDrawable(this, icon))
+            image.setBounds(0, 0, size, size)
+            android.text.SpannableString("  $text").apply {
+                setSpan(android.text.style.ImageSpan(image), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+    }
+
+    override fun onApplyWindowInsets(
 		v: View,
 		insets: WindowInsetsCompat
 	): WindowInsetsCompat {
@@ -249,3 +272,5 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		menu.show()
 	}
 }
+
+private val MILESTONES = intArrayOf(1, 5, 10, 25, 50, 100, 250, 500, 1000)

@@ -348,6 +348,8 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
     override fun getCondition(option: ListFilterOption): String? = when (option) {
         ListFilterOption.Macro.COMPLETED -> org.koitharu.kotatsu.history.exact.ChapterReadSql.completed("EXISTS(SELECT * FROM history WHERE history.manga_id = favourites.manga_id AND history.percent >= $PROGRESS_COMPLETED)")
         ListFilterOption.Macro.NEW_CHAPTERS -> "IFNULL((SELECT chapters_new FROM tracks WHERE tracks.manga_id = favourites.manga_id), 0) > 0"
+        ListFilterOption.Macro.COMICS -> "NOT (" + org.koitharu.kotatsu.core.db.novelCondition() + ")"
+        ListFilterOption.Macro.NOVELS -> org.koitharu.kotatsu.core.db.novelCondition()
         ListFilterOption.Macro.NSFW -> "manga.nsfw = 1"
         is ListFilterOption.Tag -> "EXISTS(SELECT * FROM manga_tags WHERE favourites.manga_id = manga_tags.manga_id AND tag_id = ${option.tagId})"
         is ListFilterOption.TagTitle -> "EXISTS(SELECT * FROM manga_tags LEFT JOIN tags ON tags.tag_id = manga_tags.tag_id WHERE favourites.manga_id = manga_tags.manga_id AND tags.title = ${sqlEscapeString(option.titleText)})"

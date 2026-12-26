@@ -632,6 +632,34 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     val isDetailsChaptersInline: Boolean
         get() = try { prefs.getBoolean(KEY_DETAILS_CHAPTERS_INLINE, false) } catch (_: ClassCastException) { false }
 
+    val fitWideSpreads: Boolean
+        get() = prefs.getBoolean("reader_spreads", true)
+
+    val chapterCards: Boolean
+        get() = prefs.getBoolean("reader_divider_card", false)
+
+    val immersiveControls: Boolean
+        get() = prefs.getBoolean("reader_immersive_controls", false)
+
+    val pinnedDates: Boolean
+        get() = prefs.getBoolean("list_pinned_dates", false)
+
+    val readingMilestones: Boolean
+        get() = prefs.getBoolean("stats_milestones", false)
+
+    val cacheExtensionPages: Boolean
+        get() = prefs.getBoolean("extension_page_cache", true)
+
+    var rememberScrollControl: Boolean
+        get() = prefs.getBoolean("reader_scroll_control", false)
+        set(value) = prefs.edit { putBoolean("reader_scroll_control", value) }
+
+    val pageSwipeDistance: Int
+        get() = prefs.getInt("reader_swipe_distance", 0).coerceIn(0, 96)
+
+    val hideEmptyBookmarksTab: Boolean
+        get() = prefs.getBoolean("hide_empty_bookmarks_tab", false)
+
     val isPagesTabEnabled: Boolean
         get() = prefs.getBoolean(KEY_PAGES_TAB, true)
 

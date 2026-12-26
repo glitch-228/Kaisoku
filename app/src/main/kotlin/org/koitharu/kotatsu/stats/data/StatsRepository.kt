@@ -86,7 +86,10 @@ class StatsRepository @Inject constructor(
 			val manga = mangaEntity.toManga(emptySet(), null)
 			val percent = duration.toDouble() / total
 			if (percent < 0.05) {
-				other = other.copy(duration = other.duration + duration)
+				other = other.copy(
+					duration = other.duration + duration,
+					titleCount = other.titleCount + if (duration > 0) 1 else 0,
+				)
 			} else {
 				result += StatsRecord(
 					manga = manga,

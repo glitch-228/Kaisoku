@@ -128,7 +128,10 @@ class ScrollTimerControlView @JvmOverloads constructor(
 
 	override fun onClick(v: View) {
 		when (v.id) {
-			R.id.button_close -> hide()
+			R.id.button_close -> {
+                if (scrollTimer?.isActive?.value != true) settings.rememberScrollControl = false
+                hide()
+            }
 			R.id.button_fab -> settings.isReaderAutoscrollFabVisible = !settings.isReaderAutoscrollFabVisible
 		}
 	}
@@ -171,7 +174,10 @@ class ScrollTimerControlView @JvmOverloads constructor(
 				updateBoostEnabled(isChecked)
 			}
 
-			else -> scrollTimer?.setActive(isChecked)
+			else -> {
+                settings.rememberScrollControl = isChecked
+                scrollTimer?.setActive(isChecked)
+            }
 		}
 	}
 

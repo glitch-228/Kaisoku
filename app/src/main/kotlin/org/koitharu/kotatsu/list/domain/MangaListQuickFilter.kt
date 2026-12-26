@@ -110,7 +110,9 @@ abstract class MangaListQuickFilter(
 	}
 
 	private fun ArraySet<ListFilterOption>.addNoConflicts(option: ListFilterOption) {
-		add(option)
+        if (option == ListFilterOption.Macro.COMICS) remove(ListFilterOption.Macro.NOVELS)
+        if (option == ListFilterOption.Macro.NOVELS) remove(ListFilterOption.Macro.COMICS)
+        add(option)
 		if (option is ListFilterOption.Inverted) {
 			remove(option.option)
 		} else {
@@ -128,6 +130,8 @@ internal fun normalizeListFilters(options: Collection<ListFilterOption>): Set<Li
         }
         if (option is ListFilterOption.Inverted) result.remove(option.option)
         else result.removeAll { it is ListFilterOption.Inverted && it.option == option }
+        if (option == ListFilterOption.Macro.COMICS) result.remove(ListFilterOption.Macro.NOVELS)
+        if (option == ListFilterOption.Macro.NOVELS) result.remove(ListFilterOption.Macro.COMICS)
         result.add(option)
     }
     return result

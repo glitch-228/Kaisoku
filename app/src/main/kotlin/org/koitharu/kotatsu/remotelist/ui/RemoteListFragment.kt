@@ -121,6 +121,26 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner, View.On
 
         override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
             menuInflater.inflate(R.menu.opt_list_remote, menu)
+            val source = viewModel.source as? org.koitharu.kotatsu.core.parser.mihon.MihonMangaSource ?: return
+            val variants = org.koitharu.kotatsu.core.parser.mihon.MihonSourceRegistry
+                .findByPackageName(source.packageName).filter {
+                    it.isCatalogue && it.isNovelSource == source.isNovelSource &&
+                        it.contentClass == source.contentClass && !it.displayName.isNullOrBlank() &&
+                        it.displayName == source.displayName && !it.locale.isNullOrBlank()
+                }.sortedBy { it.locale }
+            if (variants.none { it.name == source.name } || variants.map { it.locale }.distinct().size < 2) return
+            val languages = menu.addSubMenu(R.string.reader_sibling_language)
+            for (variant in variants) {
+                val language = java.util.Locale.forLanguageTag(variant.locale.orEmpty().replace('_', '-'))
+                languages.add(language.displayName.ifBlank { variant.locale.orEmpty() }).apply {
+                    isCheckable = true
+                    isChecked = variant.name == source.name
+                    setOnMenuItemClickListener {
+                        if (variant.name != source.name) router.openList(variant, null, null)
+                        true
+                    }
+                }
+            }
         }
 
         override fun onMenuItemSelected(menuItem: MenuItem): Boolean = when (menuItem.itemId) {

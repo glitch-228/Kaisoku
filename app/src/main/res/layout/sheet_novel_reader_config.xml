@@ -18,7 +18,15 @@
 			android:text="@string/novel_reader_settings"
 			android:textAppearance="?attr/textAppearanceTitleLarge" />
 
-		<com.google.android.material.card.MaterialCardView
+		<com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonProfiles"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/reading_profiles" />
+
+        <com.google.android.material.card.MaterialCardView
 			android:id="@+id/cardPreview"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
@@ -140,6 +148,7 @@
 
 			<TextView
 				android:id="@+id/textFontSizeValue"
+				android:layout_marginStart="@dimen/margin_small"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="17.0sp"
@@ -194,6 +203,7 @@
 
 			<TextView
 				android:id="@+id/textLineSpacingValue"
+				android:layout_marginStart="@dimen/margin_small"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="1.6"
@@ -226,6 +236,7 @@
 
 			<TextView
 				android:id="@+id/textParagraphSpacingValue"
+				android:layout_marginStart="@dimen/margin_small"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="@string/novel_paragraph_spacing_follow_line"
@@ -258,6 +269,7 @@
 
 			<TextView
 				android:id="@+id/textMarginHorizontalValue"
+				android:layout_marginStart="@dimen/margin_small"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="36dp"
@@ -290,6 +302,7 @@
 
 			<TextView
 				android:id="@+id/textMarginVerticalValue"
+				android:layout_marginStart="@dimen/margin_small"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:text="36dp"

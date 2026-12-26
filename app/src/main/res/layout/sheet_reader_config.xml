@@ -28,6 +28,13 @@
             android:paddingBottom="@dimen/margin_normal">
 
             <org.koitharu.kotatsu.core.ui.widgets.ListItemTextView
+                android:id="@+id/buttonProfiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reading_profiles"
+                app:drawableStartCompat="@drawable/ic_book_open" />
+
+            <org.koitharu.kotatsu.core.ui.widgets.ListItemTextView
                 android:id="@+id/button_save_page"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -19,7 +19,8 @@ import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import org.koitharu.kotatsu.reader.ui.pager.standard.PageHolder
 
 class DoublePageHolder(
-	owner: LifecycleOwner,
+    private val onWide: (ReaderPage, Int) -> Boolean,
+    owner: LifecycleOwner,
 	binding: ItemPageBinding,
 	loader: PageLoader,
 	readerSettingsProducer: ReaderSettings.Producer,
@@ -34,7 +35,16 @@ class DoublePageHolder(
 	exceptionResolver = exceptionResolver,
 ) {
 
-	private val isEven: Boolean
+    fun updatePairPosition() {
+        if (boundPage == null || !binding.ssiv.isReady) return
+        (binding.textViewNumber.layoutParams as FrameLayout.LayoutParams)
+            .gravity = (if (isEven) Gravity.START else Gravity.END) or Gravity.BOTTOM
+        onPageReady()
+    }
+
+    private var boundPage: ReaderPage? = null
+
+    private val isEven: Boolean
 		get() = bindingAdapterPosition and 1 == 0
 
 	init {
@@ -42,6 +52,7 @@ class DoublePageHolder(
 	}
 
 	override fun onBind(data: ReaderPage) {
+		boundPage = data
 		super.onBind(data)
 		binding.ssiv.isVisible = true
 		binding.ssiv.scaleX = 1f
@@ -55,6 +66,7 @@ class DoublePageHolder(
 	}
 
 	fun bindSpacer() {
+		boundPage = null
 		viewModel.onRecycle()
 		binding.ssiv.recycle()
 		binding.ssiv.isVisible = false
@@ -80,7 +92,7 @@ class DoublePageHolder(
 				minScale,
 				PointF(displaySourceWidth / 2f, displaySourceHeight / 2f),
 			)
-			if (displaySourceWidth.toFloat() / displaySourceHeight > WIDE_IMAGE_RATIO) {
+			if (displaySourceWidth.toFloat() / displaySourceHeight > WIDE_IMAGE_RATIO && boundPage?.let { onWide(it, bindingAdapterPosition) } == true) {
 				val containerWidth = width.toFloat()
 				val parent = itemView.parent as? ViewGroup
 				val fullWidth = parent?.width?.toFloat() ?: (containerWidth * 2f)
@@ -97,6 +109,7 @@ class DoublePageHolder(
 				scaleX = 1f
 				scaleY = 1f
 				background = null
+                translationX = 0f
 				itemView.translationZ = 0f
 				val imageDisplayWidth = displaySourceWidth * minScale
 				val offset = (width - imageDisplayWidth) / 2f

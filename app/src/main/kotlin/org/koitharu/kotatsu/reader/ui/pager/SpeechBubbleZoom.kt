@@ -255,7 +255,7 @@ internal class SpeechBubbleZoom(private val root: ViewGroup, private val reader:
                     val hits = withContext(worker) {
                         GuidedPage(pixels, w, h).scan(order, { it.width < w * .92 && it.height < 1200 }, bank) {
                             ensureActive()
-                        }
+                        }.connectedStops()
                     }
                     for (hit in hits) {
                         val origin = RectF(patch).apply { offset(hit.x / scale, hit.y / scale) }

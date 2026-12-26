@@ -46,6 +46,14 @@ class NovelReaderConfigSheet : BottomSheetDialogFragment(),
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
+        binding.buttonProfiles.setOnClickListener {
+            settings.save(requireContext())
+            org.koitharu.kotatsu.reader.ui.ReadingProfiles.show(requireContext(), novel = true) {
+                settings = NovelReaderSettings.load(requireContext())
+                applySettings()
+                dismiss()
+            }
+        }
 		callback = activity as? Callback
 
 		settings = NovelReaderSettings.load(requireContext()).normalized()

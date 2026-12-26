@@ -239,6 +239,8 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
         ListFilterOption.Macro.READING -> org.koitharu.kotatsu.history.exact.ChapterReadSql.reading("percent > 0 AND percent < $PROGRESS_COMPLETED")
         ListFilterOption.Macro.NEW_CHAPTERS -> "(SELECT chapters_new FROM tracks WHERE tracks.manga_id = history.manga_id) > 0"
         ListFilterOption.Macro.FAVORITE -> "EXISTS(SELECT * FROM favourites WHERE history.manga_id = favourites.manga_id)"
+        ListFilterOption.Macro.COMICS -> "NOT (" + org.koitharu.kotatsu.core.db.novelCondition() + ")"
+        ListFilterOption.Macro.NOVELS -> org.koitharu.kotatsu.core.db.novelCondition()
         ListFilterOption.Macro.NSFW -> "manga.nsfw = 1"
         is ListFilterOption.Tag -> "EXISTS(SELECT * FROM manga_tags WHERE history.manga_id = manga_tags.manga_id AND tag_id = ${option.tagId})"
         ListFilterOption.Downloaded -> "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = history.manga_id)"

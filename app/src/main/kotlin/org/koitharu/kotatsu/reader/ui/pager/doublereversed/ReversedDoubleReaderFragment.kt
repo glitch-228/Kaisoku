@@ -15,7 +15,7 @@ class ReversedDoubleReaderFragment : DoubleReaderFragment() {
 	}
 
 	override fun adapterPages(pages: List<ReaderPage>): List<ReaderPage> =
-		super.adapterPages(pages.reversed())
+		super.adapterPages(pages).asReversed()
 
 	override fun notifyPageChanged(lowerPos: Int, upperPos: Int) {
 		val reversedLower = positionMap.getOrElse(upperPos) { -1 }

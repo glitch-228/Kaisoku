@@ -9,6 +9,7 @@ data class StatsRecord(
 	val manga: Manga?,
 	val tagName: String? = null,
 	val duration: Long,
+	val titleCount: Int = if (manga != null && duration > 0) 1 else 0,
 ) : ListModel {
 
 	override fun areItemsTheSame(other: ListModel): Boolean {

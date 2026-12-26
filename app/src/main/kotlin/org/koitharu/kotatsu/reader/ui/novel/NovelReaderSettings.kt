@@ -108,7 +108,7 @@ data class NovelReaderSettings(
 			return runCatching { enumValueOf<T>(this) }.getOrDefault(default)
 		}
 
-		private fun getPrefs(context: Context): SharedPreferences =
+		internal fun getPrefs(context: Context): SharedPreferences =
 			context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
 		private fun snapFloat(value: Float, min: Float, max: Float, step: Float): Float {

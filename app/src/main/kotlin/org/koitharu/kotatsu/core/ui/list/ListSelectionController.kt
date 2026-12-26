@@ -191,6 +191,8 @@ class ListSelectionController(
             if (event == Lifecycle.Event.ON_CREATE) {
                 source.lifecycle.removeObserver(this)
                 val registry = registryOwner.savedStateRegistry
+                // A retained Fragment can create another view and selection controller.
+                registry.unregisterSavedStateProvider(PROVIDER_NAME)
                 registry.registerSavedStateProvider(PROVIDER_NAME, this@ListSelectionController)
                 val state = registry.consumeRestoredStateForKey(PROVIDER_NAME)
                 if (state != null) {
