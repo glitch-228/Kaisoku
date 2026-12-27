@@ -1,0 +1,3 @@
+- Recover Google Drive sync after storage errors when space is available.
+- Fix errors when re-adding deleted bookmarks.
+- Open Discord settings directly from Services.
