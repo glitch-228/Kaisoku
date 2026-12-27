@@ -147,22 +147,12 @@
         android:persistent="false"
         app:iconSpaceReserved="false"
         android:widgetLayout="@layout/preference_widget_section" />
-    <PreferenceScreen
-        android:key="section_services_discord"
+    <Preference
+        android:fragment="org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment"
+        android:key="discord_rpc"
         android:title="@string/section_services_discord_title"
         android:summary="@string/section_services_discord_summary"
         android:persistent="false"
         app:iconSpaceReserved="false"
-        android:widgetLayout="@layout/preference_widget_section">
-        <extra
-            android:name="kaisoku_settings_section"
-            android:value="true" />
-        <Preference
-            android:fragment="org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment"
-            android:key="discord_rpc"
-            android:summary="@string/discord_rpc_summary"
-            android:title="@string/discord_rpc"
-            app:allowDividerAbove="true"
-            app:icon="@drawable/ic_discord" />
-    </PreferenceScreen>
+        android:widgetLayout="@layout/preference_widget_section" />
 </PreferenceScreen>
