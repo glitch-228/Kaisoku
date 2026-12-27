@@ -34,10 +34,12 @@ class DriveUploadTest {
 		server.start()
 		try {
 			val url = "http://127.0.0.1:${server.address.port}"
-			val api = GoogleDriveApi(OkHttpClient())
-			val failure = runCatching { api.queryUpload("$url/quota", 1024) }.exceptionOrNull()
+			val api = GoogleDriveApi(OkHttpClient(), url, url)
+			val wrongHost = runCatching { api.queryUpload("fixture", "https://example.invalid/quota", 1024) }
+			assertTrue(wrongHost.exceptionOrNull() is IllegalArgumentException)
+			val failure = runCatching { api.queryUpload("fixture", "$url/quota", 1024) }.exceptionOrNull()
 			assertTrue(failure is DriveApiException && failure.quotaExceeded)
-			val upload = launch { api.uploadChunk("$url/slow", ByteArray(16), 0, 16) }
+			val upload = launch { api.uploadChunk("fixture", "data.gz", "$url/slow", ByteArray(16), 0, 16) }
 			withTimeout(5_000) {
 				received.await()
 				upload.cancelAndJoin()

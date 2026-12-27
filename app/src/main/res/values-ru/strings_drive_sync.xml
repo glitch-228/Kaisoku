@@ -14,4 +14,5 @@
     <string name="drive_setup">Проверьте сервисы Google Play и настройки Drive API для этой сборки</string>
     <string name="drive_local_space">Недостаточно места на устройстве</string>
     <string name="drive_preferences_limit">Синхронизация настроек приостановлена. Уменьшите размер своих обложек или сохранённых настроек произведений и повторите попытку.</string>
+    <string name="drive_upload_refused">Google Диск отклонил загрузку, хотя свободного места достаточно. Повторите синхронизацию позже.</string>
 </resources>

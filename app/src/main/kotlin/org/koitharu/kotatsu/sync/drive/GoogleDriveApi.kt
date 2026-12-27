@@ -11,6 +11,8 @@ import kotlinx.serialization.json.JsonArray
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -137,38 +139,63 @@ class GoogleDriveApi internal constructor(baseClient: OkHttpClient, private val 
 		token: String,
 		fileId: String?,
 		length: Long,
-        fileName: String = SYNC_FILE_NAME,
-        createId: String? = null,
-    ): String = withContext(Dispatchers.IO) {
-		val metadata = if (fileId == null) {
-			json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
-                "id" to JsonPrimitive(checkNotNull(createId)),
-                "name" to JsonPrimitive(fileName), "parents" to JsonArray(listOf(JsonPrimitive("appDataFolder"))),
-            )))
-		} else {
-			"{}"
-		}
-		val url = if (fileId == null) {
-			"$uploadBase/files?uploadType=resumable"
-		} else {
-			"$uploadBase/files/$fileId?uploadType=resumable"
-		}
-		val requestBody = metadata.toRequestBody(JSON_MEDIA_TYPE)
-		val builder = Request.Builder()
-			.url(url)
-			.bearer(token)
-			.header("X-Upload-Content-Type", if (fileName.endsWith(".gz")) "application/gzip" else "application/json")
-			.header("X-Upload-Content-Length", length.toString())
-			.method(if (fileId == null) "POST" else "PATCH", requestBody)
-		newCall(builder.build()).await().use { response ->
+		fileName: String = SYNC_FILE_NAME,
+		createId: String? = null,
+		declareLength: Boolean = true,
+	): String = withContext(Dispatchers.IO) {
+		val request = uploadRequest(token, fileId, fileName, createId, "resumable")
+			.header("X-Upload-Content-Type", mediaType(fileName))
+			.apply { if (declareLength) header("X-Upload-Content-Length", length.toString()) }
+			.build()
+		newCall(request).await().use { response ->
 			if (!response.isSuccessful) throw response.toException()
-			response.header("Location") ?: throw DriveApiException(response.code, "Missing resumable session URL")
+			checkedSession(response.header("Location") ?: throw DriveApiException(response.code, "Missing upload URL"))
 		}
 	}
 
-	suspend fun queryUpload(sessionUrl: String, length: Long): DriveUploadResponse = withContext(Dispatchers.IO) {
+	internal suspend fun uploadDirect(
+		token: String, fileId: String?, payload: File, fileName: String, createId: String?,
+	) = withContext(Dispatchers.IO) {
+		val request = uploadRequest(token, fileId, fileName, createId, "multipart", payload).build()
+		newCall(request).await().use { response ->
+			if (!response.isSuccessful) throw response.toException()
+		}
+	}
+
+	private fun uploadRequest(
+		token: String, fileId: String?, fileName: String, createId: String?, type: String, payload: File? = null,
+	): Request.Builder {
+		val metadata = if (fileId == null) {
+			json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(
+				"id" to JsonPrimitive(checkNotNull(createId)),
+				"name" to JsonPrimitive(fileName), "parents" to JsonArray(listOf(JsonPrimitive("appDataFolder"))),
+			)))
+		} else {
+			"{}"
+		}
+		val path = fileId?.let { "/$it" }.orEmpty()
+		val description = metadata.toRequestBody(JSON_MEDIA_TYPE)
+		val body = if (payload == null) description else DriveTransferPolicy.multipart(
+			description, payload.asRequestBody(mediaType(fileName).toMediaType()),
+		)
+		return Request.Builder().url("$uploadBase/files$path?uploadType=$type").bearer(token)
+			.method(if (fileId == null) "POST" else "PATCH", body)
+	}
+
+	private fun mediaType(name: String) = if (name.endsWith(".gz")) "application/gzip" else "application/json"
+
+	private fun checkedSession(sessionUrl: String): String {
+		val base = uploadBase.toHttpUrl()
+		val session = sessionUrl.toHttpUrl()
+		require(session.scheme == base.scheme && session.host == base.host && session.port == base.port &&
+			session.encodedPath.startsWith(base.encodedPath.trimEnd('/') + "/") && session.username.isEmpty() && session.password.isEmpty())
+		return session.toString()
+	}
+
+	suspend fun queryUpload(token: String, sessionUrl: String, length: Long): DriveUploadResponse = withContext(Dispatchers.IO) {
 		val request = Request.Builder()
-			.url(sessionUrl)
+			.url(checkedSession(sessionUrl))
+			.bearer(token)
 			.header("Content-Range", "bytes */$length")
 			.put(ByteArray(0).toRequestBody(JSON_MEDIA_TYPE))
 			.build()
@@ -176,6 +203,8 @@ class GoogleDriveApi internal constructor(baseClient: OkHttpClient, private val 
 	}
 
 	suspend fun uploadChunk(
+		token: String,
+		fileName: String,
 		sessionUrl: String,
 		bytes: ByteArray,
 		offset: Long,
@@ -183,9 +212,10 @@ class GoogleDriveApi internal constructor(baseClient: OkHttpClient, private val 
 	): DriveUploadResponse = withContext(Dispatchers.IO) {
 		val end = offset + bytes.size - 1
 		val request = Request.Builder()
-			.url(sessionUrl)
+			.url(checkedSession(sessionUrl))
+			.bearer(token)
 			.header("Content-Range", "bytes $offset-$end/$length")
-			.put(bytes.toRequestBody(JSON_MEDIA_TYPE))
+			.put(bytes.toRequestBody(mediaType(fileName).toMediaType()))
 			.build()
 		newCall(request).await().use(::parseUploadResponse)
 	}
@@ -221,7 +251,7 @@ class GoogleDriveApi internal constructor(baseClient: OkHttpClient, private val 
 		DriveRunStats.current.get()?.let {
 			it.guard()
 			it.requests++
-			if (request.method == "PUT") it.uploaded += request.body?.contentLength() ?: 0L
+			if (request.method == "PUT" || request.url.queryParameter("uploadType") == "multipart") it.uploaded += request.body?.contentLength() ?: 0L
 		}
 		return client.newCall(request)
 	}

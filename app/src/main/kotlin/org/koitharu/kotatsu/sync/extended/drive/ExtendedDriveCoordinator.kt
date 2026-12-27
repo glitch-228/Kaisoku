@@ -5,6 +5,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.IOException
 import org.koitharu.kotatsu.sync.drive.DriveApiException.Reason
+import org.koitharu.kotatsu.sync.drive.DriveTransferPolicy
 
 /** Every create is immutable and journaled; only explicit Resume attempts an unknown publication/cleanup. */
 internal class ExtendedDriveCoordinator(
@@ -33,17 +34,27 @@ internal class ExtendedDriveCoordinator(
             }
             context.ensureActive()
         }
-        val scoped = ExtendedDriveSession(session.permissionId, session.token, guard)
+        val scoped = ExtendedDriveSession(session.permissionId, session.token, session.availableBytes, guard)
         val statuses = linkedMapOf<String, ExtendedDriveStatus>()
         try {
             guard()
             check(api.user(session.token, guard).permissionId == session.permissionId) { "Drive account changed" }
             val identity = store.identity()
+            val previousResult = store.result()
             for (namespace in configuration.namespaces.sorted()) {
                 guard()
                 val pending = store.publication(session.permissionId, namespace) ?: continue
-                if (!resume) statuses[namespace] = ExtendedDriveStatus.RECOVERY_REQUIRED
-                else try {
+                try {
+                    // A quota refusal from an older build can leave an upload waiting indefinitely.
+                    // Retry only an unchanged, still selected export. Unknown outcomes still need explicit Resume.
+                    if (!resume && (previousResult.lanes[namespace] != ExtendedDriveStatus.QUOTA ||
+                            pending.accepted != null || namespace !in payloads.namespaces ||
+                            !DriveTransferPolicy.canRecover(
+                                session.availableBytes, pending.descriptor.bytes.toLong()) ||
+                            !payloads.export(namespace, guard).contentEquals(pending.bytes()))) {
+                        statuses[namespace] = ExtendedDriveStatus.RECOVERY_REQUIRED
+                        continue
+                    }
                     recover(scoped, pending, identity, guard)
                     statuses[namespace] = ExtendedDriveStatus.SUCCESS
                 } catch (error: CancellationException) { throw error }

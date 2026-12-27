@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.sync.drive.GoogleDriveApi
+import org.koitharu.kotatsu.sync.drive.DriveRunStats
 import org.koitharu.kotatsu.sync.extended.ExtendedReplicaPayloads
 import java.io.File
 import javax.inject.Inject
@@ -32,7 +33,9 @@ class ExtendedDriveRepository @Inject constructor(
                 payloads.merge(namespace, bytes, checkCurrent)
             override suspend fun validateSuccessor(namespace: String, predecessor: ByteArray, candidate: ByteArray) =
                 payloads.validateSuccessor(namespace, predecessor, candidate)
-        })
+        },
+        onLimit = { error -> DriveRunStats.current.get()?.lastFailure = error },
+    )
 
     suspend fun configure(user: GoogleDriveApi.DriveUser, selected: Set<String>, automatic: Boolean) = withContext(Dispatchers.IO) {
         val old = storage.configuration()
@@ -41,8 +44,9 @@ class ExtendedDriveRepository @Inject constructor(
         storage.store.result(ExtendedDriveResult(if (selected.isEmpty()) ExtendedDriveStatus.DISABLED else ExtendedDriveStatus.READY))
     }
 
-    internal suspend fun run(token: String, owner: String, automatic: Boolean, resume: Boolean, guard: () -> Unit): ExtendedDriveResult {
-        val result = coordinator.sync(ExtendedDriveSession(owner, token, guard), resume, automatic)
+    internal suspend fun run(token: String, owner: String, automatic: Boolean, resume: Boolean,
+        availableBytes: Long?, guard: () -> Unit): ExtendedDriveResult {
+        val result = coordinator.sync(ExtendedDriveSession(owner, token, availableBytes, guard), resume, automatic)
         guard()
         return result
     }

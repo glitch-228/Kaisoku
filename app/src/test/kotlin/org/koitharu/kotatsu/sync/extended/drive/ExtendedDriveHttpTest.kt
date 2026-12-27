@@ -74,6 +74,75 @@ class ExtendedDriveHttpTest {
         }
     }
 
+    @Test fun quotaDespiteSpaceUsesSameIdAndExactBytesInOneMultipartRequest() = runBlocking<Unit> {
+        val account = ExtendedDriveSession(owner, token, 10_200_000_000L) { check(active) }
+        var actual = ""
+        var type = ""
+        handler = { exchange ->
+            val request = exchange.requestBody.readBytes()
+            when {
+                exchange.requestURI.rawQuery?.contains("uploadType=multipart") == true -> {
+                    actual = request.decodeToString()
+                    type = exchange.requestHeaders.getFirst("Content-Type").orEmpty()
+                    exchange.reply(file.metadata())
+                }
+                exchange.requestURI.path.endsWith(file.id) -> exchange.bytes("{}".toByteArray(), 404)
+                else -> exchange.bytes("""{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""".toByteArray(), 403)
+            }
+        }
+        transport.create(account, file.id, file.descriptor, body)
+        assertEquals(3, received.get())
+        assertTrue(type.startsWith("multipart/related;"))
+        assertTrue(actual.contains("\"id\":\"" + file.id + "\""))
+        assertTrue(actual.contains("\"parents\":[\"appDataFolder\"]"))
+        assertTrue(actual.contains("\r\n\r\n" + body.decodeToString() + "\r\n--"))
+    }
+
+    @Test fun largeUploadRestartsOnceWithSameIdAndExactBytes() = runBlocking<Unit> {
+        val account = ExtendedDriveSession(owner, token, 1_480_000_000L) {}
+        val data = body + ByteArray(5_000_000) { 32 }
+        val descriptor = file.descriptor.copy(sha256 = ExtendedDriveProtocol.hash(data), bytes = data.size)
+        val lengths = mutableListOf<String?>()
+        val ids = mutableListOf<JsonPrimitive>()
+        var uploaded: ByteArray? = null
+        handler = { exchange ->
+            val request = exchange.requestBody.readBytes()
+            when (exchange.requestMethod) {
+                "GET" -> exchange.bytes("{}".toByteArray(), 404)
+                "POST" -> {
+                    lengths.add(exchange.requestHeaders.getFirst("X-Upload-Content-Length"))
+                    ids.add(ExtendedDriveProtocol.objectValue(request).getValue("id") as JsonPrimitive)
+                    if (lengths.size == 1) {
+                        exchange.bytes("""{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""".toByteArray(), 403)
+                    } else {
+                        exchange.responseHeaders.set("Location", "http://127.0.0.1:" + server.address.port + "/upload/drive/v3/new")
+                        exchange.reply(JsonObject(emptyMap()))
+                    }
+                }
+                else -> {
+                    uploaded = request
+                    exchange.reply(JsonObject(emptyMap()))
+                }
+            }
+        }
+        transport.create(account, file.id, descriptor, data)
+        assertEquals(listOf(data.size.toString(), null), lengths)
+        assertEquals(List(2) { JsonPrimitive(file.id) }, ids)
+        assertArrayEquals(data, uploaded)
+        assertEquals(4, received.get())
+    }
+
+    @Test fun confirmedShortageDoesNotSendTheFileAgain() = runBlocking<Unit> {
+        handler = { exchange ->
+            exchange.requestBody.readBytes()
+            exchange.bytes("""{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""".toByteArray(), 403)
+        }
+        val account = ExtendedDriveSession(owner, token, 1L) {}
+        val error = runCatching { transport.create(account, file.id, file.descriptor, body) }.exceptionOrNull()
+        assertTrue((error as ExtendedDriveHttpException).failure.quotaExceeded)
+        assertEquals(1, received.get())
+    }
+
     @Test fun rateLimitKeepsReasonAndDelayWithoutResponseText() = runBlocking<Unit> {
         handler = {
             it.responseHeaders.set("Retry-After", "90")

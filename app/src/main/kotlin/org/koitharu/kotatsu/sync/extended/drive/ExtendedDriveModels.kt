@@ -120,6 +120,7 @@ internal interface ExtendedDrivePayloads {
 internal class ExtendedDriveSession(
     val permissionId: String,
     val token: String,
+    val availableBytes: Long? = null,
     val checkCurrent: () -> Unit,
 )
 

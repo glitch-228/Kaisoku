@@ -58,10 +58,24 @@ class DriveExchangeTest {
             val blockedAt = server.calls
             repo.run(settings.generation, true, false) { error("blocked job requested authorization") }
             assertEquals(blockedAt, server.calls)
-            server.quotaExceeded = false
-            sync()
+            // The account has room, but the original upload route continues to refuse every request.
+            server.usage = 14_630_000_000L
+            server.rejectDirect = true
+            val failed = repo.run(settings.generation, false, false) { "A" }
+            assertTrue(failed is DriveSyncResult.Error)
+            assertFalse("free account was blocked as full", settings.storageBlocked)
+            assertEquals(0, server.writes)
+            assertEquals(1, server.direct)
+            server.rejectDirect = false
+            ctx.getSharedPreferences("google_drive_sync", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("drive_storage_blocked", true).apply()
+            assertEquals(DriveSyncResult.Success, repo.run(settings.generation, true, false) { "A" })
             assertFalse(settings.storageBlocked)
+            assertEquals(3, server.direct)
             assertEquals(2, server.writes)
+            assertEquals(2, server.files.size)
+            assertEquals(2, server.ids)
+            assertTrue(server.validAuth && server.validType)
             val original = server.files.mapValues { it.value.bytes.copyOf() }
             val requests = server.calls
             repeat(2) { sync() }
@@ -83,6 +97,14 @@ class DriveExchangeTest {
                 DriveSnapshotCodec.read(replica, zip)
                 assertTrue(DriveReplicaBackup.read(zip, { _, _ -> error("no categories") }).containsKey("history" to id.toString()))
             } finally { replica.delete(); zip.delete() }
+            // A later edit must update both existing files, without allocating new IDs.
+            settings.contentSections = setOf(DriveContentSection.HISTORY, DriveContentSection.BOOKMARKS)
+            server.usage = 5_910_000_000L
+            db.getHistoryDao().upsert(HistoryEntity(id, 100, 300, 101, 5, 123f, .5f, 0, 5))
+            sync()
+            assertEquals(2, server.ids)
+            assertEquals(4, server.writes)
+            assertTrue(server.files.values.all { it.version == 2 })
             settings.contentSections = emptySet()
             val before = server.calls
             sync()
@@ -109,10 +131,15 @@ private class DriveServer : Closeable {
     val files = java.util.concurrent.ConcurrentHashMap<String, CloudFile>()
     private val names = mutableMapOf<String, String>()
     @Volatile var quotaExceeded = false
+    @Volatile var usage = 16_110_000_000L
+    @Volatile var rejectDirect = false
+    @Volatile var direct = 0
+    @Volatile var validAuth = true
+    @Volatile var validType = true
     @Volatile var calls = 0
     @Volatile var writes = 0
     @Volatile var downloads = 0
-    private var ids = 0
+    @Volatile var ids = 0
     private val worker = thread(isDaemon = true) {
         while (!listener.isClosed) {
             val socket = try { listener.accept() } catch (_: SocketException) { break }
@@ -135,22 +162,44 @@ private class DriveServer : Closeable {
         calls++
         var status = 200
         var location = ""
+        if (headers["authorization"] != "Bearer A") validAuth = false
+        val denied = """{"error":{"message":"private","errors":[{"reason":"storageQuotaExceeded"}]}}"""
         val data = when {
-            path == "/about" -> """{"user":{"permissionId":"A","displayName":"A","emailAddress":"a@example.test"}}"""
+            path == "/about" -> """{"user":{"permissionId":"A","displayName":"A","emailAddress":"a@example.test"},"storageQuota":{"usage":"$usage","limit":"16110000000"}}"""
             path == "/files/generateIds" -> """{"ids":["id${++ids}"],"space":"appDataFolder"}"""
             path == "/files" -> buildJsonObject { put("files", JsonArray(files.values.map { it.meta() })) }.toString()
-            path.startsWith("/upload/") -> {
+            parts[1].contains("uploadType=multipart") -> {
+                direct++
+                val boundary = "--" + headers.getValue("content-type").substringAfter("boundary=").trim('"')
+                val split = body.toString(Charsets.ISO_8859_1).split(boundary)
+                val meta = Json.parseToJsonElement(split[1].substringAfter("\r\n\r\n").trim()).jsonObject
+                val key = meta["id"]?.jsonPrimitive?.content ?: id
+                val name = names.getValue(key)
+                check(meta["name"]?.jsonPrimitive?.content == name || key in files.keys)
+                val bytes = split[2].substringAfter("\r\n\r\n").removeSuffix("\r\n").toByteArray(Charsets.ISO_8859_1)
+                if (rejectDirect) {
+                    status = 403
+                    denied
+                } else {
+                    val file = CloudFile(key, name, bytes, (files[key]?.version ?: 0) + 1)
+                    writes++
+                    files[key] = file
+                    file.meta().toString()
+                }
+            }
+            path.startsWith("/upload/files") -> {
                 val meta = Json.parseToJsonElement(body.decodeToString()).jsonObject
                 val key = meta["id"]?.jsonPrimitive?.content ?: id
                 names[key] = meta["name"]?.jsonPrimitive?.content ?: files.getValue(key).name
-                location = "Location: $url/session/$key\r\n"
+                location = "Location: $url/upload/session/$key\r\n"
                 ""
             }
-            path.startsWith("/session/") && quotaExceeded -> {
+            path.startsWith("/upload/session/") && quotaExceeded -> {
+                if (names.getValue(id).endsWith(".gz") && headers["content-type"] != "application/gzip") validType = false
                 status = 403
-                """{"error":{"message":"private","errors":[{"reason":"storageQuotaExceeded"}]}}"""
+                denied
             }
-            path.startsWith("/session/") -> {
+            path.startsWith("/upload/session/") -> {
                 writes++
                 val file = CloudFile(id, names.getValue(id), body, (files[id]?.version ?: 0) + 1)
                 files[id] = file

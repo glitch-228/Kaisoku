@@ -140,11 +140,13 @@ class GoogleDriveSyncRepository @Inject constructor(
 			DriveSyncResult.Error(e.message, retryable = false)
 		} catch (e: DriveApiException) {
 			stats.lastFailure = e
+			val size = if (e.operation == "extended") stats.failedUploadSize else settings.uploadLength
 			val message = when {
 				e.quotaExceeded -> {
 					val free = availableBytes
-					val size = settings.uploadLength
-					if (free != null && size > 0) context.getString(
+					if (free != null && free > 0 && (size <= 0 || free >= size)) {
+						context.getString(R.string.drive_upload_refused)
+					} else if (free != null && size > 0) context.getString(
 						R.string.drive_quota_details,
 						Formatter.formatShortFileSize(context, free),
 						Formatter.formatShortFileSize(context, size),
@@ -154,7 +156,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 			}
 			// A refused resumable session is not reusable, even after space is freed.
 			checkSelection()
-			settings.recordLimit(e)
+			settings.recordLimit(e, availableBytes, size)
 			if (stats.basic == "incomplete" && !e.retryable && (e.code == 403 || e.quotaExceeded || e.code == 413 || e.code == 409)) settings.clearUploadState()
 			settings.lastSyncError = message
 			DriveSyncResult.Error(message, retryable = e.retryable || e.code == 409)
@@ -229,7 +231,7 @@ class GoogleDriveSyncRepository @Inject constructor(
                     requireDriveEnabled()
                     if (extended.storage.configuration().permissionId != owner) return signInRequired()
                     mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.MERGING)
-                    val result = extended.run(token, owner, automatic, resume, ::checkSelection)
+                    val result = extended.run(token, owner, automatic, resume, availableBytes, ::checkSelection)
                     stats.additional = result.lanes.entries.joinToString("\n") { it.key + "=" + it.value.name }
                     stats.lastFailure?.let { throw it }
                     if (result.status != ExtendedDriveStatus.SUCCESS) {
@@ -281,7 +283,13 @@ class GoogleDriveSyncRepository @Inject constructor(
             if (settings.uploadGeneration != generation || settings.uploadAccount != account ||
                 settings.uploadFileId == null && remoteFiles.any { it.name == settings.uploadFileName }
             ) settings.clearUploadState()
-            else resumeUploadIfValid(token, remoteFiles.find { it.id == settings.uploadFileId })
+            else try {
+                resumeUploadIfValid(token, remoteFiles.find { it.id == settings.uploadFileId })
+            } catch (error: DriveApiException) {
+                if (!error.quotaExceeded || !DriveTransferPolicy.canRecover(availableBytes, settings.uploadLength)) throw error
+                // Discard the refused session and rebuild from the latest listing and local state.
+                settings.clearUploadState()
+            }
             remoteFiles = api.listSyncFiles(token).sortedBy { it.modifiedTime }
             // A resumed payload can predate local edits: continue and capture the current state.
         }
@@ -400,8 +408,45 @@ class GoogleDriveSyncRepository @Inject constructor(
 		settings.uploadCreatedAt = System.currentTimeMillis()
 		val createId = if (remote == null) settings.reserveCreate(fileName) { api.generateId(token) } else null
 		requireDriveEnabled()
-		settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(), fileName, createId)
-		uploadPendingPayload(token)
+		try {
+			settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(), fileName, createId)
+			uploadPendingPayload(token)
+		} catch (error: DriveApiException) {
+			if (error.operation != "upload" || !error.quotaExceeded ||
+				!DriveTransferPolicy.canRecover(availableBytes, payload.length())) throw error
+			requireDriveEnabled()
+			settings.uploadSessionUrl = null
+			settings.uploadOffset = 0L
+			// A refused session may have committed. Verify the reserved ID before retrying the same bytes.
+			val id = remote?.id ?: checkNotNull(createId)
+			val actual = try {
+				api.getFile(token, id)
+			} catch (e: DriveApiException) {
+				if (remote != null || e.code != 404) throw e
+				null
+			}
+			if (actual != null && actual.id == id && actual.name == fileName && actual.size?.toLongOrNull() == payload.length() &&
+				actual.md5Checksum == payload.md5()) {
+				downloads.retainVerified(cacheScope, actual, payload)
+				settings.clearUploadState()
+				return
+			}
+			if (actual != null && (remote == null || actual.id != id || actual.name != fileName ||
+					actual.version == null || actual.version != remote.version)) {
+				throw DriveApiException(409, "Drive file changed")
+			}
+			requireDriveEnabled()
+			if (payload.length() <= DriveTransferPolicy.DIRECT_LIMIT) {
+				mutableProgress.value = DriveSyncProgress(DriveSyncProgress.Stage.UPLOADING, 0, payload.length())
+				api.uploadDirect(token, remote?.id, payload, fileName, createId)
+				confirmUpload(token, payload)
+				settings.clearUploadState()
+			} else {
+				settings.uploadSessionUrl = api.beginResumableUpload(token, remote?.id, payload.length(),
+					fileName, createId, declareLength = false)
+				uploadPendingPayload(token)
+			}
+		}
 	}
 
 	private suspend fun resumeUploadIfValid(token: String, remote: GoogleDriveApi.DriveFile?): Boolean {
@@ -422,7 +467,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 		val session = settings.uploadSessionUrl ?: return false
 		requireDriveEnabled()
 		val state = try {
-			api.queryUpload(session, payload.length())
+			api.queryUpload(token, session, payload.length())
 		} catch (e: DriveApiException) {
 			if (e.code != 404 && e.code != 410) throw e
 			// A lost completion response can look like an expired session. Re-list
@@ -454,7 +499,7 @@ class GoogleDriveSyncRepository @Inject constructor(
 				val bytes = ByteArray(minOf(UPLOAD_CHUNK_SIZE.toLong(), total - offset).toInt())
 				input.readFully(bytes)
 				val response = try {
-					api.uploadChunk(session, bytes, offset, total)
+					api.uploadChunk(token, checkNotNull(settings.uploadFileName), session, bytes, offset, total)
 				} catch (e: DriveApiException) {
 					if ((e.code != 404 && e.code != 410) || restartedSession) throw e
 					requireDriveEnabled()

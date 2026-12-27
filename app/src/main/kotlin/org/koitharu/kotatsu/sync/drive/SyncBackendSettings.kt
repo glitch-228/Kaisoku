@@ -188,11 +188,16 @@ class SyncBackendSettings @Inject constructor(
 		set(value) = prefs.edit { putLong("drive_retry_at", value) }
 
 	var storageBlocked: Boolean
-		get() = prefs.getBoolean("drive_storage_blocked", false)
-		set(value) = prefs.edit { putBoolean("drive_storage_blocked", value) }
+		// Old builds persisted an indefinite block even for accounts with ample free space.
+		get() = prefs.getLong("drive_storage_check_after", 0L) > System.currentTimeMillis()
+		set(value) = prefs.edit {
+			remove("drive_storage_blocked")
+			if (value) putLong("drive_storage_check_after", System.currentTimeMillis() + 6 * 60 * 60_000L)
+			else remove("drive_storage_check_after")
+		}
 
-	internal fun recordLimit(error: DriveApiException) {
-		if (error.quotaExceeded) storageBlocked = true
+	internal fun recordLimit(error: DriveApiException, available: Long? = null, required: Long = 0L) {
+		if (error.quotaExceeded) storageBlocked = available != null && available < maxOf(1L, required)
 		if (error.retryable || error.reason == DriveApiException.Reason.DAILY) {
 			val fallback = when (error.reason) {
 				DriveApiException.Reason.RATE -> 60_000L

@@ -14,4 +14,5 @@
     <string name="drive_setup">Check Google Play services and this build’s Drive API configuration</string>
     <string name="drive_local_space">Insufficient storage on this device</string>
     <string name="drive_preferences_limit">Settings sync paused. Reduce the size of custom covers or saved title preferences and try again.</string>
+    <string name="drive_upload_refused">Google Drive rejected the upload despite reporting enough space. Try syncing again later.</string>
 </resources>

@@ -20,6 +20,32 @@ class ExtendedDriveCoordinatorTest {
         assertTrue(value.store.hasPending(value.store.configuration()))
     }
 
+    @Test fun normalSyncCanFinishUnchangedQuotaRefusalButDoesNotRecreateAnAcceptedFile() = fixture { value ->
+        value.enable()
+        value.api.afterCreate = {
+            throw ExtendedDriveHttpException(403, """{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""")
+        }
+        assertEquals(ExtendedDriveStatus.QUOTA, value.sync().lanes[CHAPTERS])
+        value.recreate()
+        val session = ExtendedDriveSession(OWNER, "test", 10_200_000_000L) {}
+        assertEquals(ExtendedDriveStatus.SUCCESS, value.coordinator.sync(session).status)
+        assertFalse(value.store.hasPending(value.store.configuration()))
+        assertEquals(1, value.api.creates)
+    }
+
+    @Test fun pendingQuotaRefusalCannotReplayChangedDataWithoutConsent() = fixture { value ->
+        value.enable()
+        value.api.afterCreate = {
+            throw ExtendedDriveHttpException(403, """{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}""")
+        }
+        assertEquals(ExtendedDriveStatus.QUOTA, value.sync().lanes[CHAPTERS])
+        value.payloads.version++
+        val session = ExtendedDriveSession(OWNER, "test", 10_200_000_000L) {}
+        assertEquals(ExtendedDriveStatus.RECOVERY_REQUIRED, value.coordinator.sync(session).lanes[CHAPTERS])
+        assertTrue(value.store.hasPending(value.store.configuration()))
+        assertEquals(1, value.api.creates)
+    }
+
     @Test fun resumeWithoutPendingUploadPreservesLastResult() = fixture { value ->
         value.enable()
         val previous = ExtendedDriveResult(ExtendedDriveStatus.NETWORK_ERROR)

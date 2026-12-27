@@ -21,6 +21,8 @@ import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
 import org.koitharu.kotatsu.core.util.BoundedJson
+import org.koitharu.kotatsu.sync.drive.DriveRunStats
+import org.koitharu.kotatsu.sync.drive.DriveTransferPolicy
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -162,12 +164,34 @@ internal class ExtendedDriveHttp(
         val metadata = JsonObject(mapOf("id" to JsonPrimitive(id), "name" to JsonPrimitive(descriptor.name),
             "description" to JsonPrimitive(descriptor.description()), "mimeType" to JsonPrimitive("application/json"),
             "parents" to JsonArray(listOf(JsonPrimitive("appDataFolder")))))
-        val url = upload.resolve("files")!!.newBuilder().addQueryParameter("uploadType", "resumable")
-            .addQueryParameter("fields", FIELDS).build()
-        val initial = execute(session, Request.Builder().url(url)
-            .header("X-Upload-Content-Type", "application/json").header("X-Upload-Content-Length", bytes.size.toString())
-            .post(body(metadata.toString().toByteArray(Charsets.UTF_8), session.checkCurrent)).build(), SMALL)
-            .requireSuccess()
+        val info = metadata.toString().toByteArray(Charsets.UTF_8)
+        try {
+            resumable(session, info, bytes, declareLength = true)
+        } catch (error: ExtendedDriveHttpException) {
+            if (!error.failure.quotaExceeded) throw error
+            DriveRunStats.current.get()?.failedUploadSize = bytes.size.toLong()
+            if (!DriveTransferPolicy.canRecover(session.availableBytes, bytes.size.toLong())) throw error
+            session.checkCurrent()
+            if (this.metadata(session, id) != null) return // Caller verifies the same ID, descriptor and bytes.
+            if (bytes.size > DriveTransferPolicy.DIRECT_LIMIT) {
+                resumable(session, info, bytes, declareLength = false)
+            } else {
+                val multipart = DriveTransferPolicy.multipart(body(info, session.checkCurrent), body(bytes, session.checkCurrent))
+                val request = Request.Builder().url(uploadUrl("multipart")).post(multipart).build()
+                execute(session, request, SMALL).requireSuccess()
+            }
+        }
+    }
+
+    private fun uploadUrl(type: String) = upload.resolve("files")!!.newBuilder()
+        .addQueryParameter("uploadType", type).addQueryParameter("fields", FIELDS).build()
+
+    private suspend fun resumable(session: ExtendedDriveSession, info: ByteArray, bytes: ByteArray, declareLength: Boolean) {
+        val request = Request.Builder().url(uploadUrl("resumable"))
+            .header("X-Upload-Content-Type", "application/json")
+            .apply { if (declareLength) header("X-Upload-Content-Length", bytes.size.toString()) }
+            .post(body(info, session.checkCurrent)).build()
+        val initial = execute(session, request, SMALL).requireSuccess()
         val location = initial.location?.toHttpUrl() ?: error("Missing Drive upload session")
         require(location.scheme == upload.scheme && location.host == upload.host && location.port == upload.port &&
             location.encodedPath.startsWith(upload.encodedPath) && location.username.isEmpty() && location.password.isEmpty()) {
@@ -202,8 +226,13 @@ internal class ExtendedDriveHttp(
         transfers.withPermit {
             val guard = Guard(currentCoroutineContext(), checkCurrent)
             guard.check()
-            val stats = org.koitharu.kotatsu.sync.drive.DriveRunStats.current.get()
-            stats?.let { it.requests++; if (request.method == "PUT") it.uploaded += request.body?.contentLength() ?: 0 }
+            val stats = DriveRunStats.current.get()
+            stats?.let {
+                it.requests++
+                if (request.method == "PUT" || request.url.queryParameter("uploadType") == "multipart") {
+                    it.uploaded += request.body?.contentLength() ?: 0
+                }
+            }
             val guarded = request.newBuilder().header("Authorization", "Bearer $token")
                 .header("Accept-Encoding", "identity").header("Cache-Control", "no-store")
                 .tag(Guard::class.java, guard).build()
@@ -256,9 +285,7 @@ internal class ExtendedDriveHttp(
     private data class Reply(val status: Int, val bytes: ByteArray, val location: String?, val retryAfter: String?) {
         fun requireSuccess(): Reply = also { if (status !in 200..299) throw ExtendedDriveHttpException(
             status, bytes.decodeToString(0, minOf(bytes.size, 16384)), retryAfter,
-        ).also { error ->
-            if (status != 409) org.koitharu.kotatsu.sync.drive.DriveRunStats.current.get()?.lastFailure = error.failure
-        } }
+        ) }
     }
     companion object {
         private val transfers = Semaphore(2)

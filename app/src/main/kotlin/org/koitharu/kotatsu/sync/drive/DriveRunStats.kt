@@ -8,6 +8,7 @@ internal class DriveRunStats(val guard: () -> Unit) {
     var requests = 0
     var downloaded = 0L
     var uploaded = 0L
+    var failedUploadSize = 0L
     var cloudBytes = 0L
     var duplicates = 0
     var lastFailure: DriveApiException? = null
