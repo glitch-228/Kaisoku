@@ -32,6 +32,16 @@ object DriveReplicaJournal {
     )
 
     fun install(db: SupportSQLiteDatabase, enabled: Boolean = false) {
+        db.beginTransaction()
+        try {
+            installInTransaction(db, enabled)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun installInTransaction(db: SupportSQLiteDatabase, enabled: Boolean) {
         db.execSQL("CREATE TABLE IF NOT EXISTS $STATE (id INTEGER PRIMARY KEY, clock INTEGER NOT NULL, muted INTEGER NOT NULL, enabled INTEGER NOT NULL)")
         db.execSQL("INSERT OR IGNORE INTO $STATE VALUES(1, 0, 0, 0)")
         db.execSQL("UPDATE $STATE SET muted=0,enabled=${if (enabled) 1 else 0} WHERE id=1")
@@ -41,6 +51,11 @@ object DriveReplicaJournal {
         db.execSQL("CREATE TABLE IF NOT EXISTS $ALIASES (old_uid TEXT PRIMARY KEY, uid TEXT NOT NULL)")
         db.execSQL("CREATE TABLE IF NOT EXISTS $LEGACY_CATEGORIES (account TEXT NOT NULL, file_id TEXT NOT NULL, category_id INTEGER NOT NULL, uid TEXT NOT NULL, PRIMARY KEY(account,file_id,category_id))")
         db.execSQL("INSERT OR IGNORE INTO $CATEGORIES SELECT category_id,'legacy-'||hex(title) FROM favourite_categories")
+        val installed = db.query("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name GLOB 'kaisoku_drive_*'").use { cursor ->
+            buildMap<String, String> {
+                while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1))
+            }
+        }
         for (table in tables) {
             for (operation in listOf("INSERT", "UPDATE", "DELETE")) {
                 val row = if (operation == "DELETE") "OLD" else "NEW"
@@ -57,18 +72,28 @@ object DriveReplicaJournal {
                     else -> "0"
                 }
                 val categoryMapping = if (table.section == "categories" && operation == "INSERT") {
-                    "INSERT OR IGNORE INTO $CATEGORIES VALUES(NEW.category_id,'category-'||lower(hex(randomblob(16))));"
+                    "INSERT INTO $CATEGORIES SELECT NEW.category_id,'category-'||lower(hex(randomblob(16))) WHERE NOT EXISTS (SELECT 1 FROM $CATEGORIES WHERE category_id=NEW.category_id);"
                 } else ""
-                db.execSQL("""
-                    CREATE TRIGGER IF NOT EXISTS kaisoku_drive_${table.table}_${operation.lowercase()}
+                val name = "kaisoku_drive_${table.table}_${operation.lowercase()}"
+                // The caller's OR ABORT / OR IGNORE overrides conflict policies inside triggers.
+                // Update a journal row first, then insert only when absent, including after a deletion.
+                val sql = """
+                    CREATE TRIGGER $name
                     AFTER $operation$fields ON `${table.table}`
                     WHEN (SELECT muted FROM $STATE WHERE id=1)=0 AND (SELECT enabled FROM $STATE WHERE id=1)=1$changed
                     BEGIN
                         $categoryMapping
                         UPDATE $STATE SET clock=MAX(clock+1,CAST((julianday('now')-2440587.5)*86400000000 AS INTEGER)) WHERE id=1;
-                        INSERT OR REPLACE INTO $CHANGES VALUES('${table.section}',CAST($key AS TEXT),(SELECT clock FROM $STATE WHERE id=1),$deleted);
+                        UPDATE $CHANGES SET version=(SELECT clock FROM $STATE WHERE id=1),deleted=$deleted
+                            WHERE section='${table.section}' AND record_key=CAST($key AS TEXT);
+                        INSERT INTO $CHANGES SELECT '${table.section}',CAST($key AS TEXT),(SELECT clock FROM $STATE WHERE id=1),$deleted
+                            WHERE NOT EXISTS (SELECT 1 FROM $CHANGES WHERE section='${table.section}' AND record_key=CAST($key AS TEXT));
                     END
-                """.trimIndent())
+                """.trimIndent()
+                if (installed[name] != sql) {
+                    db.execSQL("DROP TRIGGER IF EXISTS $name")
+                    db.execSQL(sql)
+                }
             }
         }
     }
