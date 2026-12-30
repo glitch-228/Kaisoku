@@ -1,0 +1,19 @@
+- Enrich title searches with optional DuckDuckGo and MangaBaka results.
+- Save reading profiles and filter History and Favorites by content type.
+- Added guided reading, bubble zoom and adaptive screen refresh.
+- Collapse reader controls and hold to boost auto-scroll.
+- Improved novel formatting, speech controls and saved voice presets.
+- Fixed PDFs getting stuck and improved large CBZ imports.
+- Export PDFs with selectable text to EPUB.
+- Fixed webtoon scroll direction after resizing and page-grid scrolling.
+- Hide empty bookmarks and choose whether Feed refreshes on open.
+- Fixed tracker sign-in and added progress updates from browser chapters.
+- Improved Google Drive account switching, sync controls and upload recovery.
+- Fixed errors when re-adding deleted bookmarks.
+- Improved paused downloads and reconnection after network changes.
+- Share yearly reading recaps and view project announcements.
+- Updated the themed launcher icon and floating navigation.
+- Added manga and novel sources and updated existing catalogues.
+- Fixed Atsu search and Manhwa filters.
+
+Relink older Toonkotsu and LumosKomik titles using Replace source.
