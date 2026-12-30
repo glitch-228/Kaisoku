@@ -159,6 +159,15 @@ class WebtoonImageView @JvmOverloads constructor(
 		adjustScale()
 	}
 
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		super.onSizeChanged(w, h, oldw, oldh)
+		if (w > 0 && h > 0 && isReady) {
+			// A narrower page or taller viewport can reduce the internal scroll range. Normalize
+			// here so the next gesture cannot report that correction as opposite scroll consumption.
+			scrollToInternal(scrollPos.coerceIn(0, getScrollRange()))
+		}
+	}
+
 	/**
 	 * [getScrollRange] reports `0` both for an image shorter than the view and for one that has not
 	 * been decoded yet, and callers cannot tell those apart. Without this guard the second case
