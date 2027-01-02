@@ -914,7 +914,7 @@
     <string name="translate_clear_cache">Hapus cache terjemahan</string>
     <string name="translate_provider_openai">Kompatibel dengan OpenAI</string>
     <string name="translate_provider_gemini">Gemini Native</string>
-    <string name="translate_provider_google_lens">Google Lens (OCR + terjemahan tanpa kunci)</string>
+    <string name="translate_provider_google_lens">Google Lens / Google Terjemah (OCR + terjemahan tanpa kunci)</string>
     <string name="lang_auto">Deteksi otomatis</string>
     <string name="cover_only">Hanya sampul</string>
     <string name="by_unread_chapters">Bab belum dibaca</string>
@@ -1196,4 +1196,24 @@
     <string name="drive_sync_queued">Sinkronisasi Google Drive telah dijadwalkan</string>
     <string name="manga_preferences">Pengaturan dan penimpaan pembaca per manga</string>
     <string name="sync_content">Konten yang akan disinkronkan</string>
+    <string name="remote_library_summary">Terhubung ke OPDS atau Komga. Penjelajahan dan pengunduhan dimulai oleh pengguna; progres di server tidak berubah.</string>
+    <string name="keep_android_open_title">Jaga Android Tetap Terbuka</string>
+    <string name="keep_android_open_message">Dukung kebebasan untuk memasang aplikasi dan ekstensi dari sumber yang Anda pilih.</string>
+    <string name="learn_more">Pelajari selengkapnya</string>
+    <string name="dismiss">Tutup</string>
+    <string name="keep_android_open">Kampanye Jaga Android Tetap Terbuka</string>
+    <string name="translated_text">Teks yang diterjemahkan</string>
+    <string name="translated_text_count">Teks terjemahan (%1$d)</string>
+    <string name="community_retry_in">Data komunitas terbatas. Mencoba lagi dalam %1$d detik…</string>
+    <string name="community_refresh_failed">Data komunitas tidak dapat diperbarui; menampilkan ringkasan terakhir yang tersimpan.</string>
+    <string name="error_copied">Detail kesalahan telah disalin</string>
+    <string name="translate_provider_summary">Pengaturan API yang kompatibel dengan OpenAI dan pengaturan API Gemini disimpan secara terpisah.</string>
+    <string name="novel_translation_settings">Pengaturan terjemahan</string>
+    <string name="no_more_chapters">Tidak ada bab lagi</string>
+    <string name="default_browse_sort">Urutan bawaan daftar sumber</string>
+    <string name="default_browse_sort_summary">Pilih urutan awal daftar sumber. Otomatis mempertahankan urutan bawaan tiap sumber.</string>
+    <string name="browse_sort_automatic">Otomatis</string>
+    <string name="browse_sort_popular">Populer</string>
+    <string name="browse_sort_latest">Terbaru</string>
+    <string name="novel_sources_first">Tampilkan sumber novel terlebih dahulu di Jelajahi</string>
 </resources>
