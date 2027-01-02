@@ -1599,4 +1599,22 @@
     <string name="novel_speech_offline">Офлайн</string>
     <string name="novel_speech_start">Начать чтение</string>
     <string name="novel_speech_default_voice">Голос по умолчанию</string>
+
+    <string name="reader_crop_dark">Обрезать также тёмные поля</string>
+    <string name="reader_crop_dark_summary">Распознавать белые и чёрные поля при открытии страницы.</string>
+    <string name="remember_quick_filters">Запоминать быстрые фильтры</string>
+    <string name="remember_quick_filters_summary">Сохранять фильтры каждого экрана на этом устройстве.</string>
+    <string name="adblock_experimental">Расширенная блокировка рекламы · Экспериментально</string>
+    <string name="adblock_experimental_summary">Использовать поддерживаемые правила uBlock Origin Lite и скрывать рекламу.</string>
+    <string name="repository_link_trust_title">Добавить репозиторий источников?</string>
+    <string name="repository_link_trust_message">Этот репозиторий предоставляет сторонний код источников, который выполняется внутри Kaisoku. Добавляйте только доверенных издателей.\n\n%1$s</string>
+    <string name="restore_proxy_settings">Восстановить настройки прокси</string>
+    <string name="restore_proxy_settings_summary">Заменяет настройки прокси на этом устройстве. После восстановления введите пароли прокси заново.</string>
+    <string name="novel_epub_export">Экспортировать новеллу в EPUB</string>
+    <string name="novel_epub_export_summary">Создать отдельный EPUB из загруженных глав и иллюстраций. Загрузки останутся без изменений.</string>
+    <string name="novel_epub_export_progress">Экспорт загруженных глав…</string>
+    <string name="proxy_restore_auth_required">Требуется вход на прокси</string>
+    <string name="proxy_restore_auth_required_summary">Введите имя пользователя и пароль восстановленного прокси.</string>
+    <string name="backup_invalid_proxy_settings">Резервная копия содержит неверные настройки прокси.</string>
+    <string name="download_selection_unavailable">Сохранённый выбор глав недоступен. Выберите главы заново.</string>
 </resources>

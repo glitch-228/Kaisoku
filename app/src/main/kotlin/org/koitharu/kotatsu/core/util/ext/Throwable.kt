@@ -18,6 +18,7 @@ import org.acra.ktx.sendWithAcra
 import org.jsoup.HttpStatusException
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.backups.data.InvalidProxyBackupSettingsException
 import org.koitharu.kotatsu.core.exceptions.BadBackupFormatException
 import org.koitharu.kotatsu.core.exceptions.CbrImportException
 import org.koitharu.kotatsu.core.exceptions.CaughtException
@@ -37,6 +38,7 @@ import org.koitharu.kotatsu.core.exceptions.WrapperIOException
 import org.koitharu.kotatsu.core.exceptions.WrongPasswordException
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_BOTH_LOCALE_GENRES_NOT_SUPPORTED
+import org.koitharu.kotatsu.download.ui.worker.DownloadSelectionException
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_BOTH_STATES_GENRES_NOT_SUPPORTED
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_MULTIPLE_GENRES_NOT_SUPPORTED
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_MULTIPLE_STATES_NOT_SUPPORTED
@@ -117,6 +119,8 @@ private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = w
         CbrImportException.Reason.UNSUPPORTED -> resources.getString(R.string.error_cbr_unsupported)
     }
     is SQLiteFullException -> resources.getString(R.string.error_no_space_left)
+    is InvalidProxyBackupSettingsException -> resources.getString(R.string.backup_invalid_proxy_settings)
+    is DownloadSelectionException -> resources.getString(R.string.download_selection_unavailable)
     is UnsupportedFileException -> resources.getString(R.string.text_file_not_supported)
     is BadBackupFormatException -> resources.getString(
         if (cause is EOFException) R.string.backup_file_incomplete else R.string.unsupported_backup_message,

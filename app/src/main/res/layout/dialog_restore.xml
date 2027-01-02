@@ -19,47 +19,89 @@
 		android:visibility="gone"
 		tools:visibility="visible" />
 
-	<androidx.recyclerview.widget.RecyclerView
-		android:id="@+id/recyclerView"
+	<androidx.core.widget.NestedScrollView
+		android:id="@+id/scrollView_content"
 		android:layout_width="match_parent"
 		android:layout_height="0dp"
 		android:layout_weight="1"
-		android:orientation="vertical"
-		android:scrollIndicators="top|bottom"
-		android:visibility="gone"
-		app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-		tools:itemCount="6"
-		tools:listitem="@layout/item_checkable_multiple"
-		tools:visibility="visible" />
+		android:fillViewport="true"
+		android:scrollIndicators="top|bottom">
 
-	<com.google.android.material.checkbox.MaterialCheckBox
-		android:id="@+id/checkbox_merge"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:layout_marginHorizontal="?dialogPreferredPadding"
-		android:text="@string/merge_with_existing_data"
-		android:textAppearance="?attr/textAppearanceBodyMedium"
-		android:visibility="gone"
-		tools:visibility="visible" />
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical">
 
-	<TextView
-		android:id="@+id/textView_subtitle"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:layout_marginHorizontal="?dialogPreferredPadding"
-		android:layout_marginTop="@dimen/margin_small"
-		android:textAppearance="?attr/textAppearanceLabelMedium"
-		android:textColor="?android:textColorSecondary"
-		tools:text="@tools:sample/lorem[10]" />
+			<androidx.recyclerview.widget.RecyclerView
+				android:id="@+id/recyclerView"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:nestedScrollingEnabled="false"
+				android:orientation="vertical"
+				android:visibility="gone"
+				app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+				tools:itemCount="6"
+				tools:listitem="@layout/item_checkable_multiple"
+				tools:visibility="visible" />
 
-	<LinearLayout
+			<com.google.android.material.checkbox.MaterialCheckBox
+				android:id="@+id/checkbox_merge"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="?dialogPreferredPadding"
+				android:text="@string/merge_with_existing_data"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:visibility="gone"
+				tools:visibility="visible" />
+
+			<com.google.android.material.checkbox.MaterialCheckBox
+				android:id="@+id/checkbox_proxy"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="?dialogPreferredPadding"
+				android:text="@string/restore_proxy_settings"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:visibility="gone" />
+
+			<TextView
+				android:id="@+id/textView_proxy_summary"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="?dialogPreferredPadding"
+				android:text="@string/restore_proxy_settings_summary"
+				android:textAppearance="?attr/textAppearanceBodySmall"
+				android:textColor="?android:textColorSecondary"
+				android:visibility="gone" />
+
+			<TextView
+				android:id="@+id/textView_subtitle"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="?dialogPreferredPadding"
+				android:layout_marginTop="@dimen/margin_small"
+				android:textAppearance="?attr/textAppearanceLabelMedium"
+				android:textColor="?android:textColorSecondary"
+				tools:text="@tools:sample/lorem[10]" />
+		</LinearLayout>
+
+	</androidx.core.widget.NestedScrollView>
+
+	<androidx.appcompat.widget.ButtonBarLayout
 		style="?buttonBarStyle"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="?dialogPreferredPadding"
 		android:layout_marginTop="@dimen/margin_normal"
 		android:gravity="end"
-		android:orientation="horizontal">
+		android:orientation="horizontal"
+		app:allowStacking="true">
+
+		<Space
+			android:id="@+id/spacer"
+			android:layout_width="0dp"
+			android:layout_height="0dp"
+			android:layout_weight="1"
+			android:visibility="invisible" />
 
 		<Button
 			android:id="@+id/button_cancel"
@@ -75,6 +117,6 @@
 			android:layout_height="wrap_content"
 			android:text="@string/restore" />
 
-	</LinearLayout>
+	</androidx.appcompat.widget.ButtonBarLayout>
 
 </LinearLayout>

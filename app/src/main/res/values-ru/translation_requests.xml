@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translate_text_requests">Частей при переводе текста</string>
+    <string name="translate_text_parts_dialog">Части текста</string>
+    <string name="translate_image_parts_dialog">Части страницы</string>
+    <string name="translate_text_requests_summary">Выберите 1–20 частей для глав и описаний; автоматически — прежнее разделение. Ограничения сервиса, изображения и повторы могут добавить запросы.</string>
+    <string name="translate_image_requests">Частей при переводе страницы</string>
+    <string name="translate_image_requests_summary">Одна часть отправляет страницу целиком; больше частей помогает читать мелкий текст. Автоматически — прежнее разделение. Google Lens также отправляет запросы перевода текста.</string>
+</resources>

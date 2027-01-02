@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream
 open class BrowserClient(
 	private val callback: BrowserCallback,
 	private val adBlock: AdBlock?,
+    private val cosmeticHiding: Boolean = false,
 ) : WebViewClient() {
 
 	// WebView request callbacks run on Chromium workers. Never synchronously ask the UI thread
@@ -26,6 +27,7 @@ open class BrowserClient(
 
 	override fun onPageFinished(webView: WebView, url: String) {
 		super.onPageFinished(webView, url)
+		if (cosmeticHiding && webView.url == url) adBlock?.cosmeticScript(url)?.let { webView.evaluateJavascript(it, null) }
 		callback.onLoadingStateChanged(isLoading = false)
 	}
 
@@ -78,7 +80,8 @@ open class BrowserClient(
 		request: WebResourceRequest?
 	): WebResourceResponse? =
 		if (request == null || adBlock?.shouldLoadUrl(request.url.toString(),
-			if (request.isForMainFrame) request.url.toString() else mainFrameUrl) ?: true) {
+			if (request.isForMainFrame) request.url.toString() else mainFrameUrl,
+            request.method, request.requestHeaders["Accept"]?.let(::resourceType), request.isForMainFrame) ?: true) {
 			super.shouldInterceptRequest(view, request)
 		} else {
 			emptyResponse()
@@ -86,5 +89,12 @@ open class BrowserClient(
 
 	private fun emptyResponse(): WebResourceResponse =
 		WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(byteArrayOf()))
+
+    private fun resourceType(accept: String): String? = when {
+        accept.startsWith("image/") -> "image"
+        accept.startsWith("text/css") -> "stylesheet"
+        accept.contains("javascript") -> "script"
+        else -> null
+    }
 
 }

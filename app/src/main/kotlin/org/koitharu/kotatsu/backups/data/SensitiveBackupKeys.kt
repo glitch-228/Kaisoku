@@ -4,6 +4,7 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 
 object SensitiveBackupKeys {
     fun isSensitive(key: String): Boolean = key in values ||
+        key.startsWith("local_quick_filters.") ||
         key.startsWith("${AppSettings.KEY_TRANSLATE_API_KEY}_") ||
         key.startsWith("${AppSettings.KEY_TRANSLATE_CUSTOM_HEADERS}_")
 

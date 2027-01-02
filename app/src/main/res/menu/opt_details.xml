@@ -158,6 +158,12 @@
                 android:title="@string/archive_export_beta"
                 android:visible="false"
                 app:showAsAction="never" />
+            <item
+                android:id="@+id/action_novel_epub_export"
+                android:orderInCategory="48"
+                android:title="@string/novel_epub_export"
+                android:visible="false"
+                app:showAsAction="never" />
         </menu>
     </item>
 </menu>

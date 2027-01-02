@@ -11,6 +11,7 @@ import org.koitharu.kotatsu.local.data.MangaIndex
 import org.koitharu.kotatsu.local.data.hasImageExtension
 import org.koitharu.kotatsu.local.data.hasZipExtension
 import org.koitharu.kotatsu.local.data.output.LocalMangaOutput.Companion.ENTRY_NAME_INDEX
+import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaState
@@ -20,6 +21,9 @@ import org.koitharu.kotatsu.parsers.util.toTitleCase
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.InputStream
+import java.io.InterruptedIOException
+import java.nio.file.Files
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -130,17 +134,18 @@ fun writeMihonIndex(dir: File, identityDir: File = dir): Boolean = runCatching {
 		?.filter { (it.isDirectory && it.hasPages()) || hasZipExtension(it.name) }
 		?.sortedWith(compareBy(AlphanumComparator()) { it.name })
 		.orEmpty()
-	val series = chapterFiles.firstNotNullOfOrNull { it.readComicInfo() } ?: return@runCatching false
+	val metadata = chapterFiles.associateWith { it.readComicInfo() }
+	val series = metadata.values.firstOrNull { it != null } ?: return@runCatching false
 	index.setMangaInfo(
 		Manga(
 			id = identityDir.absolutePath.longHashCode(),
 			title = series.series ?: dir.name,
-			altTitles = emptySet(),
+			altTitles = series.altTitles.filterTo(LinkedHashSet()) { it != series.series },
 			url = identityDir.toURI().toString(),
 			publicUrl = "",
-			rating = -1f,
-			contentRating = null,
-			coverUrl = null,
+			rating = series.rating ?: -1f,
+			contentRating = series.contentRating,
+			coverUrl = series.coverUrl,
 			largeCoverUrl = null,
 			tags = series.genres.mapTo(LinkedHashSet()) { tag ->
 				MangaTag(title = tag.toTitleCase(), key = tag.lowercase(), source = UnknownMangaSource)
@@ -157,7 +162,8 @@ fun writeMihonIndex(dir: File, identityDir: File = dir): Boolean = runCatching {
 	chapterFiles.forEachIndexed { i, file ->
 		// A chapter downloaded by an older Tachiyomi has no ComicInfo; keep it, named after its
 		// folder, instead of dropping it from the index and losing it entirely
-		val info = file.readComicInfo()
+		checkImportInterrupted()
+		val info = metadata[file]
 		index.addChapter(
 			IndexedValue(
 				i,
@@ -165,7 +171,7 @@ fun writeMihonIndex(dir: File, identityDir: File = dir): Boolean = runCatching {
 					id = "${identityDir.name}/${file.name}".longHashCode(),
 					title = info?.title ?: file.chapterNameFromFileName(),
 					number = info?.number ?: (i + 1).toFloat(),
-					volume = 0,
+					volume = info?.volume ?: 0,
 					url = file.name,
 					scanlator = info?.translator,
 					uploadDate = file.lastModified(),
@@ -176,9 +182,51 @@ fun writeMihonIndex(dir: File, identityDir: File = dir): Boolean = runCatching {
 			filename = file.name,
 		)
 	}
-	File(dir, ENTRY_NAME_INDEX).writeText(index.toString())
-	true
+	var copiedCover: File? = null
+	val temporaryIndex = File.createTempFile(".import-index-", ".tmp", dir)
+	try {
+		for ((chapter, info) in metadata) {
+			val cover = info?.frontCover ?: continue
+			if (chapter.isDirectory) {
+				val pages = chapter.listFiles().orEmpty().filter { it.isFile && hasImageExtension(it.name) }
+					.sortedWith(compareBy(AlphanumComparator()) { it.name })
+				pages.getOrNull(cover)?.let { index.setCoverEntry(chapter.name + "/" + it.name) } ?: continue
+			} else {
+				ZipFile(chapter).use { zip ->
+					val pages = zip.entries().asSequence().filter { !it.isDirectory && hasImageExtension(it.name) }
+						.sortedWith(compareBy(AlphanumComparator()) { it.name }).toList()
+					val entry = pages.getOrNull(cover) ?: return@use
+					if (entry.size !in 1..MAX_COVER_BYTES.toLong()) return@use
+					val target = File.createTempFile(".import-cover-", "." + entry.name.substringAfterLast('.'), dir)
+					try {
+						zip.getInputStream(entry).use { input -> target.outputStream().use { output ->
+							val bytes = ByteArray(16 * 1024)
+							var total = 0L
+							while (true) {
+								checkImportInterrupted()
+								val count = input.read(bytes)
+								if (count < 0) break
+								total += count
+								require(total <= MAX_COVER_BYTES) { "Imported cover is too large" }
+								output.write(bytes, 0, count)
+							}
+						} }
+						copiedCover = target
+						index.setCoverEntry(target.name)
+					} catch (error: Throwable) { target.delete(); throw error }
+				}
+			}
+			if (index.getCoverEntry() != null) break
+		}
+		checkImportInterrupted()
+		temporaryIndex.writeText(index.toString())
+		// No REPLACE_EXISTING: a concurrently supplied native index always wins.
+		Files.move(temporaryIndex.toPath(), File(dir, ENTRY_NAME_INDEX).toPath())
+		true
+	} catch (error: Throwable) { copiedCover?.delete(); throw error }
+	finally { temporaryIndex.delete() }
 }.onFailure { e ->
+	if (e is InterruptedIOException) throw e
 	e.printStackTraceDebug()
 }.getOrDefault(false)
 
@@ -215,35 +263,69 @@ private class ComicInfo(
 	val web: String?,
 	val genres: Set<String>,
 	val state: MangaState?,
+	val altTitles: Set<String>,
+	val rating: Float?,
+	val contentRating: ContentRating?,
+	val coverUrl: String?,
+	val frontCover: Int?,
+	val volume: Int?,
 )
 
 private fun parseComicInfo(input: InputStream): ComicInfo {
 	val values = HashMap<String, String>()
+	val alternatives = LinkedHashSet<String>()
+	var frontCover: Int? = null
+	var consumed = 0
 	val parser = Xml.newPullParser()
-	parser.setInput(input, null)
+	parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+	parser.setInput(ComicInfoInput(input), null)
 	var tag: String? = null
 	val text = StringBuilder()
 	while (parser.next() != XmlPullParser.END_DOCUMENT) {
+		checkImportInterrupted()
+		require(++consumed <= 50_000 && parser.depth <= 32) { "ComicInfo is too complex" }
 		when (parser.eventType) {
 			XmlPullParser.START_TAG -> {
 				// Mihon writes its own fields under a `ty:`/`mh:` prefix
 				tag = parser.name.substringAfterLast(':')
+				if (tag == "Page" && parser.getAttributeValue(null, "Type") == "FrontCover" && frontCover == null) {
+					frontCover = parser.getAttributeValue(null, "Image")?.toIntOrNull()?.takeIf { it >= 0 }
+				}
 				text.setLength(0)
 			}
 
-			XmlPullParser.TEXT -> text.append(parser.text)
+			XmlPullParser.TEXT -> {
+				require(text.length + parser.text.length <= 1_000_000) { "ComicInfo text is too large" }
+				text.append(parser.text)
+			}
 			XmlPullParser.END_TAG -> {
 				if (tag != null && parser.name.substringAfterLast(':') == tag) {
-					text.toString().trim().takeIf { it.isNotEmpty() }?.let { values[tag] = it }
+					text.toString().trim().takeIf { it.isNotEmpty() }?.let {
+						if (tag == "AlternativeTitleMihon" && alternatives.size < 100 && it.length <= 16_384) alternatives.add(it)
+						else values[tag] = it
+					}
 					tag = null
 				}
 			}
 		}
 	}
 	return ComicInfo(
+		altTitles = alternatives,
+		rating = values["RatingMihon"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..100f }?.div(100f)
+			?: values["CommunityRating"]?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..5f }?.div(5f),
+		contentRating = when (values["AgeRating"]) {
+			"Early Childhood", "Everyone", "Everyone 10+", "G", "Kids to Adults", "PG", "Teen" -> ContentRating.SAFE
+			"M", "MA15+", "Mature 17+" -> ContentRating.SUGGESTIVE
+			"Adults Only 18+", "R18+", "X18+" -> ContentRating.ADULT
+			else -> null
+		},
+		coverUrl = values["CoverMihon"]?.toHttpUrlOrNull()?.takeIf { it.isHttps && it.username.isEmpty() && it.password.isEmpty() }?.toString(),
+		frontCover = frontCover,
+		volume = values["VolumeMihon"]?.toIntOrNull()?.takeIf { it >= 0 }
+			?: values["Volume"]?.toIntOrNull()?.takeIf { it >= 0 },
 		series = values["Series"],
 		title = values["Title"],
-		number = values["Number"]?.toFloatOrNull(),
+		number = values["Number"]?.toFloatOrNull()?.takeIf { it.isFinite() },
 		summary = values["Summary"],
 		writer = values["Writer"],
 		penciller = values["Penciller"],
@@ -261,4 +343,20 @@ private fun parseComicInfo(input: InputStream): ComicInfo {
 			else -> null
 		},
 	)
+}
+
+private const val MAX_COVER_BYTES = 16 * 1024 * 1024
+private fun checkImportInterrupted() { if (Thread.currentThread().isInterrupted) throw InterruptedIOException() }
+
+private class ComicInfoInput(input: InputStream) : java.io.FilterInputStream(input) {
+    private var bytes = 0
+    override fun read(): Int = `in`.read().also { if (it >= 0) count(1) }
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = `in`.read(buffer, offset, length).also {
+        if (it > 0) count(it)
+    }
+    private fun count(amount: Int) {
+        bytes += amount
+        require(bytes <= 4 * 1024 * 1024) { "ComicInfo is too large" }
+        checkImportInterrupted()
+    }
 }

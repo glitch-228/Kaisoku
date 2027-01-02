@@ -369,12 +369,17 @@ class LNReaderPluginBridge(
 		}
 	}
 
-	suspend fun resolveUrl(path: String, isNovel: Boolean = true): String? {
+	suspend fun resolveUrl(path: String, isNovel: Boolean = true, requireSupported: Boolean = false): String? {
 		val result = qjs.evaluate<String?>(
 			"""
 			__lnreaderStringifyForHost((function() {
 				var plugin = globalThis.__plugin_${sanitizedId};
-				return typeof plugin.resolveUrl === 'function' ? plugin.resolveUrl('${escapeForJS(path)}', $isNovel) : null;
+				if (typeof plugin.resolveUrl !== 'function') return null;
+				var url = plugin.resolveUrl('${escapeForJS(path)}', $isNovel);
+				if ($requireSupported && (typeof url !== 'string' || url.trim().length === 0)) {
+				    throw new Error('Unsupported novel link');
+				}
+				return url;
 			})());
 			""".trimIndent(), "<resolveUrl>",
 		)

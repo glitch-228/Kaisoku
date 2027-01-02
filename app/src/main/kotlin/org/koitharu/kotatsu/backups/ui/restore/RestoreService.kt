@@ -12,6 +12,11 @@ import androidx.core.content.ContextCompat
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import org.koitharu.kotatsu.backups.data.RestoreArchivePreflight
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -51,6 +56,9 @@ class RestoreService : BaseBackupRestoreService() {
 	@Inject
 	lateinit var repository: BackupRepository
 
+	@Inject lateinit var metadataOverrides: org.koitharu.kotatsu.sync.extended.MetadataOverrideTransfer
+	@Inject lateinit var remoteLibraries: org.koitharu.kotatsu.remote.library.RemoteLibraryPersistence
+
 	@Inject
 	lateinit var performanceStore: Lazy<RestorePerformanceStore>
 
@@ -78,12 +86,30 @@ class RestoreService : BaseBackupRestoreService() {
 			}
 			val timer = if (BuildConfig.ENABLE_RESTORE_PERFORMANCE) RestorePerformanceTimer(isMerge) else null
 			var outcome = Outcome.FAILED
+			var prepared: java.io.File? = null
 			val result = try {
+				val coroutine = currentCoroutineContext()
+				val snapshot = runInterruptible(Dispatchers.IO) {
+					intent.getStringExtra(KEY_SNAPSHOT)?.let { RestoreArchivePreflight.ownedSnapshot(cacheDir, it) }
+						?: (contentResolver.openInputStream(source) ?: throw FileNotFoundException()).use {
+							RestoreArchivePreflight.snapshot(it, cacheDir) { coroutine.ensureActive() }
+						}
+				}.also { prepared = it }
+				val verified = runInterruptible(Dispatchers.IO) {
+					RestoreArchivePreflight.inspect(snapshot, sections) { coroutine.ensureActive() }
+				}
+				if (intent.getBooleanExtra(KEY_PROXY, false) && BackupSection.SETTINGS in sections) {
+					org.koitharu.kotatsu.backups.data.ProxyBackupSettings.validateIncoming(verified.settings.orEmpty())
+				}
+				verified.metadata?.let { metadataOverrides.validateTransfer(it) }
+				verified.remoteLibraries?.let { remoteLibraries.previewTransfer(it) }
+				coroutine.ensureActive()
 				val archive = timer.measureRestoreStep(RestorePerformanceReport.OPEN_ARCHIVE) {
-					ZipInputStream(contentResolver.openInputStream(source) ?: throw FileNotFoundException())
+					ZipInputStream(snapshot.inputStream().buffered())
 				}
 				archive.use { input ->
-					repository.restoreBackup(input, sections, progress, isMerge, performanceTimer = timer)
+					repository.restoreBackup(input, sections, progress, isMerge, performanceTimer = timer,
+						restoreProxySettings = intent.getBooleanExtra(KEY_PROXY, false))
 				}.also {
 					if (timer != null) {
 						outcome = when {
@@ -99,6 +125,7 @@ class RestoreService : BaseBackupRestoreService() {
 				outcome = Outcome.CANCELLED
 				throw e
 			} finally {
+				prepared?.delete()
 				val report = timer?.report(outcome)
 				progressUpdateJob?.cancel()
 				if (report != null) {
@@ -150,13 +177,18 @@ class RestoreService : BaseBackupRestoreService() {
 		private const val TAG = "RESTORE"
 		private const val FOREGROUND_NOTIFICATION_ID = 39
 		private const val KEY_MERGE = "merge"
+		private const val KEY_PROXY = "restore_proxy"
+		private const val KEY_SNAPSHOT = "prepared_snapshot"
 
 		@CheckResult
-		fun start(context: Context, uri: Uri, sections: Set<BackupSection>, isMerge: Boolean): Boolean = try {
+		fun start(context: Context, uri: Uri, sections: Set<BackupSection>, isMerge: Boolean,
+			restoreProxySettings: Boolean = false, preparedSnapshot: String? = null): Boolean = try {
 			val intent = Intent(context, RestoreService::class.java)
 			intent.putExtra(AppRouter.KEY_DATA, uri.toString())
 			intent.putExtra(AppRouter.KEY_ENTRIES, sections.toTypedArray())
 			intent.putExtra(KEY_MERGE, isMerge)
+			intent.putExtra(KEY_PROXY, restoreProxySettings)
+			intent.putExtra(KEY_SNAPSHOT, preparedSnapshot)
 			ContextCompat.startForegroundService(context, intent)
 			true
 		} catch (e: Exception) {

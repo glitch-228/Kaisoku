@@ -81,6 +81,12 @@
         android:key="adblock"
         android:summary="@string/adblock_summary"
         android:title="@string/adblock" />
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:dependency="adblock"
+        android:key="adblock_experimental"
+        android:title="@string/adblock_experimental"
+        android:summary="@string/adblock_experimental_summary" />
 
     <SwitchPreferenceCompat
         android:defaultValue="false"

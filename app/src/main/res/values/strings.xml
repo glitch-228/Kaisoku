@@ -1622,4 +1622,22 @@
     <string name="novel_speech_offline">Offline</string>
     <string name="novel_speech_start">Start reading</string>
     <string name="novel_speech_default_voice">Default voice</string>
+
+    <string name="reader_crop_dark">Also crop dark borders</string>
+    <string name="reader_crop_dark_summary">Detect white or black margins when a page opens.</string>
+    <string name="remember_quick_filters">Remember quick filters</string>
+    <string name="remember_quick_filters_summary">Save each screen’s filters on this device.</string>
+    <string name="adblock_experimental">Extended ad blocking · Experimental</string>
+    <string name="adblock_experimental_summary">Use supported uBlock Origin Lite rules and hide ad elements.</string>
+    <string name="repository_link_trust_title">Add source repository?</string>
+    <string name="repository_link_trust_message">This repository supplies third-party source code that runs inside Kaisoku. Only add publishers you trust.\n\n%1$s</string>
+    <string name="restore_proxy_settings">Restore proxy settings</string>
+    <string name="restore_proxy_settings_summary">Replaces this device’s proxy settings. Enter proxy passwords again after restoring.</string>
+    <string name="novel_epub_export">Export novel as EPUB</string>
+    <string name="novel_epub_export_summary">Create a separate EPUB from downloaded chapters and illustrations. Your downloads stay unchanged.</string>
+    <string name="novel_epub_export_progress">Exporting downloaded chapters…</string>
+    <string name="proxy_restore_auth_required">Proxy sign-in required</string>
+    <string name="proxy_restore_auth_required_summary">Enter the username and password for the restored proxy.</string>
+    <string name="backup_invalid_proxy_settings">The backup contains invalid proxy settings.</string>
+    <string name="download_selection_unavailable">The saved chapter selection is unavailable. Select the chapters again.</string>
 </resources>

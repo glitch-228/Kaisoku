@@ -11,6 +11,12 @@
 		android:key="proxy_type_2"
 		android:title="@string/type"
 		app:useSimpleSummaryProvider="true" />
+    <Preference
+        android:key="proxy_auth_pending_info"
+        android:persistent="false"
+        android:selectable="false"
+        android:title="@string/proxy_restore_auth_required"
+        android:summary="@string/proxy_restore_auth_required_summary" />
 
 	<SwitchPreferenceCompat
 		android:key="proxy_bypass_enabled"

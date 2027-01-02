@@ -187,6 +187,11 @@
                 android:summary="@string/show_quick_filters_summary"
                 android:title="@string/show_quick_filters" />
             <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="remember_quick_filters"
+                android:title="@string/remember_quick_filters"
+                android:summary="@string/remember_quick_filters_summary" />
+            <SwitchPreferenceCompat
                 android:defaultValue="true"
                 android:key="list_checkpoint"
                 android:summary="@string/list_checkpoint_settings_summary"
@@ -276,6 +281,43 @@
             android:defaultValue="true"
             android:key="nav_labels"
             android:title="@string/show_labels_in_navbar" />
+        <ListPreference
+            android:key="nav_icon_size"
+            android:defaultValue="0"
+            android:entries="@array/nav_icon_size_entries"
+            android:entryValues="@array/nav_icon_size_values"
+            android:title="@string/nav_appearance_icon_size"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:key="nav_label_size"
+            android:defaultValue="0"
+            android:dependency="nav_labels"
+            android:entries="@array/nav_label_size_entries"
+            android:entryValues="@array/nav_label_size_values"
+            android:title="@string/nav_appearance_label_size"
+            app:useSimpleSummaryProvider="true" />
+        <org.koitharu.kotatsu.settings.utils.DetailedListPreference
+            android:key="nav_min_height"
+            android:defaultValue="0"
+            android:summary="@string/nav_appearance_min_height_summary"
+            android:entries="@array/nav_min_height_entries"
+            android:entryValues="@array/nav_min_height_values"
+            android:title="@string/nav_appearance_min_height" />
+        <ListPreference
+            android:key="nav_item_padding"
+            android:defaultValue="-1"
+            android:entries="@array/nav_item_padding_entries"
+            android:entryValues="@array/nav_item_padding_values"
+            android:title="@string/nav_appearance_padding"
+            app:useSimpleSummaryProvider="true" />
+        <org.koitharu.kotatsu.settings.utils.DetailedListPreference
+            android:key="nav_label_lines"
+            android:defaultValue="2"
+            android:dependency="nav_labels"
+            android:summary="@string/nav_appearance_label_lines_summary"
+            android:entries="@array/nav_label_lines_entries"
+            android:entryValues="@array/nav_label_lines_values"
+            android:title="@string/nav_appearance_label_lines" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="nav_pinned"

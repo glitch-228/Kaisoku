@@ -7,14 +7,18 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.Parcel
 import android.os.Parcelable
+import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
 import android.view.ViewPropertyAnimator
+import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -26,13 +30,17 @@ import androidx.interpolator.view.animation.FastOutLinearInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import com.google.android.material.bottomnavigation.BottomNavigationMenuView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.navigation.NavigationBarItemView
 import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.util.ext.applySystemAnimatorScale
 import org.koitharu.kotatsu.core.util.ext.measureHeight
+import java.util.WeakHashMap
 import kotlin.math.max
+import kotlin.math.roundToInt
 import com.google.android.material.R as materialR
 
 private const val STATE_DOWN = 1
@@ -91,6 +99,121 @@ class SlidingBottomNavigationView @JvmOverloads constructor(
 
 	private var currentState = STATE_UP
 	private var behavior = HideBottomNavigationOnScrollBehavior()
+
+    // The delegate previously imposed this 80dp floor, above the Expressive theme's 64dp minimum.
+    private val themedMinimumHeight = max(
+        minimumHeight,
+        resources.getDimensionPixelSize(materialR.dimen.m3_bottom_nav_min_height),
+    )
+    private val themedIconSize = itemIconSize
+    private val themedPaddingTop = itemPaddingTop
+    private val themedPaddingBottom = itemPaddingBottom
+    private val themedTextAppearanceActive = itemTextAppearanceActive
+    private val themedTextAppearanceInactive = itemTextAppearanceInactive
+    private val themedIndicatorHeight = itemActiveIndicatorHeight
+    private val labelTypefaces = WeakHashMap<TextView, Typeface>()
+    private var appliedSizing: BottomNavSizing? = null
+    private var sizingLabelsVisible = true
+
+    /** Applied on settings/menu changes, never from an animation callback. */
+    fun applySizing(value: BottomNavSizing, labelsVisible: Boolean) {
+        val sizing = value.normalized()
+        if (appliedSizing == sizing && sizingLabelsVisible == labelsVisible) return
+        rememberLabelTypefaces(menuViewGroup)
+        appliedSizing = sizing
+        sizingLabelsVisible = labelsVisible
+        val density = resources.displayMetrics.density
+        val icon = if (sizing.iconSizeDp == 0) {
+            themedIconSize
+        } else {
+            (sizing.iconSizeDp * density).roundToInt()
+        }
+        itemIconSize = icon
+        val padding = (sizing.itemPaddingDp * density).roundToInt()
+        itemPaddingTop = if (sizing.itemPaddingDp < 0) themedPaddingTop else padding
+        itemPaddingBottom = if (sizing.itemPaddingDp < 0) themedPaddingBottom else padding
+        setLabelFontScalingEnabled(true)
+        val appearance = labelAppearance(sizing.labelSizeSp)
+        setItemTextAppearanceInactive(appearance ?: themedTextAppearanceInactive)
+        setItemTextAppearanceActive(appearance ?: themedTextAppearanceActive)
+        setItemIconGravity(ITEM_ICON_GRAVITY_TOP)
+        setItemGravity(if (labelsVisible) ITEM_GRAVITY_TOP_CENTER else ITEM_GRAVITY_CENTER)
+        labelVisibilityMode = if (labelsVisible) LABEL_VISIBILITY_LABELED else LABEL_VISIBILITY_UNLABELED
+        setLabelMaxLines(sizing.labelMaxLines)
+        itemActiveIndicatorHeight = max(themedIndicatorHeight, icon + (8 * density).roundToInt())
+        minimumHeight = sizing.minimumHeightPx(themedMinimumHeight, density, labelsVisible)
+        reserveLabelSpace(menuViewGroup)
+        requestLayout()
+    }
+
+    @StyleRes
+    private fun labelAppearance(sizeSp: Int): Int? = when (sizeSp) {
+        10 -> R.style.TextAppearance_Kaisoku_NavigationLabel10
+        12 -> R.style.TextAppearance_Kaisoku_NavigationLabel12
+        14 -> R.style.TextAppearance_Kaisoku_NavigationLabel14
+        16 -> R.style.TextAppearance_Kaisoku_NavigationLabel16
+        18 -> R.style.TextAppearance_Kaisoku_NavigationLabel18
+        20 -> R.style.TextAppearance_Kaisoku_NavigationLabel20
+        else -> null
+    }
+
+    /** Keep native labels/badges; reserve the same line box even when a title uses fewer lines. */
+    @SuppressLint("RestrictedApi")
+    private fun reserveLabelSpace(menu: android.view.ViewGroup) {
+        val sizing = appliedSizing ?: return
+        for (index in 0 until menu.childCount) {
+            val item = menu.getChildAt(index) as? NavigationBarItemView ?: continue
+            val group = item.labelGroup
+            val firstLabel = group.getChildAt(0) as? TextView
+            if (firstLabel != null && !labelTypefaces.containsKey(firstLabel)) {
+                val appearance = labelAppearance(sizing.labelSizeSp)
+                if (appearance != null) {
+                    // This rebuilt item is fully configured, including the theme's active-font weight.
+                    item.setTextAppearanceInactive(themedTextAppearanceInactive)
+                    item.setTextAppearanceActive(themedTextAppearanceActive)
+                }
+                rememberLabelTypefaces(item)
+                if (appearance != null) {
+                    item.setTextAppearanceInactive(appearance)
+                    item.setTextAppearanceActive(appearance)
+                }
+            }
+            var labelHeight = 0
+            for (labelIndex in 0 until group.childCount) {
+                val label = group.getChildAt(labelIndex) as? TextView ?: continue
+                val typeface = labelTypefaces[label]
+                if (typeface != null && label.typeface != typeface) label.typeface = typeface
+                if (label.minLines != sizing.labelMaxLines) label.minLines = sizing.labelMaxLines
+                if (label.maxLines != sizing.labelMaxLines) label.maxLines = sizing.labelMaxLines
+                if (label.ellipsize != TextUtils.TruncateAt.END) label.ellipsize = TextUtils.TruncateAt.END
+                val gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                if (label.gravity != gravity) label.gravity = gravity
+                labelHeight = max(
+                    labelHeight,
+                    label.lineHeight * sizing.labelMaxLines + label.compoundPaddingTop + label.compoundPaddingBottom,
+                )
+            }
+            val minimum = labelHeight + group.paddingTop + group.paddingBottom
+            if (group.minimumHeight != minimum) group.minimumHeight = minimum
+        }
+    }
+
+    @SuppressLint("RestrictedApi")
+    private fun rememberLabelTypefaces(menu: android.view.ViewGroup) {
+        for (index in 0 until menu.childCount) {
+            val item = menu.getChildAt(index) as? NavigationBarItemView ?: continue
+            rememberLabelTypefaces(item)
+        }
+    }
+
+    @SuppressLint("RestrictedApi")
+    private fun rememberLabelTypefaces(item: NavigationBarItemView) {
+        val group = item.labelGroup
+        for (index in 0 until group.childCount) {
+            val label = group.getChildAt(index) as? TextView ?: continue
+            labelTypefaces[label] = label.typeface
+        }
+    }
 
 	/**
 	 * Fill colour the bar had before it was turned into a floating pill, so the anchored look can be
@@ -185,7 +308,38 @@ class SlidingBottomNavigationView @JvmOverloads constructor(
 	override fun getMaxItemCount(): Int = MAX_ITEM_COUNT
 
 	@SuppressLint("RestrictedApi")
-	override fun createNavigationBarMenuView(context: Context) = BottomNavigationMenuView(context)
+	override fun createNavigationBarMenuView(context: Context) = object : BottomNavigationMenuView(context) {
+        init { setItemHorizontalTranslationEnabled(false) }
+
+        override fun buildMenuView() {
+            super.buildMenuView()
+            reserveLabelSpace(this)
+        }
+
+        override fun updateMenuView() {
+            super.updateMenuView()
+            reserveLabelSpace(this)
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            reserveLabelSpace(this)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (currentState == STATE_DOWN && h != oldh) {
+            currentAnimator?.cancel()
+            currentAnimator = null
+            applyHiddenPosition()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (currentState == STATE_DOWN && currentAnimator == null) applyHiddenPosition()
+    }
 
 	/** End **/
 

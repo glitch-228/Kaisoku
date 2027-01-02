@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_appearance_icon_size">Размер значков нижних вкладок</string>
+    <string name="nav_appearance_label_size">Размер подписей нижних вкладок</string>
+    <string name="nav_appearance_min_height">Минимальная высота нижней панели</string>
+    <string name="nav_appearance_min_height_summary">Увеличивается при необходимости для крупного текста.</string>
+    <string name="nav_appearance_padding">Вертикальные отступы вкладок</string>
+    <string name="nav_appearance_label_lines">Строки подписей</string>
+    <string name="nav_appearance_label_lines_summary">Для каждой вкладки отводится одинаковое место. Длинные подписи заканчиваются многоточием.</string>
+    <string name="nav_appearance_theme_default">Как в теме</string>
+    <string name="nav_appearance_automatic">Автоматически</string>
+    <string name="nav_appearance_one_line">Одна строка · многоточие</string>
+    <string name="nav_appearance_two_lines">До двух строк</string>
+    <string name="nav_appearance_three_lines">До трёх строк</string>
+</resources>

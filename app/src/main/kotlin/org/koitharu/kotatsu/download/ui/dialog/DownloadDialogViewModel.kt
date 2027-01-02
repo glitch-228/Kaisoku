@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.download.ui.dialog
 
 import androidx.collection.ArrayMap
-import androidx.collection.ArraySet
 import androidx.collection.MutableLongLongMap
 import androidx.lifecycle.SavedStateHandle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,7 +29,6 @@ import org.koitharu.kotatsu.local.data.LocalStorageManager
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
-import org.koitharu.kotatsu.parsers.util.sizeOrZero
 import org.koitharu.kotatsu.parsers.util.suspendlazy.suspendLazy
 import org.koitharu.kotatsu.settings.storage.DirectoryModel
 import javax.inject.Inject
@@ -144,26 +142,28 @@ class DownloadDialogViewModel @Inject constructor(
 		val branches = ArrayMap<String?, Int>()
 		var maxChapters = 0
 		var maxUnreadChapters = 0
-		val preferredBranches = ArraySet<String?>(details.size)
+		val preferredBranches = LinkedHashMap<Long, String?>(details.size)
 		val currentChaptersIds = MutableLongLongMap(details.size)
 
 		details.forEach { m ->
 			val history = historyRepository.getOne(m)
+			val preferredBranch = m.getPreferredBranch(history)
 			if (history != null) {
 				currentChaptersIds[m.id] = history.chapterId
-				val unreadChaptersCount = m.chapters?.dropWhile { it.id != history.chapterId }.sizeOrZero()
+				val unreadChaptersCount = m.chapters?.dropWhile { it.id != history.chapterId }
+                    ?.count { it.branch == preferredBranch } ?: 0
 				maxUnreadChapters = maxOf(maxUnreadChapters, unreadChaptersCount)
 			} else {
-				maxUnreadChapters = maxOf(maxUnreadChapters, m.chapters.sizeOrZero())
+				maxUnreadChapters = maxOf(maxUnreadChapters, m.chapters?.count { it.branch == preferredBranch } ?: 0)
 			}
-			maxChapters = maxOf(maxChapters, m.chapters.sizeOrZero())
-			preferredBranches.add(m.getPreferredBranch(history))
+			maxChapters = maxOf(maxChapters, m.chapters?.count { it.branch == preferredBranch } ?: 0)
+			preferredBranches[m.id] = preferredBranch
 			m.chapters?.forEach { c ->
 				totalChapters++
 				branches.increment(c.branch)
 			}
 		}
-		val defaultBranch = preferredBranches.firstOrNull()
+		val defaultBranch = preferredBranches.values.firstOrNull()
 		chaptersSelectOptions.value = ChapterSelectOptions(
 			wholeManga = ChaptersSelectMacro.WholeManga(totalChapters),
 			wholeBranch = if (branches.size > 1) {
@@ -178,7 +178,7 @@ class DownloadDialogViewModel @Inject constructor(
 				ChaptersSelectMacro.FirstChapters(
 					chaptersCount = minOf(5, maxChapters),
 					maxAvailableCount = maxChapters,
-					branch = defaultBranch,
+					defaultBranches = preferredBranches,
 				)
 			} else {
 				null
@@ -188,6 +188,7 @@ class DownloadDialogViewModel @Inject constructor(
 					chaptersCount = minOf(5, maxUnreadChapters),
 					maxAvailableCount = maxUnreadChapters,
 					currentChaptersIds = currentChaptersIds,
+					defaultBranches = preferredBranches,
 				)
 			} else {
 				null

@@ -92,6 +92,23 @@ class LnReaderMangaRepository(
 
 	// ==================== Listing / details ====================
 
+    internal suspend fun resolveReadingLink(link: okhttp3.HttpUrl): Manga? {
+        val path = executeInPluginContext(discovery = true) { bridge ->
+            novelPathForLink(link, entity.site, entity.pluginId) { bridge.resolveUrl(it) }
+        } ?: return null
+        return resolveNovelPath(path)
+    }
+
+    internal suspend fun resolveNovelPath(path: String, title: String = ""): Manga {
+        val input = checkedNovelAppLinkInput(path, entity.site)
+        val publicUrl = executeInPluginContext(discovery = true) { bridge ->
+            checkedNovelAppLinkUrl(input) { bridge.resolveUrl(it, requireSupported = true) }
+        }
+        val seed = LNReaderNovelItem(name = title, path = path, cover = "").toManga()
+            .copy(publicUrl = publicUrl.toString())
+        return getDetails(seed).also { require(it.url == path) { "The source returned a different novel" } }
+    }
+
 	override suspend fun getList(offset: Int, order: SortOrder?, filter: MangaListFilter?): List<Manga> =
 		listMutex.withLock {
 			val query = filter?.query?.trim().orEmpty()

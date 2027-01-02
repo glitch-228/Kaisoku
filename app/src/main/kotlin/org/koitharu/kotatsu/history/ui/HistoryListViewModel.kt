@@ -93,7 +93,7 @@ class HistoryListViewModel @Inject constructor(
 	init {
 		val history = observeHistoryFlow(
 			sortOrder = sortOrder,
-			filters = quickFilter.appliedOptions.combineWithSettings(),
+			filters = quickFilter.restoredOptions.combineWithSettings(),
 			repository = repository,
 		)
 		val contentState = content

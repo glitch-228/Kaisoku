@@ -99,7 +99,8 @@ class LnReaderSourceManager @Inject constructor(
 
     /** Installs or replaces a plugin source; returns the row id. */
     suspend fun install(jsContent: String, metadata: LNReaderPluginMetadata,
-        expected: LnReaderSourceEntity? = null, canCommit: () -> Boolean = { true }): Result<Long> =
+        expected: LnReaderSourceEntity? = null, expectedAbsent: Boolean = false,
+        canCommit: () -> Boolean = { true }): Result<Long> =
         withContext(Dispatchers.IO) {
             try {
                 val now = System.currentTimeMillis()
@@ -117,6 +118,7 @@ class LnReaderSourceManager @Inject constructor(
                 )
                 db.withTransaction {
                     check(canCommit()) { "Source update was disabled or changed" }
+                    if (expectedAbsent) check(dao.findById(metadata.id) == null) { "The source was installed during download" }
                     if (expected != null) check(dao.findById(metadata.id) == expected) { "Installed novel plugin changed during download" }
                     dao.upsert(entity)
                 }

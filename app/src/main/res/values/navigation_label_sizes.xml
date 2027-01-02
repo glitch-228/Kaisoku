@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Size-only styles; the widget retains each native label's themed typeface. -->
+    <style name="TextAppearance.Kaisoku.NavigationLabel10" parent="">
+        <item name="android:textSize">10sp</item>
+    </style>
+    <style name="TextAppearance.Kaisoku.NavigationLabel12" parent="">
+        <item name="android:textSize">12sp</item>
+    </style>
+    <style name="TextAppearance.Kaisoku.NavigationLabel14" parent="">
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="TextAppearance.Kaisoku.NavigationLabel16" parent="">
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="TextAppearance.Kaisoku.NavigationLabel18" parent="">
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="TextAppearance.Kaisoku.NavigationLabel20" parent="">
+        <item name="android:textSize">20sp</item>
+    </style>
+</resources>

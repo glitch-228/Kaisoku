@@ -11,10 +11,12 @@ class HistoryListQuickFilter @Inject constructor(
 	private val settings: AppSettings,
 	private val repository: HistoryRepository,
 	networkState: NetworkState,
+    memory: org.koitharu.kotatsu.list.domain.RememberedQuickFilters,
 ) : MangaListQuickFilter(settings) {
 
 	init {
 		setFilterOption(ListFilterOption.Downloaded, !networkState.value)
+        rememberScreen(memory, "history")
 	}
 
 	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
@@ -39,4 +41,7 @@ class HistoryListQuickFilter @Inject constructor(
 			ListFilterOption.Source(it)
 		}
 	}
+
+    override suspend fun getRestorableFilterOptions(tokens: Set<String>): List<ListFilterOption> =
+        getAvailableFilterOptions() + repository.getPopularTags(200).map { ListFilterOption.Tag(it) }
 }

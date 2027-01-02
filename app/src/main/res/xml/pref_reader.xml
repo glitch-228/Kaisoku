@@ -88,6 +88,11 @@
             android:key="reader_crop"
             android:title="@string/crop_pages" />
         <SwitchPreferenceCompat
+            android:key="reader_crop_dark"
+            android:defaultValue="false"
+            android:title="@string/reader_crop_dark"
+            android:summary="@string/reader_crop_dark_summary" />
+        <SwitchPreferenceCompat
             android:key="reader_smart_resume"
             android:defaultValue="false"
             android:title="@string/smart_resume"
@@ -421,6 +426,22 @@
                 android:key="translate_overlay_bg"
                 android:summary="@string/translate_overlay_bg_summary"
                 android:title="@string/translate_overlay_bg" />
+            <org.koitharu.kotatsu.settings.utils.DetailedListPreference
+                android:defaultValue="0"
+                android:entries="@array/translate_request_parts"
+                android:entryValues="@array/translate_request_parts_values"
+                android:key="translate_text_requests"
+                android:title="@string/translate_text_requests"
+                android:dialogTitle="@string/translate_text_parts_dialog"
+                android:summary="@string/translate_text_requests_summary" />
+            <org.koitharu.kotatsu.settings.utils.DetailedListPreference
+                android:defaultValue="0"
+                android:entries="@array/translate_request_parts"
+                android:entryValues="@array/translate_request_parts_values"
+                android:key="translate_image_requests"
+                android:title="@string/translate_image_requests"
+                android:dialogTitle="@string/translate_image_parts_dialog"
+                android:summary="@string/translate_image_requests_summary" />
             <SeekBarPreference
                 android:defaultValue="1"
                 android:key="translate_concurrency"

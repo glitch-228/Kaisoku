@@ -60,6 +60,10 @@ class StorageAndNetworkSettingsFragment :
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences?, key: String?) {
         when (key) {
+            AppSettings.KEY_ADBLOCK, AppSettings.KEY_ADBLOCK_EXPERIMENTAL -> {
+                if (settings.isAdBlockEnabled) requireContext().startService(android.content.Intent(
+                    requireContext(), org.koitharu.kotatsu.browser.AdListUpdateService::class.java))
+            }
             AppSettings.KEY_DOH, AppSettings.KEY_IMAGES_PROXY -> viewModel.applyNetworkSettings()
             AppSettings.KEY_SSL_BYPASS -> {
                 Snackbar.make(listView, R.string.settings_apply_restart_required, Snackbar.LENGTH_INDEFINITE).show()

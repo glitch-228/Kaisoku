@@ -4,9 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
@@ -56,6 +58,7 @@ class SettingsActivity :
 		get() = viewBinding.containerMaster != null
 
 	private val viewModel: SettingsSearchViewModel by viewModels()
+	private val headingMotion = SettingsHeadingMotion()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -115,9 +118,20 @@ class SettingsActivity :
 	}
 
 	fun setSectionTitle(title: CharSequence?) {
-		viewBinding.textViewHeader?.apply {
-			textAndVisible = title
-		} ?: setTitle(title ?: getString(R.string.settings))
+		val header = viewBinding.textViewHeader
+		if (header != null) {
+			headingMotion.replace(header, title) { header.textAndVisible = title }
+		} else {
+			val text = title ?: getString(R.string.settings)
+			val toolbar = viewBinding.toolbar
+			val titleView = toolbar.children.filterIsInstance<TextView>().firstOrNull { it.text == toolbar.title }
+			headingMotion.replace(titleView, text) { setTitle(text) }
+		}
+	}
+
+	override fun onStop() {
+		headingMotion.cancel()
+		super.onStop()
 	}
 
 	fun openFragment(fragmentClass: Class<out Fragment>, args: Bundle?, isFromRoot: Boolean) {

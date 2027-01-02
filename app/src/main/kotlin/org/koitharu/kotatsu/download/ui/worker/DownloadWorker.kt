@@ -26,6 +26,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -124,8 +126,11 @@ class DownloadWorker @AssistedInject constructor(
     notificationFactoryFactory: DownloadNotificationFactory.Factory,
 ) : CoroutineWorker(appContext, params) {
 
-    private val task = DownloadTask(params.inputData)
-    private val notificationFactory = notificationFactoryFactory.create(uuid = params.id, isSilent = task.isSilent)
+    private lateinit var task: DownloadTask
+    private val selectionStore = DownloadSelectionStore(File(appContext.noBackupFilesDir, "download_selections"))
+    private val notificationFactory = notificationFactoryFactory.create(
+        uuid = params.id, isSilent = params.inputData.getBoolean(DownloadTask.IS_SILENT, false),
+    )
     private val notificationManager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
     @Volatile
@@ -140,11 +145,21 @@ class DownloadWorker @AssistedInject constructor(
     private val notificationThrottler = Throttler(400)
 
     override suspend fun doWork(): Result {
-        setForeground(getForegroundInfo())
-        val manga = mangaDataRepository.findMangaById(task.mangaId, withChapters = true) ?: return Result.failure()
+        val manga = mangaDataRepository.findMangaById(
+            inputData.getLong(DownloadTask.MANGA_ID, 0), withChapters = true,
+        ) ?: return Result.failure()
         publishState(DownloadState(manga = manga, isIndeterminate = true).also { lastPublishedState = it })
-        val downloadedIds = getDoneChapters(manga)
         return try {
+            task = runInterruptible(Dispatchers.IO) { DownloadTask.fromData(inputData, selectionStore, id) }
+            try {
+                setForeground(getForegroundInfo())
+            } catch (e: Exception) {
+                if (DownloadForegroundPolicy.canRetry(e, Build.VERSION.SDK_INT, runAttemptCount)) {
+                    return Result.retry()
+                }
+                throw e
+            }
+            val downloadedIds = getDoneChapters(manga)
             val pausingHandle = PausingHandle()
             if (pauseStore.getBoolean(id.toString(), task.isPaused)) {
                 pausingHandle.pause()
@@ -163,6 +178,7 @@ class DownloadWorker @AssistedInject constructor(
                 currentState.copy(eta = -1L, isStuck = false).toWorkData(),
             )
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             e.printStackTraceDebug()
             Result.failure(
                 currentState.copy(
@@ -636,6 +652,8 @@ class DownloadWorker @AssistedInject constructor(
 
         private companion object { val retryMutex = Mutex() }
 
+        private val selectionStore = DownloadSelectionStore(File(context.noBackupFilesDir, "download_selections"))
+
         fun observeWorks(): Flow<List<WorkInfo>> = workManager
             .getWorkInfosByTagFlow(TAG)
 
@@ -649,7 +667,8 @@ class DownloadWorker @AssistedInject constructor(
         }
 
         suspend fun getTask(workId: UUID): DownloadTask? {
-            return workManager.getWorkInputData(workId)?.let { DownloadTask(it) }
+            val data = workManager.getWorkInputData(workId) ?: return null
+            return runInterruptible(Dispatchers.IO) { DownloadTask.fromData(data, selectionStore, workId) }
         }
 
         suspend fun cancel(id: UUID) {
@@ -691,6 +710,7 @@ class DownloadWorker @AssistedInject constructor(
                 workManager.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.KEEP, createRequest(task)).await()
             }
             workManager.deleteWork(id)
+            runInterruptible(Dispatchers.IO) { selectionStore.delete(id) }
         }
 
         fun skip(id: UUID) {
@@ -703,31 +723,39 @@ class DownloadWorker @AssistedInject constructor(
             context.sendBroadcast(PausingReceiver.getSkipAllIntent(context, id))
         }
 
-        suspend fun delete(id: UUID) {
+        suspend fun delete(id: UUID) = retryMutex.withLock {
+            workManager.cancelWorkById(id).await()
             workManager.deleteWork(id)
+            runInterruptible(Dispatchers.IO) { selectionStore.delete(id) }
         }
 
-        suspend fun delete(ids: Collection<UUID>) {
+        suspend fun delete(ids: Collection<UUID>) = retryMutex.withLock {
             val wm = workManager
             ids.forEach { id -> wm.cancelWorkById(id).await() }
             workManager.deleteWorks(ids)
+            runInterruptible(Dispatchers.IO) { ids.forEach(selectionStore::delete) }
         }
 
-        suspend fun removeCompleted() {
+        suspend fun removeCompleted() = retryMutex.withLock {
             val finishedWorks = workManager.awaitFinishedWorkInfosByTag(TAG)
             workManager.deleteWorks(finishedWorks.mapToSet { it.id })
+            runInterruptible(Dispatchers.IO) { finishedWorks.forEach { selectionStore.delete(it.id) } }
+            pruneSelections()
         }
 
-        suspend fun updateConstraints(allowMeteredNetwork: Boolean) {
+        suspend fun updateConstraints(allowMeteredNetwork: Boolean) = retryMutex.withLock {
             val constraints = createConstraints(allowMeteredNetwork)
             val works = workManager.awaitWorkInfosByTag(TAG)
             for (work in works) {
                 if (work.state.isFinished) {
                     continue
                 }
-                val task = getTask(work.id)?.withMeteredNetwork(allowMeteredNetwork) ?: continue
+                val oldInput = workManager.getWorkInputData(work.id) ?: continue
+                val input = runInterruptible(Dispatchers.IO) {
+                    DownloadTask.updateMeteredInput(oldInput, allowMeteredNetwork, selectionStore, work.id)
+                }
                 val request = OneTimeWorkRequestBuilder<DownloadWorker>()
-                    .setInputData(task.toData())
+                    .setInputData(input)
                     .setConstraints(constraints)
                     .addTag(TAG)
                     .setId(work.id)
@@ -737,25 +765,42 @@ class DownloadWorker @AssistedInject constructor(
             }
         }
 
-        suspend fun schedule(tasks: Collection<Pair<Manga, DownloadTask>>) {
-            if (tasks.isEmpty()) {
-                return
+        suspend fun schedule(tasks: Collection<Pair<Manga, DownloadTask>>) = retryMutex.withLock {
+            val selected = tasks.filterNot { it.second.chaptersIds?.isEmpty() == true }
+            if (selected.isEmpty()) {
+                return@withLock
             }
-            val requests = tasks.map { (manga, task) ->
+            pruneSelections()
+            val requests = selected.map { (manga, task) ->
                 mangaDataRepository.storeManga(manga, replaceExisting = true)
                 createRequest(task)
             }
             workManager.enqueue(requests).await()
         }
 
-        private fun createRequest(task: DownloadTask) = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setConstraints(createConstraints(task.allowMeteredNetwork))
-            .addTag(TAG)
-            .keepResultsForAtLeast(30, TimeUnit.DAYS)
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
-            .setInputData(task.toData())
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .build()
+        private suspend fun createRequest(task: DownloadTask): androidx.work.OneTimeWorkRequest {
+            val owner = UUID.randomUUID()
+            val data = runInterruptible(Dispatchers.IO) { task.toData(selectionStore, owner) }
+            return OneTimeWorkRequestBuilder<DownloadWorker>()
+                .setId(owner)
+                .setConstraints(createConstraints(task.allowMeteredNetwork))
+                .addTag(TAG)
+                .keepResultsForAtLeast(30, TimeUnit.DAYS)
+                .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+                .setInputData(data)
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+        }
+
+        private suspend fun pruneSelections() {
+            val live = workManager.awaitWorkInfosByTag(TAG).mapToSet { it.id }
+            try {
+                runInterruptible(Dispatchers.IO) { selectionStore.prune(live) }
+            } catch (e: IOException) {
+                // Cleanup is optional; a transient orphan-file failure must not discard a new selection.
+                e.printStackTraceDebug()
+            }
+        }
 
         private fun createConstraints(allowMeteredNetwork: Boolean) = Constraints.Builder()
             .setRequiredNetworkType(if (allowMeteredNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED)

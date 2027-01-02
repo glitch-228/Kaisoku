@@ -32,6 +32,7 @@ class DetailsErrorObserver(
 ) {
 
 	private var unavailableDialog: MangaUnavailableDialog? = null
+    private val linkRecovery = DetailsLinkRecovery(activity, { emit(it) }, { viewModel.reload(force = false) })
 
 	init {
 		// The prompt is an activity-hosted dialog, so it has to go down with the activity.
@@ -46,6 +47,7 @@ class DetailsErrorObserver(
 	}
 
 	override suspend fun emit(value: Throwable) {
+        if (value is org.koitharu.kotatsu.core.parser.LinkSourceRecoveryRequired && linkRecovery.show(value)) return
 		// A title that is gone from its source is a dead end, not something a one-line snackbar can
 		// help with, so ask up front whether to go looking for it on another source.
 		val missingManga = viewModel.getMangaOrNull()?.takeIf { !it.isLocal && value.isContentNotFound(it) }

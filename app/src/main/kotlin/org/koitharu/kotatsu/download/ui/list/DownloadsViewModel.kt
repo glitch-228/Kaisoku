@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
@@ -261,7 +262,11 @@ class DownloadsViewModel @Inject constructor(
 	}
 
 	private fun observeChapters(manga: Manga, workId: UUID): StateFlow<List<DownloadChapter>?> = flow {
-		val chapterIds = workScheduler.getTask(workId)?.chaptersIds
+		val chapterIds = downloadChapterSelection { workScheduler.getTask(workId) }
+        if (chapterIds?.isEmpty() == true) {
+            emit(emptyList())
+            return@flow
+        }
 		val chapters = (tryLoad(manga) ?: manga).chapters ?: return@flow
 
 		suspend fun mapChapters(): List<DownloadChapter> {
@@ -291,6 +296,18 @@ class DownloadsViewModel @Inject constructor(
 	private suspend fun tryLoad(manga: Manga) = runCatchingCancellable {
 		mangaRepositoryFactory.create(manga.source).getDetails(manga)
 	}.getOrNull()
+}
+
+/** Only an explicitly whole-title task may use null; unavailable selections never become all chapters. */
+internal suspend fun downloadChapterSelection(
+    load: suspend () -> org.koitharu.kotatsu.download.ui.worker.DownloadTask?,
+): Set<Long>? = try {
+    val task = load()
+    if (task == null) emptySet() else task.chaptersIds?.toHashSet()
+} catch (e: org.koitharu.kotatsu.download.ui.worker.DownloadSelectionException) {
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    e.printStackTraceDebug()
+    emptySet()
 }
 
 private fun mapDownloadsContent(items: List<DownloadItemModel>?): List<ListModel> {

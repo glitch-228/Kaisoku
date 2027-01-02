@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.koitharu.kotatsu.core.cache.MemoryContentCache
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
@@ -60,6 +61,25 @@ open class MihonMangaRepository(
 ) : CachingMangaRepository(cache) {
 
     internal fun usesSource(loaded: MihonExtensionManager.LoadedSource): Boolean = loadedSource === loaded
+
+    internal suspend fun resolveReadingLink(link: okhttp3.HttpUrl): Manga? {
+        val httpSource = mihonSource as? HttpSource ?: return null
+        val site = httpSource.baseUrl
+        if (!org.koitharu.kotatsu.core.parser.lnreader.matchesNovelWebsite(link, site)) return null
+        val candidate = SManga.create().apply {
+            url = link.encodedPath + link.encodedQuery?.let { "?$it" }.orEmpty()
+            title = ""
+        }
+        // A public path is a raw extension identity only when the extension can produce it itself.
+        // Custom getMangaUrl mappings need their own inverse; never infer or persist their hidden IDs.
+        val roundTrip = runCatchingCancellable {
+            mihonExtensionCall { httpSource.getMangaUrl(candidate) }.toHttpUrlOrNull()
+        }.getOrNull() ?: return null
+        if (!roundTrip.isHttps || roundTrip.username.isNotEmpty() || roundTrip.password.isNotEmpty() ||
+            roundTrip.host != link.host || roundTrip.port != link.port ||
+            roundTrip.encodedPath != link.encodedPath || roundTrip.encodedQuery != link.encodedQuery) return null
+        return getDetails(candidate.toKaisokuManga())
+    }
 
 	override val source: MihonMangaSource
 		get() = loadedSource.wrapper
@@ -154,8 +174,11 @@ open class MihonMangaRepository(
         mangaUpdates.metadata(manga.toSManga()).toKaisokuManga().copy(id = manga.id)
     }
 
-    private suspend fun loadDetailsAndChapters(manga: Manga): Pair<SManga, List<SChapter>> {
-        val update = mangaUpdates.load(manga.toSManga())
+    private suspend fun loadDetailsAndChapters(manga: Manga, refreshMemo: Boolean = false): Pair<SManga, List<SChapter>> {
+        val seed = manga.toSManga()
+        val update = if (refreshMemo) mangaUpdates.refresh(seed) { mangaMemos.invalidate(manga.url) }
+            else mangaUpdates.load(seed)
+        mangaMemos.remember(update.manga)
         chapterCache.put(manga.url, update.chapters)
         return update.manga to update.chapters
     }
@@ -177,7 +200,12 @@ open class MihonMangaRepository(
             // Use the fetched objects directly: another download may evict this title from the bounded cache.
             loadDetailsAndChapters(manga).second.firstOrNull { it.safeUrl() == chapter.url }
         }
-        fetchPages(original ?: chapter.toSChapter())
+        loadWithMihonChapterRefresh(
+            chapterUrl = chapter.url,
+            original = original ?: chapter.toSChapter(),
+            load = ::fetchPages,
+            refresh = { loadDetailsAndChapters(manga, refreshMemo = true).second },
+        )
     }
 
     private suspend fun fetchPages(sChapter: SChapter): List<MangaPage> =

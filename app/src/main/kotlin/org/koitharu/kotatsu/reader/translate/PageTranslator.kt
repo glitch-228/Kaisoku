@@ -20,6 +20,15 @@ interface PageTranslator {
 		onTotal: (Int) -> Unit = {},
 		onTileDone: (success: Boolean) -> Unit = {},
 	): PageTranslationResult
+
+    suspend fun translateConfigured(
+        bitmap: Bitmap,
+        configuration: PageTranslationConfig,
+        onTotal: (Int) -> Unit = {},
+        onTileDone: (Boolean) -> Unit = {},
+    ): PageTranslationResult = translate(
+        bitmap, configuration.text.sourceLanguage, configuration.text.targetLanguage, onTotal, onTileDone,
+    )
 }
 
 sealed interface PageTranslationResult {

@@ -20,6 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.reader.translate.TranslationRequestSplitting.Tile
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,8 +50,12 @@ class MultimodalTranslator @Inject constructor(
 	): String = withContext(Dispatchers.IO) {
 		val provider = configuration.provider
 		if (provider == TranslateProvider.GOOGLE_LENS) {
-			return@withContext NovelTextTranslation.translateGoogle(text, onProgress) { part ->
-				googleTranslate.translateText(part, configuration.sourceLanguage, configuration.targetLanguage)
+			return@withContext NovelTextTranslation.translateGoogle(text, onProgress, configuration.requestedParts) { part ->
+				if (configuration.requestedParts <= 0) {
+					googleTranslate.translateText(part, configuration.sourceLanguage, configuration.targetLanguage)
+				} else NovelTextTranslation.translateValidatedPart(part, configuration.sourceLanguage, configuration.targetLanguage) {
+					googleTranslate.translateText(it, configuration.sourceLanguage, configuration.targetLanguage)
+				}
 			}
 		}
 		val customHeaders = configuration.customHeaders
@@ -61,7 +66,7 @@ class MultimodalTranslator @Inject constructor(
 		val target = configuration.targetLanguage
 		val gemini = configuration.isGemini
 		NovelTextTranslation.translateParts(
-			parts = NovelTextTranslation.parts(text),
+			parts = TranslationRequestSplitting.textParts(text, configuration.requestedParts),
 			onProgress = onProgress,
 			concurrency = configuration.concurrency,
 		) { part ->
@@ -95,30 +100,32 @@ class MultimodalTranslator @Inject constructor(
 		targetLang: String,
 		onTotal: (Int) -> Unit,
 		onTileDone: (success: Boolean) -> Unit,
-	): PageTranslationResult = withContext(Dispatchers.IO) {
-		val customHeaders = settings.translateCustomHeaders.trim()
-		val endpoint = settings.translateEndpoint.trim()
-		val apiKey = settings.translateApiKey.trim()
-		val model = settings.translateModel.trim().ifBlank {
-			when (settings.translateProvider) {
-				TranslateProvider.GEMINI -> "gemini-2.5-flash"
-				TranslateProvider.OPENAI_COMPATIBLE -> "gpt-4o-mini"
-				// Routed to GoogleLensTranslator, never here — present only for exhaustiveness.
-				TranslateProvider.GOOGLE_LENS -> ""
-			}
-		}
+	): PageTranslationResult = translateConfigured(
+        bitmap, PageTranslationConfig.capture(settings, sourceLang, targetLang), onTotal, onTileDone,
+    )
+
+    override suspend fun translateConfigured(
+        bitmap: Bitmap,
+        configuration: PageTranslationConfig,
+        onTotal: (Int) -> Unit,
+        onTileDone: (Boolean) -> Unit,
+    ): PageTranslationResult = withContext(Dispatchers.IO) {
+        val sourceLang = configuration.text.sourceLanguage
+        val targetLang = configuration.text.targetLanguage
+		val customHeaders = configuration.text.customHeaders
+		val endpoint = configuration.text.endpoint
+		val apiKey = configuration.text.apiKey
+		val model = configuration.text.model
 
 		if (endpoint.isEmpty()) throw TranslateException.NoEndpoint()
 		if (apiKey.isEmpty()) throw TranslateException.NoKey()
 
-		val isNativeGoogleFormat = settings.translateProvider == TranslateProvider.GEMINI ||
-			endpoint.contains("generateContent") ||
-			endpoint.contains("googleapis.com/v1beta/models/")
+		val isNativeGoogleFormat = configuration.text.isGemini
 
 		// Webtoon pages are long vertical strips; a single 1024px-box downscale would crush their
 		// width to ~100px and make the text unreadable (the model then loops on garbage). Translate
 		// the page in full-width horizontal tiles instead, then map each tile's coordinates back.
-		val tiles = planTiles(bitmap.width, bitmap.height)
+		val tiles = planTiles(bitmap.width, bitmap.height, configuration.requestedParts)
 		onTotal(tiles.size)
 		val all = ArrayList<TranslatedBlock>()
 		var lastError: Throwable? = null
@@ -385,25 +392,16 @@ class MultimodalTranslator @Inject constructor(
 		return runCatching { JSONArray(clean) }.getOrNull()
 	}
 
-	private data class Tile(val y0: Int, val y1: Int)
-
 	/** Full-width horizontal slices, sized so each stays legible (~1024px wide) after scaling. */
-	private fun planTiles(width: Int, height: Int): List<Tile> {
+	private fun planTiles(width: Int, height: Int, requestedParts: Int): List<Tile> {
 		val scale = minOf(1f, TARGET_WIDTH.toFloat() / width)
 		val scaledWidth = width * scale
 		val scaledHeight = height * scale
 		// Keep tiles roughly square: vision models lose vertical accuracy on extremely tall
 		// images (boxes drift downward), so cap a tile's height relative to its width.
 		val maxTileHeight = scaledWidth * MAX_TILE_ASPECT
-		if (scaledHeight <= maxTileHeight) return listOf(Tile(0, height))
 		val count = ceil(scaledHeight / maxTileHeight).toInt().coerceIn(1, MAX_TILES)
-		val step = height / count
-		val overlap = (step * TILE_OVERLAP).toInt()
-		return (0 until count).map { i ->
-			val y0 = (i * step - overlap).coerceAtLeast(0)
-			val y1 = if (i == count - 1) height else ((i + 1) * step + overlap).coerceAtMost(height)
-			Tile(y0, y1)
-		}
+		return TranslationRequestSplitting.imageTiles(height, count, requestedParts, TILE_OVERLAP)
 	}
 
 	/** Remap a tile's normalised rects (0..1 of the tile) into full-image normalised space. */
@@ -442,26 +440,13 @@ class MultimodalTranslator @Inject constructor(
 	}
 
 	private fun encodeRegion(src: Bitmap, y0: Int, regionHeight: Int): String {
-		val scale = minOf(1f, TARGET_WIDTH.toFloat() / src.width)
-		val targetW = (src.width * scale).toInt().coerceAtLeast(1)
-		val targetH = (regionHeight * scale).toInt().coerceAtLeast(1)
-		val region = if (y0 == 0 && regionHeight == src.height) {
-			src
-		} else {
-			Bitmap.createBitmap(src, 0, y0, src.width, regionHeight)
-		}
-		val scaled = if (region.width != targetW || region.height != targetH) {
-			Bitmap.createScaledBitmap(region, targetW, targetH, true)
-		} else {
-			region
-		}
+		val scaled = TranslationBitmapRegion.render(src, y0, y0 + regionHeight, TARGET_WIDTH)
 		try {
 			val out = ByteArrayOutputStream()
 			scaled.compress(Bitmap.CompressFormat.JPEG, 80, out)
 			return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 		} finally {
-			if (scaled !== region) scaled.recycle()
-			if (region !== src) region.recycle()
+			if (scaled !== src) scaled.recycle()
 		}
 	}
 

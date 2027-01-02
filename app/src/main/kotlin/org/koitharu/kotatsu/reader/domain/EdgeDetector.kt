@@ -28,10 +28,12 @@ import kotlin.math.min
 class EdgeDetector(private val context: Context) {
 
 	private val mutex = Mutex()
-	private val cache = SynchronizedSieveCache<ImageSource, Rect>(CACHE_SIZE)
+	private data class CacheKey(val image: ImageSource, val darkBorders: Boolean)
+	private val cache = SynchronizedSieveCache<CacheKey, Rect>(CACHE_SIZE)
 
-	suspend fun getBounds(imageSource: ImageSource): Rect? {
-		cache[imageSource]?.let { rect ->
+	suspend fun getBounds(imageSource: ImageSource, darkBorders: Boolean = false): Rect? {
+		val key = CacheKey(imageSource, darkBorders)
+		cache[key]?.let { rect ->
 			return if (rect.isEmpty) null else rect
 		}
 		return mutex.withLock {
@@ -42,7 +44,7 @@ class EdgeDetector(private val context: Context) {
 						decoder.init(context, imageSource)
 					}
 					val scaleFactor = calculateScaleFactor(size)
-					val sampleSize = (1f / scaleFactor).toInt().coerceAtLeast(1)
+					val sampleSize = BorderCropDetector.sampleSize(size.x, size.y, (1f / scaleFactor).toInt().coerceAtLeast(1))
 
 					val fullBitmap = decoder.decodeRegion(
 						Rect(0, 0, size.x, size.y),
@@ -50,6 +52,14 @@ class EdgeDetector(private val context: Context) {
 					)
 
 					try {
+						if (darkBorders) {
+							val pixels = IntArray(fullBitmap.width * fullBitmap.height)
+							fullBitmap.getPixels(pixels, 0, fullBitmap.width, 0, 0, fullBitmap.width, fullBitmap.height)
+							return@withContext BorderCropDetector.detect(pixels, fullBitmap.width, fullBitmap.height)?.let {
+								Rect(it.left * sampleSize, it.top * sampleSize,
+									(it.right * sampleSize).coerceAtMost(size.x), (it.bottom * sampleSize).coerceAtMost(size.y))
+							}
+						}
 						val edges = coroutineScope {
 							listOf(
 								async { detectLeftRightEdge(fullBitmap, size, sampleSize, isLeft = true) },
@@ -79,7 +89,7 @@ class EdgeDetector(private val context: Context) {
 				}
 			}
 		}.also {
-			cache.put(imageSource, it ?: EMPTY_RECT)
+			cache.put(key, it ?: EMPTY_RECT)
 		}
 	}
 

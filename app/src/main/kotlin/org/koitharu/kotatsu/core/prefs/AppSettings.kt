@@ -110,6 +110,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         get() = prefs.getInt(KEY_TRANSLATE_RPM, 10).coerceIn(1, 60)
         set(value) = prefs.edit { putInt(KEY_TRANSLATE_RPM, value.coerceIn(1, 60)) }
 
+    var translateTextRequests: Int
+        get() = runCatching { prefs.getString(KEY_TRANSLATE_TEXT_REQUESTS, "0")?.toIntOrNull() }.getOrNull()?.coerceIn(0, 20) ?: 0
+        set(value) = prefs.edit { putString(KEY_TRANSLATE_TEXT_REQUESTS, value.coerceIn(0, 20).toString()) }
+
+    var translateImageRequests: Int
+        get() = runCatching { prefs.getString(KEY_TRANSLATE_IMAGE_REQUESTS, "0")?.toIntOrNull() }.getOrNull()?.coerceIn(0, 20) ?: 0
+        set(value) = prefs.edit { putString(KEY_TRANSLATE_IMAGE_REQUESTS, value.coerceIn(0, 20).toString()) }
+
     var isPageTranslationEnabled: Boolean
         get() = prefs.getBoolean(KEY_TRANSLATE_ENABLED, false)
         set(value) = prefs.edit { putBoolean(KEY_TRANSLATE_ENABLED, value) }
@@ -249,6 +257,21 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     val isNavLabelsVisible: Boolean
         get() = prefs.getBoolean(KEY_NAV_LABELS, true)
+
+    val navBarIconSizeDp: Int
+        get() = runCatching { prefs.getString(KEY_NAV_ICON_SIZE, null)?.toIntOrNull() }.getOrNull() ?: 0
+
+    val navBarLabelSizeSp: Int
+        get() = runCatching { prefs.getString(KEY_NAV_LABEL_SIZE, null)?.toIntOrNull() }.getOrNull() ?: 0
+
+    val navBarMinHeightDp: Int
+        get() = runCatching { prefs.getString(KEY_NAV_MIN_HEIGHT, null)?.toIntOrNull() }.getOrNull() ?: 0
+
+    val navBarItemPaddingDp: Int
+        get() = runCatching { prefs.getString(KEY_NAV_ITEM_PADDING, null)?.toIntOrNull() }.getOrNull() ?: -1
+
+    val navBarLabelMaxLines: Int
+        get() = runCatching { prefs.getString(KEY_NAV_LABEL_LINES, null)?.toIntOrNull() }.getOrNull() ?: 2
 
     val isNavBarPinned: Boolean
         get() = prefs.getBoolean(KEY_NAV_PINNED, false)
@@ -785,6 +808,15 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
     val screenshotsPolicy: ScreenshotsPolicy
         get() = prefs.getEnumValue(KEY_SCREENSHOTS_POLICY, ScreenshotsPolicy.ALLOW)
 
+    val isReaderDarkCropEnabled: Boolean
+        get() = prefs.getBoolean(KEY_READER_CROP_DARK, false)
+
+    val isRememberQuickFiltersEnabled: Boolean
+        get() = prefs.getBoolean(KEY_REMEMBER_QUICK_FILTERS, false)
+
+    val isExperimentalAdBlockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ADBLOCK_EXPERIMENTAL, false)
+
     val isAdBlockEnabled: Boolean
         get() = prefs.getBoolean(KEY_ADBLOCK, false)
 
@@ -1033,6 +1065,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     val isProxyBypassEnabled: Boolean
         get() = prefs.getBoolean(KEY_PROXY_BYPASS_ENABLED, false)
+
+    var isProxyAuthPending: Boolean
+        get() = prefs.getBoolean(KEY_PROXY_AUTH_PENDING, false)
+        set(value) = prefs.edit { putBoolean(KEY_PROXY_AUTH_PENDING, value) }
 
     var localListOrder: SortOrder
         get() = prefs.getEnumValue(KEY_LOCAL_LIST_ORDER, SortOrder.NEWEST)
@@ -1331,6 +1367,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
     companion object {
 
+        const val KEY_READER_CROP_DARK = "reader_crop_dark"
+        const val KEY_REMEMBER_QUICK_FILTERS = "remember_quick_filters"
+        const val KEY_ADBLOCK_EXPERIMENTAL = "adblock_experimental"
+
         @Volatile
         private var cachedImportedThemes: List<ImportedTheme>? = null
         const val KEY_TRACKER_AUTO_MATCH = "tracker_auto_match"
@@ -1540,6 +1580,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_PROXY_LOGIN = "proxy_login"
         const val KEY_PROXY_PASSWORD = "proxy_password"
         const val KEY_PROXY_BYPASS_ENABLED = "proxy_bypass_enabled"
+        const val KEY_PROXY_AUTH_PENDING = "proxy_auth_pending"
         const val KEY_IMAGES_PROXY = "images_proxy_2"
         const val KEY_LOCAL_MANGA_DIRS = "local_manga_dirs"
         const val KEY_DISABLE_NSFW = "no_nsfw"
@@ -1547,6 +1588,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_SOURCE_CONTENT_CLASSES = "source_content_classes"
         const val KEY_RELATED_MANGA = "related_manga"
         const val KEY_NAV_MAIN = "nav_main"
+        const val KEY_NAV_ICON_SIZE = "nav_icon_size"
+        const val KEY_NAV_LABEL_SIZE = "nav_label_size"
+        const val KEY_NAV_MIN_HEIGHT = "nav_min_height"
+        const val KEY_NAV_ITEM_PADDING = "nav_item_padding"
+        const val KEY_NAV_LABEL_LINES = "nav_label_lines"
         const val KEY_NAV_LABELS = "nav_labels"
         const val KEY_NAV_PINNED = "nav_pinned"
         const val KEY_NAV_FLOATING = "nav_floating"
@@ -1626,6 +1672,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_TRANSLATE_OVERLAY_BG = "translate_overlay_bg"
         const val KEY_TRANSLATE_CONCURRENCY = "translate_concurrency"
         const val KEY_TRANSLATE_RPM = "translate_rpm"
+        const val KEY_TRANSLATE_TEXT_REQUESTS = "translate_text_requests"
+        const val KEY_TRANSLATE_IMAGE_REQUESTS = "translate_image_requests"
         const val KEY_TRANSLATE_ENABLED = "translate_enabled"
         const val KEY_TRANSLATE_CLEAR_CACHE = "translate_clear_cache"
         const val KEY_COMMUNITY_ENABLED = "community_enabled"

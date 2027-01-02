@@ -45,6 +45,7 @@ class DetailsMenuProvider(
 
     private var archiveFile: File? = null
     private var protectedArchive = false
+    private var novelFile: File? = null
 
     init {
         activity.supportFragmentManager.setFragmentResultListener(ArchiveUnlockDialog.RESULT_UNLOCKED, activity) { _, result ->
@@ -73,6 +74,13 @@ class DetailsMenuProvider(
                 protectedArchive = file != null && try {
                     withContext(Dispatchers.IO) { ArchiveAccess.get(activity).isSensitive(file) }
                 } catch (error: CancellationException) { throw error } catch (_: Exception) { true }
+                novelFile = null
+                val local = it?.local?.file
+                if (!protectedArchive && local != null && !local.extension.equals("epub", true)) {
+                    try {
+                        if (withContext(Dispatchers.IO) { org.koitharu.kotatsu.local.data.input.LocalMangaParser(local).isNovel() }) novelFile = local
+                    } catch (error: CancellationException) { throw error } catch (_: Exception) { }
+                }
                 activity.invalidateOptionsMenu()
             }
         }
@@ -122,6 +130,7 @@ class DetailsMenuProvider(
                 R.string.archive_lock else R.string.archive_unlock_beta)
         }
         menu.findItem(R.id.action_archive_export).isVisible = archiveFile != null
+        menu.findItem(R.id.action_novel_epub_export).isVisible = novelFile != null && !protectedArchive
         menu.findItem(R.id.action_search_genres).isVisible = viewModel.supportsCombinedGenreSearch() && !protectedArchive
         val isFavourite = viewModel.favouriteCategories.value.isNotEmpty()
         menu.findItem(R.id.action_favourite).setIcon(
@@ -231,6 +240,12 @@ class DetailsMenuProvider(
                 val file = archiveFile ?: return false
                 if (protectedArchive && !ArchiveAccess.sessions.isUnlocked(file)) ArchiveUnlockDialog.show(activity.supportFragmentManager, file)
                 else EncryptedArchiveExportDialog.show(activity.supportFragmentManager, file)
+            }
+
+            R.id.action_novel_epub_export -> {
+                val file = novelFile ?: return false
+                if (protectedArchive) return false
+                org.koitharu.kotatsu.local.ui.NovelEpubExportDialog.show(activity.supportFragmentManager, file)
             }
 
             R.id.action_saved_metadata_only -> {

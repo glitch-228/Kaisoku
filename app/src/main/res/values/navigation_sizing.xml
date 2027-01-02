@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_appearance_icon_size">Bottom tab icon size</string>
+    <string name="nav_appearance_label_size">Bottom tab label size</string>
+    <string name="nav_appearance_min_height">Minimum bottom bar height</string>
+    <string name="nav_appearance_min_height_summary">Grows when needed for larger text.</string>
+    <string name="nav_appearance_padding">Tab vertical padding</string>
+    <string name="nav_appearance_label_lines">Label lines</string>
+    <string name="nav_appearance_label_lines_summary">Each tab reserves the same space. Long labels end with an ellipsis.</string>
+    <string name="nav_appearance_theme_default">Theme default</string>
+    <string name="nav_appearance_automatic">Automatic</string>
+    <string name="nav_appearance_one_line">One line · ellipsis</string>
+    <string name="nav_appearance_two_lines">Up to two lines</string>
+    <string name="nav_appearance_three_lines">Up to three lines</string>
+    <string-array name="nav_icon_size_entries">
+        <item>@string/nav_appearance_theme_default</item>
+        <item>20 dp</item>
+        <item>24 dp</item>
+        <item>28 dp</item>
+        <item>32 dp</item>
+        <item>36 dp</item>
+    </string-array>
+    <string-array name="nav_icon_size_values" translatable="false">
+        <item>0</item>
+        <item>20</item>
+        <item>24</item>
+        <item>28</item>
+        <item>32</item>
+        <item>36</item>
+    </string-array>
+    <string-array name="nav_label_size_entries">
+        <item>@string/nav_appearance_theme_default</item>
+        <item>10 sp</item>
+        <item>12 sp</item>
+        <item>14 sp</item>
+        <item>16 sp</item>
+        <item>18 sp</item>
+    </string-array>
+    <string-array name="nav_label_size_values" translatable="false">
+        <item>0</item>
+        <item>10</item>
+        <item>12</item>
+        <item>14</item>
+        <item>16</item>
+        <item>18</item>
+    </string-array>
+    <string-array name="nav_min_height_entries">
+        <item>@string/nav_appearance_automatic</item>
+        <item>64 dp</item>
+        <item>72 dp</item>
+        <item>80 dp</item>
+        <item>88 dp</item>
+        <item>96 dp</item>
+        <item>112 dp</item>
+        <item>128 dp</item>
+    </string-array>
+    <string-array name="nav_min_height_values" translatable="false">
+        <item>0</item>
+        <item>64</item>
+        <item>72</item>
+        <item>80</item>
+        <item>88</item>
+        <item>96</item>
+        <item>112</item>
+        <item>128</item>
+    </string-array>
+    <string-array name="nav_item_padding_entries">
+        <item>@string/nav_appearance_theme_default</item>
+        <item>0 dp</item>
+        <item>4 dp</item>
+        <item>8 dp</item>
+        <item>12 dp</item>
+        <item>16 dp</item>
+        <item>20 dp</item>
+    </string-array>
+    <string-array name="nav_item_padding_values" translatable="false">
+        <item>-1</item>
+        <item>0</item>
+        <item>4</item>
+        <item>8</item>
+        <item>12</item>
+        <item>16</item>
+        <item>20</item>
+    </string-array>
+    <string-array name="nav_label_lines_entries">
+        <item>@string/nav_appearance_one_line</item>
+        <item>@string/nav_appearance_two_lines</item>
+        <item>@string/nav_appearance_three_lines</item>
+    </string-array>
+    <string-array name="nav_label_lines_values" translatable="false">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+</resources>

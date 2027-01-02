@@ -14,10 +14,12 @@ class FavoritesListQuickFilter @AssistedInject constructor(
 	private val settings: AppSettings,
 	private val repository: FavouritesRepository,
 	networkState: NetworkState,
+    memory: org.koitharu.kotatsu.list.domain.RememberedQuickFilters,
 ) : MangaListQuickFilter(settings) {
 
 	init {
 		setFilterOption(ListFilterOption.Downloaded, !networkState.value)
+        rememberScreen(memory, "favorites.$categoryId")
 	}
 
 	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
@@ -42,6 +44,9 @@ class FavoritesListQuickFilter @AssistedInject constructor(
 
     suspend fun panelOptions(): List<ListFilterOption> =
         getAvailableFilterOptions() + org.koitharu.kotatsu.parsers.model.MangaState.entries.map { ListFilterOption.State(it) }
+
+    override suspend fun getRestorableFilterOptions(tokens: Set<String>): List<ListFilterOption> =
+        getAvailableFilterOptions() + repository.findPopularTagTitles(categoryId, 200).map { ListFilterOption.TagTitle(it) }
 
 	@AssistedFactory
 	interface Factory {

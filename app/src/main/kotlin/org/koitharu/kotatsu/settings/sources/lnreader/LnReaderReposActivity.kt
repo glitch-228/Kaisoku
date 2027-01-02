@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.settings.sources.lnreader
 
 import android.content.DialogInterface
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.view.Menu
@@ -30,6 +31,9 @@ import org.koitharu.kotatsu.databinding.ActivitySourcesCatalogBinding
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.settings.utils.validation.UrlValidator
+import org.koitharu.kotatsu.settings.sources.RepositoryKind
+import org.koitharu.kotatsu.settings.sources.RepositoryLinks
+import org.koitharu.kotatsu.settings.sources.confirmRepositoryTrust
 
 @AndroidEntryPoint
 class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
@@ -81,6 +85,13 @@ class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				}
 			}
 		})
+		if (savedInstanceState == null) handleIncomingIntent(intent)
+	}
+
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		setIntent(intent)
+		handleIncomingIntent(intent)
 	}
 
 	override fun onItemClick(item: LnReaderRepoListItem.Repo, view: View) {
@@ -116,7 +127,7 @@ class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			.build()
 	}
 
-	private fun showAddRepoDialog() {
+	private fun showAddRepoDialog(initialValue: String? = null) {
 		var dialog: androidx.appcompat.app.AlertDialog? = null
 		var input: android.widget.EditText? = null
 		val alertDialog = buildAlertDialog(this) {
@@ -126,6 +137,7 @@ class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				true,
 			)
 			input?.hint = getString(R.string.lnreader_repo_url_hint)
+			input?.setText(initialValue)
 			input?.let { UrlValidator().attachToEditText(it) }
 			setNegativeButton(android.R.string.cancel, null)
 			setPositiveButton(android.R.string.ok, null)
@@ -139,8 +151,13 @@ class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 					editText.error = getString(R.string.invalid_server_address_message)
 					return@setOnClickListener
 				}
-				viewModel.addRepo(value)
+				val url = RepositoryLinks.index(value, RepositoryKind.LNREADER)
+				if (url == null) {
+					editText.error = getString(R.string.invalid_extension_repo)
+					return@setOnClickListener
+				}
 				dialog?.dismiss()
+				confirmRepositoryTrust(this, url) { viewModel.addRepo(url) }
 			}
 		}
 		alertDialog.show()
@@ -149,4 +166,10 @@ class LnReaderReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	private fun showMessage(message: String) {
 		Snackbar.make(viewBinding.recyclerView, message, Snackbar.LENGTH_SHORT).show()
 	}
+
+	private fun handleIncomingIntent(intent: Intent?) {
+		if (intent?.action != Intent.ACTION_VIEW) return
+		val url = RepositoryLinks.incoming(intent.dataString.orEmpty(), RepositoryKind.LNREADER)
+		if (url == null) showMessage(getString(R.string.invalid_extension_repo)) else showAddRepoDialog(url)
+}
 }

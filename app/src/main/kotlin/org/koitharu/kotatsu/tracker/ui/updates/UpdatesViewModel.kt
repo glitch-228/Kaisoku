@@ -40,13 +40,15 @@ class UpdatesViewModel @Inject constructor(
 	private val repository: TrackingRepository,
 	settings: AppSettings,
 	private val mangaListMapper: MangaListMapper,
-	private val quickFilter: UpdatesListQuickFilter,
+	quickFilter: UpdatesListQuickFilter,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener by quickFilter {
 
+    private val quickFilter = quickFilter.apply { useScreen("updated") }
+
 	override val content = combine(
-		quickFilter.appliedOptions.flatMapLatest { filterOptions ->
+		quickFilter.restoredOptions.flatMapLatest { filterOptions ->
 			repository.observeUpdatedManga(
 				limit = 0,
 				filterOptions = filterOptions,

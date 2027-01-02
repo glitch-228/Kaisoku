@@ -248,6 +248,7 @@ class BackupRepository @Inject constructor(
         authoritativeRecords: Boolean = false,
         mergedMangaIds: MutableMap<Long, Long>? = null,
         performanceTimer: RestorePerformanceTimer? = null,
+        restoreProxySettings: Boolean = false,
     ): CompositeResult {
         progress?.emit(Progress.INDETERMINATE)
         var commonProgress = Progress(0, sections.size)
@@ -311,7 +312,8 @@ class BackupRepository @Inject constructor(
                     }
 
                     BackupSection.SETTINGS -> input.readMap().let {
-                        settings.upsertAll(it.filterKeys { key -> !SensitiveBackupKeys.isSensitive(key) && key !in preserveSettingsKeys }, isMerge)
+                        settings.upsertAll(ProxyBackupSettings.restore(settings.getAllValues(), it,
+                            restoreProxySettings, preserveSettingsKeys), isMerge)
                         CompositeResult.success()
                     }
 
@@ -552,9 +554,7 @@ class BackupRepository @Inject constructor(
     private fun InputStream.readString(): String = readBytes().decodeToString()
 
     private fun dumpSettings(): String {
-        val map = settings.getAllValues().toMutableMap()
-        map.keys.removeAll(SensitiveBackupKeys::isSensitive)
-        return JSONObject(map).toString()
+        return JSONObject(ProxyBackupSettings.export(settings.getAllValues())).toString()
     }
 
     private fun dumpReaderGridSettings(): String {

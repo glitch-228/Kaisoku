@@ -98,8 +98,12 @@ class NovelReaderViewModel @Inject constructor(
         private set
     private var initialLoad: Job? = null
 
-    private fun translationConfig() = listOf(appSettings.translateProvider.name, appSettings.translateEndpoint,
-        appSettings.translateModel, appSettings.translateSourceLanguage, appSettings.translateTargetLanguage).joinToString("\n")
+    private fun translationConfig(
+        configuration: org.koitharu.kotatsu.reader.translate.TextTranslationConfig =
+            org.koitharu.kotatsu.reader.translate.TextTranslationConfig.capture(appSettings),
+    ) = listOf(configuration.provider.name, configuration.endpoint, configuration.model,
+        configuration.sourceLanguage, configuration.targetLanguage, "parts:${configuration.requestedParts}")
+        .joinToString("\n")
 
     fun isChapterTranslated(index: Int): Boolean {
         val id = chapters.value.getOrNull(index)?.id ?: return false
@@ -138,10 +142,11 @@ class NovelReaderViewModel @Inject constructor(
     suspend fun translateChapter(index: Int, onProgress: (Int, Int) -> Unit) {
         val token = archiveToken()
         val chapter = chapters.value.getOrNull(index) ?: return
-        val config = translationConfig()
+        val configuration = org.koitharu.kotatsu.reader.translate.TextTranslationConfig.capture(appSettings)
+        val config = translationConfig(configuration)
         val original = loadChapterHtml(index)?.let(NovelHtml::decodeChapterHtml)?.let(NovelHtml::toPlainText)
             ?.takeIf(String::isNotBlank) ?: error("Chapter returned no text")
-        val translated = translator.translateText(original, onProgress)
+        val translated = translator.translateText(original, configuration, onProgress)
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (config != translationConfig()) error("Translation settings changed. Please retry.")
         token?.let(ArchiveAccess.sessions::requireActive)

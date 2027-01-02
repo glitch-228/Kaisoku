@@ -18,6 +18,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.reader.translate.TranslationRequestSplitting.Tile
 import org.koitharu.kotatsu.parsers.util.await
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -45,12 +46,23 @@ class GoogleLensTranslator @Inject constructor(
 		targetLang: String,
 		onTotal: (Int) -> Unit,
 		onTileDone: (success: Boolean) -> Unit,
-	): PageTranslationResult = withContext(Dispatchers.IO) {
+	): PageTranslationResult = translateConfigured(
+        bitmap, PageTranslationConfig.capture(settings, sourceLang, targetLang), onTotal, onTileDone,
+    )
+
+    override suspend fun translateConfigured(
+        bitmap: Bitmap,
+        configuration: PageTranslationConfig,
+        onTotal: (Int) -> Unit,
+        onTileDone: (Boolean) -> Unit,
+    ): PageTranslationResult = withContext(Dispatchers.IO) {
+        val sourceLang = configuration.text.sourceLanguage
+        val targetLang = configuration.text.targetLanguage
 		val tl = targetLang.ifBlank { "en" }
 		// Webtoon pages are very tall strips; scaling the whole page to a sane width would crush it to
 		// a few px wide and Lens would read nothing. Scale by width and OCR in full-width horizontal
 		// tiles instead, mapping each tile's boxes back to full-page space (like the LLM path).
-		val tiles = planTiles(bitmap.width, bitmap.height)
+		val tiles = planTiles(bitmap.width, bitmap.height, configuration.requestedParts)
 		onTotal(tiles.size)
 		val all = ArrayList<TranslatedBlock>()
 		var lastError: Throwable? = null
@@ -171,21 +183,12 @@ class GoogleLensTranslator @Inject constructor(
 		}
 	}
 
-	private data class Tile(val y0: Int, val y1: Int)
-
 	/** Full-width horizontal slices, sized so each stays legible (~[TARGET_WIDTH] wide) after scaling. */
-	private fun planTiles(width: Int, height: Int): List<Tile> {
+	private fun planTiles(width: Int, height: Int, requestedParts: Int): List<Tile> {
 		val scale = minOf(1f, TARGET_WIDTH.toFloat() / width)
 		val scaledHeight = height * scale
-		if (scaledHeight <= MAX_TILE_HEIGHT) return listOf(Tile(0, height))
 		val count = ceil(scaledHeight / MAX_TILE_HEIGHT).toInt().coerceIn(1, MAX_TILES)
-		val step = height / count
-		val overlap = (step * TILE_OVERLAP).toInt()
-		return (0 until count).map { i ->
-			val y0 = (i * step - overlap).coerceAtLeast(0)
-			val y1 = if (i == count - 1) height else ((i + 1) * step + overlap).coerceAtMost(height)
-			Tile(y0, y1)
-		}
+		return TranslationRequestSplitting.imageTiles(height, count, requestedParts, TILE_OVERLAP)
 	}
 
 	/** Map a tile's normalised rects (0..1 of the tile) into full-image normalised space. */
@@ -206,27 +209,13 @@ class GoogleLensTranslator @Inject constructor(
 	}
 
 	private fun encodeRegion(src: Bitmap, tile: Tile): EncodedImage {
-		val regionHeight = tile.y1 - tile.y0
-		val scale = minOf(1f, TARGET_WIDTH.toFloat() / src.width)
-		val targetW = (src.width * scale).toInt().coerceAtLeast(1)
-		val targetH = (regionHeight * scale).toInt().coerceAtLeast(1)
-		val region = if (tile.y0 == 0 && regionHeight == src.height) {
-			src
-		} else {
-			Bitmap.createBitmap(src, 0, tile.y0, src.width, regionHeight)
-		}
-		val scaled = if (region.width != targetW || region.height != targetH) {
-			Bitmap.createScaledBitmap(region, targetW, targetH, true)
-		} else {
-			region
-		}
+		val scaled = TranslationBitmapRegion.render(src, tile.y0, tile.y1, TARGET_WIDTH)
 		return try {
 			val out = ByteArrayOutputStream()
 			scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
 			EncodedImage(out.toByteArray(), scaled.width, scaled.height)
 		} finally {
-			if (scaled !== region) scaled.recycle()
-			if (region !== src) region.recycle()
+			if (scaled !== src) scaled.recycle()
 		}
 	}
 

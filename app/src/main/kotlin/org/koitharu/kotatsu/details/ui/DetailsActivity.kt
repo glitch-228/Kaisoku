@@ -156,6 +156,8 @@ class DetailsActivity :
 
     @Inject
     lateinit var settings: AppSettings
+    @Inject lateinit var linkSourceRecovery: org.koitharu.kotatsu.core.parser.LinkSourceRecovery
+    @Inject lateinit var mangaLinkResolver: org.koitharu.kotatsu.core.parser.MangaLinkResolver
     @Inject lateinit var recommendationUi: org.koitharu.kotatsu.suggestions.local.RecommendationUi
     @Inject lateinit var communitySimilarUi: org.koitharu.kotatsu.community.ui.CommunitySimilarUi
 
@@ -171,6 +173,7 @@ class DetailsActivity :
     private var inlineChapters: InlineChaptersController? = null
     private var inlineChaptersEnabled = false
     private var appliedBrightness = -1
+    private var linkHandedOff = false
 
     private fun updateBackdropBrightness() {
         val percent = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
@@ -329,7 +332,14 @@ class DetailsActivity :
                 return true
             }
         })
+        // A recovery prompt/installation belongs to the old activity lifecycle; replay its original
+        // URL after recreation instead of retaining a dialog callback or a partially resolved seed.
+        if (savedInstanceState != null && isUnresolvedTitleLink()) viewModel.reload(force = false)
     }
+
+    private fun isUnresolvedTitleLink(): Boolean =
+        org.koitharu.kotatsu.core.nav.MangaIntent(intent).mangaId == 0L &&
+            intent.data?.let { org.koitharu.kotatsu.core.parser.MangaLinkResolver.isValidLink(it.toString()) } == true
 
     override fun onResume() {
         org.koitharu.kotatsu.core.archive.ArchiveSessionLifecycle.enforceBeforeDisplay()
@@ -729,6 +739,12 @@ class DetailsActivity :
     }
 
     private fun onMangaUpdated(details: MangaDetails, branch: String?) {
+        if (!linkHandedOff && isUnresolvedTitleLink()) {
+            linkHandedOff = true
+            router.openDetails(details.toManga())
+            finish()
+            return
+        }
         val manga = details.toManga()
         with(viewBinding) {
             textViewTitle.text = manga.title

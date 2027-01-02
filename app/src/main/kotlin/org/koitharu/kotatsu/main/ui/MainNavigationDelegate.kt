@@ -35,6 +35,7 @@ import org.koitharu.kotatsu.core.prefs.NavItem
 import org.koitharu.kotatsu.top.ui.TopFragment
 import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
+import org.koitharu.kotatsu.core.ui.widgets.BottomNavSizing
 import org.koitharu.kotatsu.core.util.ext.buildBundle
 import org.koitharu.kotatsu.core.util.ext.setContentDescriptionAndTooltip
 import org.koitharu.kotatsu.core.util.ext.smoothScrollToTop
@@ -49,7 +50,6 @@ import org.koitharu.kotatsu.tracker.ui.feed.FeedFragment
 import org.koitharu.kotatsu.tracker.ui.updates.UpdatesFragment
 import org.koitharu.kotatsu.scrobbling.anilist.ui.AniListLibraryFragment
 import java.util.LinkedList
-import com.google.android.material.R as materialR
 
 private const val TAG_PRIMARY = "primary"
 
@@ -116,6 +116,7 @@ class MainNavigationDelegate(
 		if (navBar.menu.isEmpty()) {
 			createMenu(settings.mainNavItems, navBar.menu)
 		}
+		applyNavigationAppearance()
 		observeSettings(lifecycleOwner)
 		val fragment = primaryFragment
 		if (fragment != null) {
@@ -271,11 +272,13 @@ class MainNavigationDelegate(
 	}
 
 	private fun observeSettings(lifecycleOwner: LifecycleOwner) {
-		settings.observe(AppSettings.KEY_TRACKER_ENABLED, AppSettings.KEY_SUGGESTIONS, AppSettings.KEY_NAV_LABELS)
+		settings.observe(AppSettings.KEY_TRACKER_ENABLED, AppSettings.KEY_SUGGESTIONS, AppSettings.KEY_NAV_LABELS,
+            AppSettings.KEY_NAV_ICON_SIZE, AppSettings.KEY_NAV_LABEL_SIZE, AppSettings.KEY_NAV_MIN_HEIGHT,
+            AppSettings.KEY_NAV_ITEM_PADDING, AppSettings.KEY_NAV_LABEL_LINES)
 			.onEach {
 				setItemVisibility(R.id.nav_suggestions, settings.isSuggestionsEnabled)
 				setItemVisibility(R.id.nav_feed, settings.isTrackerEnabled)
-				setNavbarIsLabeled(settings.isNavLabelsVisible)
+				applyNavigationAppearance()
 			}.launchIn(lifecycleOwner.lifecycleScope)
 	}
 
@@ -288,15 +291,6 @@ class MainNavigationDelegate(
 	}
 
 	private fun setNavbarIsLabeled(value: Boolean) {
-		if (navBar is SlidingBottomNavigationView) {
-			navBar.minimumHeight = navBar.resources.getDimensionPixelSize(
-				if (value) {
-					materialR.dimen.m3_bottom_nav_min_height
-				} else {
-					R.dimen.nav_bar_height_compact
-				},
-			)
-		}
 		navRailHeader?.buttonExpand?.isVisible = value
 		if (!value) {
 			setNavbarIsExpanded(false)
@@ -307,6 +301,18 @@ class MainNavigationDelegate(
 			NavigationBarView.LABEL_VISIBILITY_UNLABELED
 		}
 	}
+
+    private fun applyNavigationAppearance() {
+        val labeled = settings.isNavLabelsVisible
+        setNavbarIsLabeled(labeled)
+        (navBar as? SlidingBottomNavigationView)?.applySizing(BottomNavSizing(
+            iconSizeDp = settings.navBarIconSizeDp,
+            labelSizeSp = settings.navBarLabelSizeSp,
+            minHeightDp = settings.navBarMinHeightDp,
+            itemPaddingDp = settings.navBarItemPaddingDp,
+            labelMaxLines = settings.navBarLabelMaxLines,
+        ), labeled)
+    }
 
 	private fun setNavbarIsExpanded(value: Boolean) {
 		if (navBar !is NavigationRailView) {

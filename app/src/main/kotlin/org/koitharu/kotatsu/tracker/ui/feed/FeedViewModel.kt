@@ -52,8 +52,10 @@ class FeedViewModel @Inject constructor(
     private val repository: TrackingRepository,
     private val scheduler: TrackWorker.Scheduler,
     private val mangaListMapper: MangaListMapper,
-    private val quickFilter: UpdatesListQuickFilter,
+    quickFilter: UpdatesListQuickFilter,
 ) : BaseViewModel(), QuickFilterListener by quickFilter {
+
+    private val quickFilter = quickFilter.apply { useScreen("feed") }
 
     private val limit = MutableStateFlow(PAGE_SIZE)
     private val isReady = AtomicBoolean(false)
@@ -75,7 +77,7 @@ class FeedViewModel @Inject constructor(
         observeHeader(),
         combine(
             limit,
-            quickFilter.appliedOptions.combineWithSettings(),
+            quickFilter.restoredOptions.combineWithSettings(),
             settings.observeAsFlow(AppSettings.KEY_FEED_UNREAD_ONLY) { isFeedUnreadOnly },
         ) { count, filters, unreadOnly -> Triple(count, filters, unreadOnly) }
             .flatMapLatest { repository.observeTrackingLog(it.first, it.second, it.third) },
@@ -188,7 +190,7 @@ class FeedViewModel @Inject constructor(
     private fun observeHeader() = isHeaderEnabled.flatMapLatest { hasHeader ->
         if (hasHeader) {
             combine(
-                quickFilter.appliedOptions.combineWithSettings(),
+                quickFilter.restoredOptions.combineWithSettings(),
                 settings.observeAsFlow(AppSettings.KEY_FEED_UNREAD_ONLY) { isFeedUnreadOnly },
             ) { filters, unreadOnly -> filters to unreadOnly }.flatMapLatest {
                 repository.observeUpdatedManga(10, it.first, it.second)

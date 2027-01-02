@@ -14,6 +14,7 @@
 	<exclude domain="sharedpref" path="google_drive_download.xml" />
 	<exclude domain="sharedpref" path="google_drive_replica_metadata.xml" />
 	<exclude domain="sharedpref" path="google_drive_pref_versions.xml" />
+	<exclude domain="sharedpref" path="local_quick_filters.xml" />
     <exclude domain="sharedpref" path="_community_reply_state.xml" />
 	<exclude domain="device_database" />
 	<exclude domain="external" />

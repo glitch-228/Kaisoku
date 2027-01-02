@@ -93,13 +93,20 @@ class ProxySettingsFragment : BasePreferenceFragment(R.string.proxy),
 	}
 
 	override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+		if (settings.isProxyAuthPending && org.koitharu.kotatsu.backups.data.ProxyBackupSettings.authResolvedByChange(
+                key, settings.proxyType, settings.proxyLogin, settings.proxyPassword)) {
+            settings.isProxyAuthPending = false
+        }
 		when (key) {
 			AppSettings.KEY_PROXY_TYPE,
-			AppSettings.KEY_PROXY_BYPASS_ENABLED -> updateDependencies()
+			AppSettings.KEY_PROXY_BYPASS_ENABLED,
+            AppSettings.KEY_PROXY_LOGIN, AppSettings.KEY_PROXY_PASSWORD,
+            AppSettings.KEY_PROXY_AUTH_PENDING -> updateDependencies()
 		}
 	}
 
 	private fun updateDependencies() {
+		findPreference<Preference>("proxy_auth_pending_info")?.isVisible = settings.isProxyAuthPending
 		val isBypassEnabled = settings.isProxyBypassEnabled
 		val isRegularProxyEnabled = settings.proxyType != Proxy.Type.DIRECT
 		val areRegularProxyFieldsEnabled = isRegularProxyEnabled && !isBypassEnabled

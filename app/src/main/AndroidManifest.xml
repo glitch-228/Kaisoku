@@ -365,6 +365,20 @@
 			</intent-filter>
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="kaisoku" android:host="add-repo" />
+				<data android:scheme="kotatsu" android:host="add-repo" />
+				<data android:scheme="tachiyomi" android:host="add-repo" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="mihon" android:host="extension-store" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
 
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
@@ -380,7 +394,15 @@
 			android:label="@string/extensions" />
 		<activity
 			android:name="org.koitharu.kotatsu.settings.sources.lnreader.LnReaderReposActivity"
-			android:label="@string/lnreader_repositories" />
+			android:exported="true"
+			android:label="@string/lnreader_repositories">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="lnreader" android:host="repo" android:path="/add" />
+			</intent-filter>
+		</activity>
 		<activity
 			android:name="org.koitharu.kotatsu.settings.sources.lnreader.LnReaderPluginsActivity"
 			android:label="@string/lnreader_plugins" />
@@ -654,6 +676,8 @@
 
 				<data android:scheme="http" />
 				<data android:scheme="https" />
+
+                <data android:host="tl.rulate.ru" />
 
 				<data android:host="bato.to" />
 				<data android:host="batocomic.com" />

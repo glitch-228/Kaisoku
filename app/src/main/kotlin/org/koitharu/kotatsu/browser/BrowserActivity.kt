@@ -24,7 +24,7 @@ class BrowserActivity : BaseBrowserActivity() {
 
 	override fun onCreate2(savedInstanceState: Bundle?, source: MangaSource, repository: NativeSourceRepository?) {
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = true)
-		viewBinding.webView.webViewClient = BrowserClient(this, adBlock)
+		viewBinding.webView.webViewClient = BrowserClient(this, adBlock, cosmeticHiding = true)
 		lifecycleScope.launch {
 			try {
 				proxyProvider.applyWebViewConfig()

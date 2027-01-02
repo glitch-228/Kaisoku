@@ -3,6 +3,12 @@ package org.koitharu.kotatsu.list.domain
 import androidx.collection.ArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.iconResId
 import org.koitharu.kotatsu.core.model.titleResId
@@ -12,12 +18,18 @@ import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.list.ui.model.QuickFilter
 import org.koitharu.kotatsu.parsers.util.suspendlazy.getOrNull
 import org.koitharu.kotatsu.parsers.util.suspendlazy.suspendLazy
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class MangaListQuickFilter(
 	private val settings: AppSettings,
 ) : QuickFilterListener {
 
 	private val appliedFilter = MutableStateFlow<Set<ListFilterOption>>(emptySet())
+	private var memory: RememberedQuickFilters? = null
+	private var memoryScreen: String? = null
+	@Volatile private var restored = false
+	private val revision = AtomicLong()
+	private val restoreMutex = Mutex()
 	private val availableFilterOptions = suspendLazy {
 		getAvailableFilterOptions()
 	}
@@ -25,9 +37,20 @@ abstract class MangaListQuickFilter(
 	val appliedOptions
 		get() = appliedFilter.asStateFlow()
 
+	/** Initial filter restoration completes before the first database query is subscribed. */
+	val restoredOptions
+		get() = appliedOptions.onStart { restoreRememberedOptions() }
+
+	fun rememberScreen(memory: RememberedQuickFilters, screen: String) {
+		check(memoryScreen == null) { "A quick filter belongs to one screen" }
+		this.memory = memory
+		memoryScreen = screen
+	}
+
 	var isStateFilterEnabled = true
 
 	override fun setFilterOption(option: ListFilterOption, isApplied: Boolean) {
+		markUserChange()
 		appliedFilter.value = ArraySet(appliedFilter.value).also { options ->
 			if (option is ListFilterOption.State) {
 				options.removeIf { it is ListFilterOption.State }
@@ -40,6 +63,7 @@ abstract class MangaListQuickFilter(
 				options.remove(option)
 			}
 		}
+		saveRememberedOptions()
 	}
 
 	override fun toggleFilterOption(option: ListFilterOption) {
@@ -47,6 +71,7 @@ abstract class MangaListQuickFilter(
 			cycleStateFilter()
 			return
 		}
+		markUserChange()
 		appliedFilter.value = ArraySet(appliedFilter.value).also {
 			if (option in it) {
 				it.remove(option)
@@ -54,14 +79,19 @@ abstract class MangaListQuickFilter(
 				it.addNoConflicts(option)
 			}
 		}
+		saveRememberedOptions()
 	}
 
 	override fun clearFilter() {
+		markUserChange()
 		appliedFilter.value = emptySet()
+		saveRememberedOptions()
 	}
 
     fun replaceOptions(options: Collection<ListFilterOption>) {
+        markUserChange()
         appliedFilter.value = normalizeListFilters(options)
+        saveRememberedOptions()
     }
 
 	suspend fun filterItem(
@@ -70,9 +100,10 @@ abstract class MangaListQuickFilter(
 		if (!settings.isQuickFilterEnabled) {
 			return null
 		}
-		val availableOptions = availableFilterOptions.getOrNull()?.map { option ->
+		val availableOptions = (availableFilterOptions.getOrNull().orEmpty() +
+            selectedOptions.filterNot { it is ListFilterOption.State }).distinct().map { option ->
 			option.toChipModel(isChecked = option in selectedOptions)
-		}.orEmpty()
+		}
 		val stateChip = stateChip(selectedOptions)
 		return if (availableOptions.isNotEmpty() || stateChip != null) {
 			QuickFilter(listOfNotNull(stateChip) + availableOptions)
@@ -81,7 +112,41 @@ abstract class MangaListQuickFilter(
 		}
 	}
 
+	private suspend fun restoreRememberedOptions() = restoreMutex.withLock {
+		if (restored) return@withLock
+		withContext(Dispatchers.IO) {
+			val startedAt = revision.get()
+			val screen = memoryScreen
+			val tokens = screen?.let { memory?.read(it) }
+			if (tokens != null) {
+                val options = getRestorableFilterOptions(tokens) + org.koitharu.kotatsu.parsers.model.MangaState.entries.filter {
+                    isStateFilterEnabled
+                }.map {
+					ListFilterOption.State(it)
+				}
+				val restoredOptions = QuickFilterKeys.restore(tokens, options)
+				appliedFilter.update { current ->
+					if (revision.get() == startedAt && memory?.isActive() == true) restoredOptions else current
+				}
+			}
+			restored = true
+		}
+	}
+
+	private fun saveRememberedOptions() {
+		val screen = memoryScreen ?: return
+		memory?.save(screen, appliedFilter.value)
+	}
+
+    private fun markUserChange() {
+        if (memoryScreen == null) return
+        revision.incrementAndGet()
+        restored = true
+    }
+
 	protected abstract suspend fun getAvailableFilterOptions(): List<ListFilterOption>
+
+    protected open suspend fun getRestorableFilterOptions(tokens: Set<String>) = getAvailableFilterOptions()
 
 	private fun stateChip(selectedOptions: Set<ListFilterOption>): ChipsView.ChipModel? {
 		if (!isStateFilterEnabled) {
@@ -98,6 +163,7 @@ abstract class MangaListQuickFilter(
 	}
 
 	private fun cycleStateFilter() {
+		markUserChange()
 		val cycle = ListFilterOption.State.CYCLE
 		val current = appliedFilter.value.filterIsInstance<ListFilterOption.State>().firstOrNull()?.state
 		val next = cycle.getOrNull(cycle.indexOf(current) + 1)
@@ -107,6 +173,7 @@ abstract class MangaListQuickFilter(
 				options.add(ListFilterOption.State(next))
 			}
 		}
+		saveRememberedOptions()
 	}
 
 	private fun ArraySet<ListFilterOption>.addNoConflicts(option: ListFilterOption) {

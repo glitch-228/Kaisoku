@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_source_choose">Choose a source for this title</string>
+    <string name="link_source_enable">Enable %1$s and open this title?</string>
+    <string name="link_source_install">Install %1$s from %2$s and open this title? This source runs third-party code inside Kaisoku. Install only sources you trust.</string>
+</resources>

@@ -12,6 +12,7 @@ class TextTranslationConfig internal constructor(
     internal val apiKey: String,
     internal val customHeaders: String,
     internal val concurrency: Int,
+    internal val requestedParts: Int = 0,
 ) {
 
     internal val isGemini: Boolean
@@ -22,7 +23,11 @@ class TextTranslationConfig internal constructor(
         "TextTranslationConfig(provider=$provider, model=$model, source=$sourceLanguage, target=$targetLanguage)"
 
     companion object {
-        fun capture(settings: AppSettings): TextTranslationConfig {
+        fun capture(
+            settings: AppSettings,
+            sourceLanguage: String = settings.translateSourceLanguage,
+            targetLanguage: String = settings.translateTargetLanguage,
+        ): TextTranslationConfig {
             val provider = settings.translateProvider
             val google = provider == TranslateProvider.GOOGLE_LENS
             return TextTranslationConfig(
@@ -30,12 +35,13 @@ class TextTranslationConfig internal constructor(
                 model = if (google) "" else settings.translateModel.trim().ifBlank {
                     if (provider == TranslateProvider.GEMINI) "gemini-2.5-flash" else "gpt-4o-mini"
                 },
-                sourceLanguage = settings.translateSourceLanguage.trim().ifBlank { "auto" },
-                targetLanguage = settings.translateTargetLanguage.trim().ifBlank { "en" },
+                sourceLanguage = sourceLanguage.trim().ifBlank { "auto" },
+                targetLanguage = targetLanguage.trim().ifBlank { "en" },
                 endpoint = if (google) "" else settings.translateEndpoint.trim(),
                 apiKey = if (google) "" else settings.translateApiKey.trim(),
                 customHeaders = if (google) "" else settings.translateCustomHeaders.trim(),
                 concurrency = settings.translateConcurrency,
+                requestedParts = settings.translateTextRequests,
             )
         }
     }

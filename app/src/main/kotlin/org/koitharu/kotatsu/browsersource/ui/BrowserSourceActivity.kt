@@ -150,6 +150,9 @@ class BrowserSourceActivity : AppCompatActivity() {
             val newState = !adBlockEnabled
             adBlockEnabled = newState
             updateAdblockIcon()
+            if (!newState) binding.webView.evaluateJavascript(
+                org.koitharu.kotatsu.core.network.webview.adblock.UbolRules.REMOVE_COSMETICS, null)
+            else adBlock.cosmeticScript(currentUrl)?.let { binding.webView.evaluateJavascript(it, null) }
             val msgRes = if (newState) R.string.webview_adblock_toggled_on
                          else R.string.webview_adblock_toggled_off
             Snackbar.make(binding.webView, msgRes, Snackbar.LENGTH_SHORT).show()
@@ -210,7 +213,8 @@ class BrowserSourceActivity : AppCompatActivity() {
                 // Use the @Volatile currentUrl field instead, which is always updated
                 // on the main thread inside onPageStarted().
                 if (adBlockEnabled) {
-                    if (!adBlock.shouldLoadUrl(request.url.toString(), currentUrl)) {
+                    if (!adBlock.shouldLoadUrl(request.url.toString(), currentUrl, request.method,
+                            mainFrame = request.isForMainFrame)) {
                         return WebResourceResponse("text/plain", "utf-8", null)
                     }
                 }
@@ -244,6 +248,7 @@ class BrowserSourceActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 binding.progressBar.isVisible = false
                 url?.let { pageUrl ->
+                    if (adBlockEnabled && view.url == pageUrl) adBlock.cosmeticScript(pageUrl)?.let { view.evaluateJavascript(it, null) }
                     binding.urlBar.setText(pageUrl)
                     updateNavButtons()
 

@@ -28,7 +28,7 @@ internal data class SynopsisTranslationRequest(
             "synopsis-text-v1", text, configuration.provider.name, configuration.model,
             configuration.sourceLanguage, configuration.targetLanguage, configuration.endpoint,
             configuration.apiKey, configuration.customHeaders,
-        )) {
+        ) + if (configuration.requestedParts > 0) listOf("parts:${configuration.requestedParts}") else emptyList()) {
             val bytes = part.toByteArray(Charsets.UTF_8)
             digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
             digest.update(bytes)

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.drop
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.parser.MangaLinkResolver
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -254,6 +255,10 @@ class SearchViewModel @Inject constructor(
                 sourcesRepository.getDisabledSources()
                     .sortedByDescending { it.priority() }
             }
+            if (isLinkQuery(searchQuery)) {
+                resolveQueryLinks(searchQuery, sources, generation)
+                return@launchLoadingJob
+            }
             val semaphore = sourceSlots
             sources.map { source ->
                 launch {
@@ -282,7 +287,7 @@ class SearchViewModel @Inject constructor(
                     { appendResult(searchFavorites(searchQuery), generation) },
                     { appendResult(searchLocal(searchQuery), generation) },
                 ),
-                remoteTasks = {
+                remoteTasks = remote@{
                     val enabled = sourcesRepository.getEnabledSources()
                     val all = (enabled + sourcesRepository.getDisabledSources()).distinctBy { it.name }
                     availableSources.value = all
@@ -292,6 +297,10 @@ class SearchViewModel @Inject constructor(
                         else -> if (searchPinnedOnly) sourcesRepository.getPinnedSources().toList() else enabled
                     }
                     val active = enabled.mapTo(hashSetOf()) { it.name }
+                    if (isLinkQuery(searchQuery)) {
+                        resolveQueryLinks(searchQuery, sources, generation)
+                        return@remote
+                    }
                     val eligible = sources.filter {
                         it.name in active && sourcesRepository.supportsTitleDiscovery(it) && settings.sourceContentPolicy.allows(it)
                     }
@@ -350,6 +359,33 @@ class SearchViewModel @Inject constructor(
     }
 
     // impl
+
+    private fun isLinkQuery(text: String) = kind in setOf(SearchKind.SIMPLE, SearchKind.TITLE) &&
+        MangaLinkResolver.containsSearchLink(text)
+
+    private suspend fun resolveQueryLinks(text: String, sources: List<MangaSource>, generation: Long) =
+        kotlinx.coroutines.coroutineScope {
+            val links = MangaLinkResolver.extractSearchLinks(text).map { ReadingLink(it, "URL") }
+            val bindings = sources.filter {
+                sourcesRepository.supportsTitleDiscovery(it) && settings.sourceContentPolicy.allows(it)
+            }.sortedByDescending { it.priority() }.flatMap { source ->
+                links.mapNotNull { link -> discovery.matching(source, listOf(link))?.let { source to it } }
+            }.take(4)
+            bindings.map { (source, link) ->
+                launch {
+                    val manga = sourceSlots.withPermit {
+                        runCatchingCancellable { discovery.resolve(source, link) }.getOrNull()
+                    }
+                    if (generation != searchGeneration.get()) return@launch
+                    if (manga != null) {
+                        appendResult(SearchResultsListModel(0, source, null, null,
+                            mangaListMapper.toListModelList(manga = listOf(manga), mode = ListMode.GRID), null), generation)
+                    } else unavailableLinks.update {
+                        if (generation == searchGeneration.get()) it + (source.name to link) else it
+                    }
+                }
+            }.joinAll()
+        }
 
     private suspend fun searchSource(source: MangaSource, searchQuery: String): SearchResultsListModel? = runCatchingCancellable {
         val searchHelper = searchHelperFactory.create(source)
@@ -507,7 +543,9 @@ class SearchViewModel @Inject constructor(
         results.update { previous ->
             if (generation != searchGeneration.get()) previous else {
                 val old = previous.firstOrNull { it.source == item.source && it.titleResId == item.titleResId }
-                val retained = if (item.error != null && old != null) old else scoped.copy(error = null)
+                val retained = if (item.error != null && old != null) old else scoped.copy(
+                    list = mergeSearchCards(old?.list.orEmpty(), scoped.list), error = null,
+                )
                 (previous.filterNot { it.source == item.source && it.titleResId == item.titleResId } + retained)
                     .sortedWith(compareBy<SearchResultsListModel> { if (it.titleResId == 0) 1 else 0 }
                         .thenBy { it.titleResId }.thenBy { it.source.name })
@@ -532,7 +570,8 @@ class SearchViewModel @Inject constructor(
         val revision = catalogueRevision
         val owner = request.tracker
         if (!settings.useCombinedTrackerSearch || owner == null || request.trackerTarget != null ||
-            !trackerSearch.isCurrent(owner) || kind !in setOf(SearchKind.SIMPLE, SearchKind.TITLE)) {
+            !trackerSearch.isCurrent(owner) || kind !in setOf(SearchKind.SIMPLE, SearchKind.TITLE) ||
+            MangaLinkResolver.containsSearchLink(query)) {
             trackerCards.value = emptyList(); catalogueNext.value = null; catalogueTitles = emptyList(); return
         }
         val searchQuery = query

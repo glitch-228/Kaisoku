@@ -42,16 +42,18 @@ class RenderedPageCache @Inject constructor(
 	private val rootDir: File
 		get() = File(context.cacheDir, ROOT_DIR).apply { mkdirs() }
 
-	fun keyFor(pageId: Long, settings: AppSettings): String {
+	fun keyFor(pageId: Long, settings: AppSettings): String = keyFor(pageId, PageTranslationConfig.capture(settings))
+
+	fun keyFor(pageId: Long, configuration: PageTranslationConfig): String = keyFor(
+        pageId, configuration.cachePrefix, configuration.overlayBackground, configuration.requestedParts,
+    )
+
+    internal fun keyFor(pageId: Long, cachePrefix: String, background: Boolean, requestedParts: Int): String {
 		val raw = buildString {
 			append(CACHE_VERSION).append('|')
 			append(pageId).append('|')
-			append(settings.translateProvider.name).append('|')
-			append(settings.translateEndpoint.trim()).append('|')
-			append(settings.translateModel.trim()).append('|')
-			append(settings.translateSourceLanguage).append('|')
-			append(settings.translateTargetLanguage).append('|')
-			append(settings.translateOverlayBackground)
+			append(cachePrefix).append(background)
+            if (requestedParts > 0) append("|parts:").append(requestedParts)
 		}
 		return sha256(raw)
 	}

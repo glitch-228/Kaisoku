@@ -52,7 +52,11 @@ internal class MihonMangaUpdates(
         }
     }
 
-    suspend fun load(seed: SManga): SMangaUpdate {
+    suspend fun load(seed: SManga): SMangaUpdate = load(seed, null)
+
+    suspend fun refresh(seed: SManga, resetSeed: () -> Unit): SMangaUpdate = load(seed, resetSeed)
+
+    private suspend fun load(seed: SManga, resetSeed: (() -> Unit)?): SMangaUpdate {
         val seedUrl = runCatching { seed.url }.getOrDefault("")
         val seedTitle = runCatching { seed.title }.getOrDefault("")
         val seedThumbnail = runCatching { seed.thumbnail_url }.getOrNull()
@@ -60,6 +64,7 @@ internal class MihonMangaUpdates(
             // Details refreshes and page-cache misses can request the same title simultaneously.
             return updateMutex.withLock(seedUrl) {
                 runCatchingCancellable {
+                    resetSeed?.invoke()
                     prepareSeed(seed)
                     source.getMangaUpdate(seed, emptyList(), fetchDetails = true, fetchChapters = true)
                 }.getOrElse { throw mapFailure(it) }.also { update ->

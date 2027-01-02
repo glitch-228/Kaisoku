@@ -29,6 +29,11 @@ internal class MihonMangaMemos(
         put(url, Entry(memo, 0, chars))
     }
 
+    @Synchronized
+    fun invalidate(url: String) {
+        memoChars -= entries.remove(url)?.chars ?: 0
+    }
+
     /** Called under the update loader's title mutex, including metadata-only refreshes. */
     suspend fun restore(seed: SManga) {
         if (seed.memo.isNotEmpty()) return remember(seed)

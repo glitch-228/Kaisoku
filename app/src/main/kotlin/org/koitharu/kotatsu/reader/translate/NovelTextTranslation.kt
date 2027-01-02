@@ -14,6 +14,7 @@ internal object NovelTextTranslation {
 	data class Part(val text: String, val translate: Boolean)
 	private val image = Regex("📷 \\[图片: [^\\n]+]")
 	private const val RECOVERY_CHUNK_LIMIT = 600
+	private const val MAX_RECOVERY_REQUESTS = 20
 	private const val MIN_COPIED_LETTERS = 24
 
 	/** A provider's STOP flag does not prove that it translated the supplied text. */
@@ -23,18 +24,25 @@ internal object NovelTextTranslation {
 		target: String,
 		translate: suspend (String) -> String,
 	): String {
+		var outputLimit: TranslateException.ProviderResponse? = null
 		val translated = try {
 			translate(text)
 		} catch (e: TranslateException.ProviderResponse) {
 			// Output truncation can recover with shorter input. Never retry a provider refusal automatically.
 			if (e.outcome != TranslateException.ProviderResponse.Outcome.OUTPUT_LIMIT || text.length <= 2) throw e
+			outputLimit = e
 			null
 		}
 		if (translated != null && !hasUntranslatedPassage(text, translated, source, target)) return translated
 		// Retry only this chunk once, within the same worker/concurrency budget; discard truncated output.
 		val recoveryLimit = minOf(RECOVERY_CHUNK_LIMIT, (text.length / 2).coerceAtLeast(2))
+		val recoveryParts = parts(text, recoveryLimit)
+        // A manually requested whole chapter must not silently fan out into hundreds of paid calls.
+        if (recoveryParts.count { it.translate } > MAX_RECOVERY_REQUESTS) {
+            throw outputLimit ?: TranslateException.UntranslatedText()
+        }
 		val recovered = buildString {
-			for (part in parts(text, recoveryLimit)) {
+			for (part in recoveryParts) {
 				kotlinx.coroutines.currentCoroutineContext().ensureActive()
 				if (!part.translate) {
 					append(part.text)
@@ -116,8 +124,14 @@ internal object NovelTextTranslation {
 	suspend fun translateGoogle(
 		text: String,
 		onProgress: (Int, Int) -> Unit,
+		requestedParts: Int = 0,
 		translate: suspend (String) -> String,
 	): String = coroutineScope {
+		if (requestedParts > 0) {
+			return@coroutineScope translateParts(
+				TranslationRequestSplitting.textParts(text, requestedParts, google = true), onProgress, 3, translate,
+			)
+		}
 		val chunks = ArrayList<Part>()
 		var offset = 0
 		for (separator in Regex("[\\r\\n]+").findAll(text)) {

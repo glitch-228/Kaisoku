@@ -40,10 +40,13 @@ interface ChaptersSelectMacro {
 	class FirstChapters(
 		val chaptersCount: Int,
 		val maxAvailableCount: Int,
-		val branch: String?,
+		private val defaultBranches: Map<Long, String?>,
+        val branch: String? = defaultBranches.values.toSet().singleOrNull(),
 	) : ChaptersSelectMacro {
 
 		override fun getChaptersIds(mangaId: Long, chapters: List<MangaChapter>): Set<Long> {
+			if (chaptersCount <= 0 || !defaultBranches.containsKey(mangaId)) return emptySet()
+			val branch = defaultBranches[mangaId]
 			val result = ArraySet<Long>(minOf(chaptersCount, chapters.size))
 			for (c in chapters) {
 				if (c.branch == branch) {
@@ -56,20 +59,26 @@ interface ChaptersSelectMacro {
 			return result
 		}
 
-		fun copy(count: Int) = FirstChapters(count, maxAvailableCount, branch)
+		fun copy(count: Int) = FirstChapters(count, maxAvailableCount, defaultBranches, branch)
 	}
 
 	class UnreadChapters(
 		val chaptersCount: Int,
 		val maxAvailableCount: Int,
 		private val currentChaptersIds: LongLongMap,
+		private val defaultBranches: Map<Long, String?>,
 	) : ChaptersSelectMacro {
 
 		override fun getChaptersIds(mangaId: Long, chapters: List<MangaChapter>): Set<Long>? {
-			if (chapters.isEmpty()) {
-				return null
+			if (chapters.isEmpty() || chaptersCount <= 0) {
+				return emptySet()
 			}
-			val currentChapterId = currentChaptersIds.getOrDefault(mangaId, chapters.first().id)
+			val currentChapterId = if (currentChaptersIds.containsKey(mangaId)) {
+				currentChaptersIds[mangaId]
+			} else {
+				if (!defaultBranches.containsKey(mangaId)) return emptySet()
+				chapters.firstOrNull { it.branch == defaultBranches[mangaId] }?.id ?: return emptySet()
+			}
 			var branch: String? = null
 			var isAdding = false
 			val result = ArraySet<Long>(minOf(chaptersCount, chapters.size))
@@ -92,6 +101,6 @@ interface ChaptersSelectMacro {
 			return result
 		}
 
-		fun copy(count: Int) = UnreadChapters(count, maxAvailableCount, currentChaptersIds)
+		fun copy(count: Int) = UnreadChapters(count, maxAvailableCount, currentChaptersIds, defaultBranches)
 	}
 }

@@ -7,79 +7,82 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runInterruptible
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
-import org.koitharu.kotatsu.backups.data.model.BackupIndex
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.koitharu.kotatsu.backups.data.RestoreArchivePreflight
+import java.io.File
 import org.koitharu.kotatsu.backups.domain.BackupSection
-import org.koitharu.kotatsu.core.exceptions.BadBackupFormatException
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.BaseViewModel
-import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.toUriOrNull
-import java.io.EOFException
 import java.io.FileNotFoundException
-import java.io.InputStream
 import java.util.Date
 import java.util.EnumMap
 import java.util.EnumSet
-import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
 @HiltViewModel
 class RestoreViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     @ApplicationContext context: Context,
 ) : BaseViewModel() {
 
     val uri = savedStateHandle.get<String>(AppRouter.KEY_FILE)?.toUriOrNull()
     private val contentResolver = context.contentResolver
+    private val cacheDir = context.cacheDir
+    private val snapshotLock = Any()
+    private var cleared = false
+    private var preparedFile: File? = null
+    private var transferred = false
+    val preparedPath: String? get() = preparedFile?.absolutePath
+    val restoreProxySettings = MutableStateFlow(savedStateHandle.get<Boolean>(KEY_PROXY) ?: false)
+    fun onRestoreProxyToggle(checked: Boolean) { restoreProxySettings.value = checked; savedStateHandle[KEY_PROXY] = checked }
+    fun transferPreparedSnapshot() { transferred = true }
+
 
     val availableEntries = MutableStateFlow<List<BackupSectionModel>>(emptyList())
     val backupDate = MutableStateFlow<Date?>(null)
-    val isMergeEnabled = MutableStateFlow(false)
+    val isMergeEnabled = MutableStateFlow(savedStateHandle.get<Boolean>(KEY_MERGE) ?: false)
 
     fun onMergeToggle(isChecked: Boolean) {
         isMergeEnabled.value = isChecked
+        savedStateHandle[KEY_MERGE] = isChecked
     }
 
     init {
-        launchLoadingJob(Dispatchers.Default) {
+        launchLoadingJob() {
             loadBackupInfo()
         }
     }
 
     private suspend fun loadBackupInfo() {
-        val sections = runInterruptible(Dispatchers.IO) {
+        val coroutine = currentCoroutineContext()
+        val info = runInterruptible(Dispatchers.IO) {
             if (uri == null) throw FileNotFoundException()
+            val file = contentResolver.openInputStream(uri)?.use { input ->
+                RestoreArchivePreflight.snapshot(input, cacheDir) { coroutine.ensureActive() }
+            } ?: throw FileNotFoundException()
             try {
-                ZipInputStream(contentResolver.openInputStream(uri)).use { stream ->
-                    val result = EnumSet.noneOf(BackupSection::class.java)
-                    var entry = stream.nextEntry
-                    while (entry != null) {
-                        val s = BackupSection.of(entry)
-                        if (s != null) {
-                            result.add(s)
-                            if (s == BackupSection.INDEX) {
-                                backupDate.value = stream.readDate()
-                            }
-                        }
-                        stream.closeEntry()
-                        entry = stream.nextEntry
-                    }
-                    result.ifEmpty { throw BadBackupFormatException(null) }
+                val result = RestoreArchivePreflight.inspect(file, validateContents = false) { coroutine.ensureActive() }
+                coroutine.ensureActive()
+                synchronized(snapshotLock) {
+                    if (cleared) throw kotlinx.coroutines.CancellationException("Restore sheet closed")
+                    preparedFile = file
                 }
-            } catch (e: EOFException) {
-                // A file cut short reads "Unexpected end of ZLIB input stream"
-                throw BadBackupFormatException(e)
-            }
+                result
+            } catch (error: Throwable) { file.delete(); throw error }
         }
+        backupDate.value = info.date
+        val sections = info.sections
+        val checked = savedStateHandle.get<ArrayList<String>>(KEY_SELECTION)?.toSet()
+
         availableEntries.value = BackupSection.entries.mapNotNull { entry ->
             if (entry == BackupSection.INDEX || entry !in sections) {
                 return@mapNotNull null
             }
             BackupSectionModel(
                 section = entry,
-                isChecked = true,
+                isChecked = checked == null || entry.name in checked,
                 isEnabled = true,
             )
         }
@@ -90,6 +93,7 @@ class RestoreViewModel @Inject constructor(
         map[item.section] = item.copy(isChecked = !item.isChecked)
         map.validate()
         availableEntries.value = map.values.sortedBy { it.section.ordinal }
+        savedStateHandle[KEY_SELECTION] = ArrayList(getCheckedSections().map { it.name })
     }
 
     fun getCheckedSections(): Set<BackupSection> = availableEntries.value
@@ -119,10 +123,17 @@ class RestoreViewModel @Inject constructor(
         }
     }
 
-    private fun InputStream.readDate(): Date? = runCatching {
-        val index = Json.decodeFromStream<List<BackupIndex>>(this)
-        Date(index.single().createdAt)
-    }.onFailure { e ->
-        e.printStackTraceDebug()
-    }.getOrNull()
+    override fun onCleared() {
+        synchronized(snapshotLock) {
+            cleared = true
+            if (!transferred) preparedFile?.delete()
+        }
+        super.onCleared()
+    }
+
+    private companion object {
+        const val KEY_PROXY = "restore_proxy"
+        const val KEY_MERGE = "restore_merge"
+        const val KEY_SELECTION = "restore_selection"
+    }
 }

@@ -156,11 +156,11 @@ class FavouritesListViewModel @Inject constructor(
     private var previousPick: Long? = null
 
     suspend fun pickRandom(): Manga? {
-        val filters = quickFilter.appliedOptions.combineWithSettings().first()
+        val filters = quickFilter.restoredOptions.combineWithSettings().first()
         val id = repository.randomId(categoryId, filters, previousPick) ?: return null
         val manga = dataRepository.findMangaById(id, withChapters = false) ?: return null
         if (!settingsForFavorites.sourceContentPolicy.allows(manga) ||
-            filters != quickFilter.appliedOptions.combineWithSettings().first()) return null
+            filters != quickFilter.restoredOptions.combineWithSettings().first()) return null
         previousPick = id
         return manga
     }
@@ -192,7 +192,7 @@ class FavouritesListViewModel @Inject constructor(
 	}
 
 	private fun observeFavorites() = combine(
-        sortOrder.filterNotNull(), quickFilter.appliedOptions.combineWithSettings(),
+        sortOrder.filterNotNull(), quickFilter.restoredOptions.combineWithSettings(),
     ) { order, filters ->
         if (categoryId == NO_ID) repository.observeAll(order, filters, Int.MAX_VALUE)
         else repository.observeAll(categoryId, order, filters, Int.MAX_VALUE)

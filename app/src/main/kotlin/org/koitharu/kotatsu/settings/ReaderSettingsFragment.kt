@@ -252,6 +252,7 @@ class ReaderSettingsFragment :
             AppSettings.KEY_TRANSLATE_TRIGGER_MODE,
             AppSettings.KEY_TRANSLATE_OVERLAY_BG,
             AppSettings.KEY_TRANSLATE_CONCURRENCY,
+            AppSettings.KEY_TRANSLATE_IMAGE_REQUESTS,
             AppSettings.KEY_TRANSLATE_CLEAR_CACHE,
         )
 
@@ -268,6 +269,8 @@ class ReaderSettingsFragment :
             AppSettings.KEY_TRANSLATE_OVERLAY_BG,
             AppSettings.KEY_TRANSLATE_CONCURRENCY,
             AppSettings.KEY_TRANSLATE_RPM,
+            AppSettings.KEY_TRANSLATE_TEXT_REQUESTS,
+            AppSettings.KEY_TRANSLATE_IMAGE_REQUESTS,
             AppSettings.KEY_TRANSLATE_CLEAR_CACHE,
         )
     }

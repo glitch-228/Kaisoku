@@ -386,6 +386,47 @@ class MihonMangaUpdatesTest {
         assertSame(originalChapter, result.chapters.single())
     }
 
+    @Test
+    fun explicitRefreshRecoversNewMemoWithoutChangingTheNumericTitleIdentity() = runTest {
+        var token = "old"
+        var searches = 0
+        val memos = MihonMangaMemos {
+            searches++
+            listOf(manga("25").apply { memo = JsonObject(mapOf("path" to JsonPrimitive(token))) })
+        }
+        val source = combined { seed ->
+            assertEquals("25", seed.url)
+            SMangaUpdate(seed, listOf(chapter()))
+        }
+        val loader = MihonMangaUpdates(source, memos::restore) { it }
+        assertEquals(JsonPrimitive("old"), loader.load(manga("25")).manga.memo["path"])
+        token = "fresh"
+        val result = loader.refresh(manga("25")) { memos.invalidate("25") }
+        assertEquals(JsonPrimitive("fresh"), result.manga.memo["path"])
+        assertEquals(2, searches)
+    }
+
+    @Test
+    fun refreshDoesNotResetMemoWhileAnotherTitleUpdateOwnsTheMutex() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        var resets = 0
+        val loader = updates(combined { seed ->
+            if (++calls == 1) { started.complete(Unit); release.await() }
+            SMangaUpdate(seed, listOf(chapter()))
+        })
+        val first = async { loader.load(manga()) }
+        started.await()
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) { loader.refresh(manga()) { resets++ } }
+        assertEquals(0, resets)
+        release.complete(Unit)
+        first.await()
+        refresh.await()
+        assertEquals(1, resets)
+        assertEquals(2, calls)
+    }
+
     private fun updates(source: Source) = MihonMangaUpdates(source) { it }
 
     private fun manga(url: String = "/work") = SManga.create().apply {

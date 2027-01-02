@@ -44,6 +44,8 @@ class RestoreDialogFragment : AlertDialogFragment<DialogRestoreBinding>(), OnLis
 		binding.checkboxMerge.setOnCheckedChangeListener { _, isChecked ->
 			viewModel.onMergeToggle(isChecked)
 		}
+		binding.checkboxProxy.setOnCheckedChangeListener { _, checked -> viewModel.onRestoreProxyToggle(checked) }
+		viewModel.restoreProxySettings.observe(viewLifecycleOwner) { binding.checkboxProxy.isChecked = it }
 		viewModel.availableEntries.observe(viewLifecycleOwner, adapter)
 		viewModel.onError.observeEvent(viewLifecycleOwner, this::onError)
 		combine(
@@ -94,7 +96,13 @@ class RestoreDialogFragment : AlertDialogFragment<DialogRestoreBinding>(), OnLis
 				}
 			checkboxMerge.isVisible = !isLoading && hasEntries
 			checkboxMerge.isChecked = isMergeEnabled
-			buttonRestore.isEnabled = !isLoading && entries.any { it.isChecked }
+			val canRestoreProxy = !isLoading && viewModel.preparedPath != null && entries.any {
+				it.section == org.koitharu.kotatsu.backups.domain.BackupSection.SETTINGS && it.isChecked
+			}
+			checkboxProxy.isVisible = canRestoreProxy
+			checkboxProxy.isEnabled = canRestoreProxy
+			textViewProxySummary.isVisible = canRestoreProxy
+			buttonRestore.isEnabled = !isLoading && viewModel.preparedPath != null && entries.any { it.isChecked }
 		}
 	}
 
@@ -104,7 +112,10 @@ class RestoreDialogFragment : AlertDialogFragment<DialogRestoreBinding>(), OnLis
 			viewModel.uri ?: return false,
 			viewModel.getCheckedSections(),
 			viewModel.isMergeEnabled.value,
-		)
+			restoreProxySettings = viewModel.restoreProxySettings.value &&
+				org.koitharu.kotatsu.backups.domain.BackupSection.SETTINGS in viewModel.getCheckedSections(),
+			preparedSnapshot = viewModel.preparedPath ?: return false,
+		).also { if (it) viewModel.transferPreparedSnapshot() }
 	}
 
 	data class Quadruple<out A, out B, out C, out D>(

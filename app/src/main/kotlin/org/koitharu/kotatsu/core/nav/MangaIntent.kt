@@ -36,7 +36,8 @@ class MangaIntent private constructor(
 	)
 
 	val mangaId: Long
-		get() = if (id != ID_NONE) id else manga?.id ?: uri?.lastPathSegment?.toLongOrNull() ?: ID_NONE
+		// Website identifiers belong to their source, not to the app database.
+		get() = if (id != ID_NONE) id else manga?.id ?: uri?.appMangaId() ?: ID_NONE
 
 	companion object {
 
@@ -44,4 +45,20 @@ class MangaIntent private constructor(
 
 		fun of(manga: Manga) = MangaIntent(manga, manga.id, null)
 	}
+}
+
+/** Current short links and historical app-local /manga/<id> links remain database references. */
+internal fun Uri.appMangaId(): Long? {
+    val appScheme = scheme == "kaisoku" || scheme == "kotatsu"
+    val appWebsite = (scheme == "https" || scheme == "http") && (host == "kotatsu.app" || host == "kaisoku.app")
+    if (!appScheme && !appWebsite) return null
+    if (appScheme && host != null && host !in setOf("manga", "kotatsu.app", "kaisoku.app")) return null
+    val route = if (appScheme && !isHierarchical) Uri.parse("$scheme:/$encodedSchemeSpecificPart") else this
+    val parts = if (appScheme && host == "manga") listOf("manga") + route.pathSegments else route.pathSegments
+    if (parts.firstOrNull() != "manga") return null
+    return when (parts.size) {
+        1 -> route.getQueryParameter("id")?.toLongOrNull()
+        2 -> parts[1].toLongOrNull()
+        else -> null
+    }
 }

@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.core.parser
 
 import android.net.Uri
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import coil3.request.CachePolicy
 import dagger.Reusable
 import org.koitharu.kotatsu.core.model.MangaSource
@@ -24,6 +25,7 @@ class MangaLinkResolver @Inject constructor(
 	private val repositoryFactory: MangaRepository.Factory,
 	private val dataRepository: MangaDataRepository,
 	private val context: MangaLoaderContext,
+	private val sourceRecovery: LinkSourceRecovery,
 ) {
 
 	suspend fun resolve(uri: Uri): Manga {
@@ -34,37 +36,91 @@ class MangaLinkResolver @Inject constructor(
 		} ?: throw NotFoundException("Cannot resolve link", uri.toString())
 	}
 
-	private suspend fun resolveAppLink(uri: Uri): Manga? {
+    internal suspend fun resolveWithSource(uri: Uri, sourceName: String): Manga {
+        return if (uri.scheme == "kaisoku" || uri.scheme == "kotatsu" || uri.host == "kotatsu.app" || uri.host == "kaisoku.app") {
+            val requested = uri.getQueryParameter("source")
+            val replacement = sourceRecovery.isKnownReplacement(requested, sourceName) &&
+                uri.getQueryParameter("url")?.all(Char::isDigit) == true && !uri.getQueryParameter("url").isNullOrEmpty()
+            require(requested == sourceName || replacement) { "The link names a different source" }
+            resolveAppLink(uri, sourceName)
+        } else {
+            resolveExternalLink(uri.toString(), sourceName)
+        }?.also { require(it.source.name == sourceName) { "The source returned a different title source" } }
+            ?: throw NotFoundException("Cannot resolve link", uri.toString())
+    }
+
+	private suspend fun resolveAppLink(uri: Uri, selectedSource: String? = null): Manga? {
 		require(uri.isMangaAppLink()) { "Invalid url" }
 		uri.getQueryParameter("id")?.let { mangaId ->
 			// short url
 			return dataRepository.findMangaById(mangaId.toLong(), withChapters = false)
 		}
-		val sourceName = requireNotNull(uri.getQueryParameter("source")) { "Source is not specified" }
+		val sourceName = selectedSource ?: requireNotNull(uri.getQueryParameter("source")) { "Source is not specified" }
+		sourceRecovery.refreshNovels()
 		val source = MangaSource(sourceName)
 		require(source != UnknownMangaSource) { "Manga source $sourceName is not supported" }
+        sourceRecovery.ensureEnabled(uri, source)
 		val repo = repositoryFactory.create(source)
+		if (repo is org.koitharu.kotatsu.core.parser.lnreader.LnReaderMangaRepository &&
+            repo.source.site?.toHttpUrlOrNull()?.isHttps == true) {
+            val path = uri.getQueryParameter("url") ?: return null
+            return repo.resolveNovelPath(path, uri.getQueryParameter("name").orEmpty())
+        }
 		return repo.findExact(
 			url = uri.getQueryParameter("url"),
 			title = uri.getQueryParameter("name"),
 		)
 	}
 
-	private suspend fun resolveExternalLink(uri: String): Manga? {
+	private suspend fun resolveExternalLink(uri: String, preferredSource: String? = null): Manga? {
+        sourceRecovery.refreshNovels()
 		dataRepository.findMangaByPublicUrl(uri)?.let {
-			return it
+            if (preferredSource == null || it.source.name == preferredSource) {
+                sourceRecovery.ensureEnabled(Uri.parse(uri), it.source)
+                return it
+            }
 		}
         org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.awaitReady()
         val host = org.koitharu.kotatsu.core.parser.updates.ModuleHostServices(context)
         val link = uri.toHttpUrl()
+        require(link.username.isEmpty() && link.password.isEmpty() && uri.length <= 2048) { "Invalid title link" }
+        // Preserve the established module -> bundled parser priority before hosted alternatives.
         for (bundle in org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.sourceBundles()) {
+            if (preferredSource != null && preferredSource !in bundle.manifest.sources) continue
             runCatchingCancellable {
                 org.koitharu.kotatsu.core.parser.updates.NativeModuleRuntime.operation(bundle) {
                     bundle.sources?.resolveLink(link, host)?.also { require(it.source.name in bundle.manifest.sources) }
                 }
-            }.getOrNull()?.let { return it }
+            }.getOrNull()?.takeIf { preferredSource == null || it.source.name == preferredSource }?.let {
+                sourceRecovery.ensureEnabled(Uri.parse(uri), it.source)
+                return it
+            }
         }
-		return context.newLinkResolver(uri).getManga()
+        val native = context.newLinkResolver(uri)
+        native.getSource()?.let { source ->
+            if (preferredSource == null || source.name == preferredSource) {
+                sourceRecovery.ensureEnabled(Uri.parse(uri), source)
+                native.getManga()?.takeIf { preferredSource == null || it.source.name == preferredSource }?.let {
+                    sourceRecovery.ensureEnabled(Uri.parse(uri), it.source)
+                    return it
+                }
+            }
+        }
+        val external = sourceRecovery.installedFor(link).filter { preferredSource == null || it.name == preferredSource }
+        if (external.size > 1) {
+            throw LinkSourceRecoveryRequired(Uri.parse(uri), external.map(::LinkSourceCandidate))
+        }
+        external.singleOrNull()?.let { source ->
+            sourceRecovery.ensureEnabled(Uri.parse(uri), source)
+            return when (val repository = repositoryFactory.create(source)) {
+                is org.koitharu.kotatsu.core.parser.lnreader.LnReaderMangaRepository -> repository.resolveReadingLink(link)
+                is org.koitharu.kotatsu.core.parser.mihon.MihonMangaRepository -> repository.resolveReadingLink(link)
+                else -> null
+            }
+        }
+        val available = sourceRecovery.available(sourceName = preferredSource, link = link)
+        if (available.isNotEmpty()) throw LinkSourceRecoveryRequired(Uri.parse(uri), available)
+        return null
 	}
 
 	private suspend fun MangaRepository.findExact(url: String?, title: String?): Manga? {
@@ -75,7 +131,7 @@ class MangaLinkResolver @Inject constructor(
 					return it
 				}
 			}
-			list.minByOrNull { it.title.levenshteinDistance(title) }
+			list.takeIf { url == null }?.minByOrNull { it.title.levenshteinDistance(title) }
 				?.takeIf { it.title.almostEquals(title, 0.2f) }
 				?.let { return it }
 		}
@@ -131,6 +187,11 @@ class MangaLinkResolver @Inject constructor(
 	}
 
 	companion object {
+
+        /** Website links explicitly pasted into a submitted search, including bare domain/path forms. */
+        fun extractSearchLinks(query: String): List<okhttp3.HttpUrl> = QueryLinkExtractor.extract(query)
+
+        fun containsSearchLink(query: String): Boolean = QueryLinkExtractor.containsLink(query)
 
 		fun isValidLink(str: String): Boolean {
 			return str.isHttpUrl()

@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.reader.translate
 import androidx.core.net.toFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -53,11 +54,17 @@ class TranslationCoordinator @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val states = mutableMapOf<Long, MutableStateFlow<PageTranslationState>>()
     private val jobs = mutableMapOf<Long, Job>()
+    private class RenderIdentity(val key: String, val background: Boolean, val cachePrefix: String, val parts: Int)
+    private val identities = mutableMapOf<Long, RenderIdentity>()
     private val sensitivePages = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     private val statesLock = Any()
     private val archiveListener = ArchiveAccess.get(context).sessions.addLockListener {
         synchronized(statesLock) {
-            sensitivePages.forEach { id -> jobs.remove(id)?.cancel(); states.remove(id)?.value = PageTranslationState.Idle }
+            sensitivePages.forEach { id ->
+                jobs.remove(id)?.cancel()
+                identities.remove(id)
+                states.remove(id)?.value = PageTranslationState.Idle
+            }
             sensitivePages.clear()
         }
     }
@@ -94,27 +101,39 @@ class TranslationCoordinator @Inject constructor(
 
     /** Render-overlay variant. Result eventually appears on [stateFor]. */
     fun requestTranslate(page: MangaPage, force: Boolean = false) {
-        val state = stateFor(page.id) as MutableStateFlow<PageTranslationState>
-        if (!force && (state.value is PageTranslationState.Loading || state.value is PageTranslationState.Done)) return
-        state.value = PageTranslationState.Loading
-        if (activeJobs.getAndIncrement() == 0) _isBusy.value = true
-        val newJob = scope.launch {
+        val configuration = PageTranslationConfig.capture(settings)
+        val identity = RenderIdentity(cache.keyFor(page.id, configuration), configuration.overlayBackground,
+            configuration.cachePrefix, configuration.requestedParts)
+        synchronized(statesLock) {
+            val state = states.getOrPut(page.id) { MutableStateFlow(PageTranslationState.Idle) }
+            if (!force && identities[page.id]?.key == identity.key &&
+                (state.value is PageTranslationState.Loading || state.value is PageTranslationState.Done)) return
+            jobs.remove(page.id)?.cancel()
+            identities[page.id] = identity
+            state.value = PageTranslationState.Loading
+        }
+        val newJob = scope.launch(start = CoroutineStart.LAZY) {
+            if (activeJobs.getAndIncrement() == 0) _isBusy.value = true
             try {
                 semaphore.withPermit {
                     val sensitive = pageLoader.isSensitive(page)
                     if (sensitive) sensitivePages += page.id
-                    val key = cache.keyFor(page.id, settings)
+                    val key = identity.key
                     if (!force && !sensitive) {
                         cache.get(key)?.let { hit ->
                             if (hit.preRendered) {
-                                state.value = PageTranslationState.Done(hit.bitmap, hit.blocks, hit.overflow, preRendered = true)
+                                if (!publish(page.id, identity, PageTranslationState.Done(hit.bitmap, hit.blocks, hit.overflow, preRendered = true))) {
+                                    hit.bitmap.recycle()
+                                }
                             } else {
                                 val source = loadSourceBitmap(page)
-                                val layout = runInterruptible { renderer.render(source, hit.blocks, settings.translateOverlayBackground) }
+                                val layout = runInterruptible { renderer.render(source, hit.blocks, identity.background) }
                                 if (layout.bitmap !== source) source.recycle()
                                 if (!hit.bitmap.isRecycled) hit.bitmap.recycle()
                                 cache.put(key, layout.bitmap, hit.blocks, layout.overflow)
-                                state.value = PageTranslationState.Done(layout.bitmap, hit.blocks, layout.overflow)
+                                if (!publish(page.id, identity, PageTranslationState.Done(layout.bitmap, hit.blocks, layout.overflow))) {
+                                    layout.bitmap.recycle()
+                                }
                             }
                             return@withPermit
                         }
@@ -122,10 +141,9 @@ class TranslationCoordinator @Inject constructor(
                     val bitmap = loadSourceBitmap(page)
                     var failedTiles = 0
                     val result = try {
-                        translatorFor(settings.translateProvider).translate(
+                        translatorFor(configuration.text.provider).translateConfigured(
                             bitmap = bitmap,
-                            sourceLang = settings.translateSourceLanguage,
-                            targetLang = settings.translateTargetLanguage,
+                            configuration = configuration,
                             onTotal = { n -> totalUnits.addAndGet(n); publishProgress() },
                             onTileDone = { ok ->
                                 doneUnits.incrementAndGet()
@@ -134,11 +152,11 @@ class TranslationCoordinator @Inject constructor(
                             },
                         )
                     } catch (e: CancellationException) {
+                        bitmap.recycle()
                         throw e
                     } catch (e: Throwable) {
                         bitmap.recycle()
-                        state.value = PageTranslationState.Failed(e)
-                        _errors.tryEmit(e)
+                        if (publish(page.id, identity, PageTranslationState.Failed(e))) _errors.tryEmit(e)
                         return@withPermit
                     }
                     val blocks: List<TranslatedBlock>
@@ -149,7 +167,7 @@ class TranslationCoordinator @Inject constructor(
                         is PageTranslationResult.Blocks -> {
                             blocks = mergeOverlappingBlocks(result.blocks)
                             val layout = try {
-                                runInterruptible { renderer.render(bitmap, blocks, settings.translateOverlayBackground) }
+                                runInterruptible { renderer.render(bitmap, blocks, identity.background) }
                             } catch (e: Throwable) {
                                 bitmap.recycle()
                                 throw e
@@ -168,16 +186,17 @@ class TranslationCoordinator @Inject constructor(
                     }
                     if (sensitive) pageLoader.requireArchiveSession(page)
                     if (!sensitive) cache.put(key, rendered, blocks, overflow, preRendered)
-                    state.value = PageTranslationState.Done(rendered, blocks, overflow, isPartial = failedTiles > 0, preRendered = preRendered)
-                    if (failedTiles > 0) {
+                    val published = publish(page.id, identity,
+                        PageTranslationState.Done(rendered, blocks, overflow, isPartial = failedTiles > 0, preRendered = preRendered))
+                    if (!published) rendered.recycle()
+                    if (published && failedTiles > 0) {
                         _errors.tryEmit(TranslateException.Partial(failedTiles))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                state.value = PageTranslationState.Failed(e)
-                _errors.tryEmit(e)
+                if (publish(page.id, identity, PageTranslationState.Failed(e))) _errors.tryEmit(e)
             } finally {
                 if (activeJobs.decrementAndGet() == 0) {
                     _isBusy.value = false
@@ -186,23 +205,34 @@ class TranslationCoordinator @Inject constructor(
             }
         }
         synchronized(statesLock) {
-            jobs[page.id]?.cancel()
-            jobs[page.id] = newJob
+            if (identities[page.id] === identity) jobs[page.id] = newJob else newJob.cancel()
         }
+        newJob.start()
     }
+
+    private fun publish(pageId: Long, identity: RenderIdentity, value: PageTranslationState): Boolean =
+        synchronized(statesLock) {
+            if (identities[pageId] !== identity) false else {
+                states[pageId]?.value = value
+                true
+            }
+        }
 
     /** OCR-only — used by the bottom sheet. Bypasses render + state map. */
     suspend fun requestOcr(page: MangaPage): List<TranslatedBlock> {
+        val configuration = PageTranslationConfig.capture(settings)
         val sensitive = pageLoader.isSensitive(page)
-        if (!sensitive) cache.get(cache.keyFor(page.id, settings))?.let { return it.blocks }
+        if (!sensitive) cache.get(cache.keyFor(page.id, configuration))?.let {
+            it.bitmap.recycle()
+            return it.blocks
+        }
         if (activeJobs.getAndIncrement() == 0) _isBusy.value = true
         return try {
             val bitmap = loadSourceBitmap(page)
             try {
-                val result = translatorFor(settings.translateProvider).translate(
+                val result = translatorFor(configuration.text.provider).translateConfigured(
                     bitmap = bitmap,
-                    sourceLang = settings.translateSourceLanguage,
-                    targetLang = settings.translateTargetLanguage,
+                    configuration = configuration,
                     onTotal = { n -> totalUnits.addAndGet(n); publishProgress() },
                     onTileDone = { _ -> doneUnits.incrementAndGet(); publishProgress() },
                 )
@@ -312,32 +342,53 @@ class TranslationCoordinator @Inject constructor(
 
     /** Hide the overlay for a page; reverts state to Idle so the holder reloads the original. */
     fun hideTranslation(pageId: Long) {
-        synchronized(statesLock) { jobs[pageId]?.cancel() }
-        (stateFor(pageId) as MutableStateFlow<PageTranslationState>).value = PageTranslationState.Idle
+        synchronized(statesLock) {
+            jobs.remove(pageId)?.cancel()
+            identities.remove(pageId)
+            states[pageId]?.value = PageTranslationState.Idle
+        }
     }
 
     fun forgetPage(pageId: Long) {
         synchronized(statesLock) {
             jobs.remove(pageId)?.cancel()
-            states.remove(pageId)
+            identities.remove(pageId)
+            states.remove(pageId)?.value = PageTranslationState.Idle
         }
     }
 
     /** Rebuilds only the image-space layout after rotation/font scaling, reusing cached translations. */
     fun rerender(page: MangaPage) {
-        val state = stateFor(page.id) as MutableStateFlow<PageTranslationState>
-        val previous = state.value as? PageTranslationState.Done ?: return
+        val (state, previous, identity) = synchronized(statesLock) {
+            val current = states[page.id] ?: return
+            Triple(current, current.value as? PageTranslationState.Done ?: return, identities[page.id] ?: return)
+        }
         if (previous.preRendered || previous.blocks.isEmpty()) return
+        // Rotation/background rendering reuses the original OCR configuration, never a new split count.
+        val background = settings.translateOverlayBackground
+        val renderedIdentity = RenderIdentity(cache.keyFor(page.id, identity.cachePrefix, background, identity.parts),
+            background, identity.cachePrefix, identity.parts)
         scope.launch {
             try {
                 val source = loadSourceBitmap(page)
-                val layout = runInterruptible { renderer.render(source, previous.blocks, settings.translateOverlayBackground) }
+                val layout = runInterruptible { renderer.render(source, previous.blocks, background) }
                 if (layout.bitmap !== source) source.recycle()
-                if (pageLoader.isSensitive(page)) pageLoader.requireArchiveSession(page)
-                else cache.put(cache.keyFor(page.id, settings), layout.bitmap, previous.blocks, layout.overflow)
-                if (state.value === previous) {
-                    state.value = previous.copy(rendered = layout.bitmap, overflow = layout.overflow)
+                if (synchronized(statesLock) {
+                        states[page.id] !== state || state.value !== previous || identities[page.id] !== identity
+                    }) {
+                    layout.bitmap.recycle()
+                    return@launch
                 }
+                if (pageLoader.isSensitive(page)) pageLoader.requireArchiveSession(page)
+                else cache.put(renderedIdentity.key, layout.bitmap, previous.blocks, layout.overflow)
+                val published = synchronized(statesLock) {
+                    if (states[page.id] === state && state.value === previous && identities[page.id] === identity) {
+                        state.value = previous.copy(rendered = layout.bitmap, overflow = layout.overflow)
+                        identities[page.id] = renderedIdentity
+                        true
+                    } else false
+                }
+                if (!published) layout.bitmap.recycle()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -350,6 +401,7 @@ class TranslationCoordinator @Inject constructor(
         synchronized(statesLock) {
             for (job in jobs.values) job.cancel()
             jobs.clear()
+            identities.clear()
             for (state in states.values) state.value = PageTranslationState.Idle
         }
         cache.clearAll()

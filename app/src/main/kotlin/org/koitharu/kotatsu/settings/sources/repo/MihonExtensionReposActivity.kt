@@ -31,6 +31,9 @@ import org.koitharu.kotatsu.databinding.ActivitySourcesCatalogBinding
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.settings.utils.validation.UrlValidator
+import org.koitharu.kotatsu.settings.sources.RepositoryKind
+import org.koitharu.kotatsu.settings.sources.RepositoryLinks
+import org.koitharu.kotatsu.settings.sources.confirmRepositoryTrust
 
 @AndroidEntryPoint
 class MihonExtensionReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
@@ -91,6 +94,7 @@ class MihonExtensionReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
+		setIntent(intent)
 		if (!handleIncomingIntent(intent) && intent.getBooleanExtra(EXTRA_SHOW_ADD_REPO_DIALOG, false)) {
 			showAddRepoDialog()
 		}
@@ -159,8 +163,13 @@ class MihonExtensionReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(
 					editText.error = getString(R.string.invalid_server_address_message)
 					return@setOnClickListener
 				}
-				viewModel.addRepo(value)
+				val url = RepositoryLinks.incoming(value, RepositoryKind.MIHON)
+				if (url == null) {
+					editText.error = getString(R.string.invalid_extension_repo)
+					return@setOnClickListener
+				}
 				dialog?.dismiss()
+				confirmRepositoryTrust(this, url) { viewModel.addRepo(url) }
 			}
 		}
 		alertDialog.show()
@@ -172,7 +181,10 @@ class MihonExtensionReposActivity : BaseActivity<ActivitySourcesCatalogBinding>(
 			Intent.ACTION_VIEW -> intent.dataString
 			else -> null
 		}?.takeIf { it.isNotBlank() } ?: return false
-		viewModel.addRepo(incomingValue)
+		val url = if (intent?.action == Intent.ACTION_SEND) RepositoryLinks.sharedText(incomingValue, RepositoryKind.MIHON)
+			else RepositoryLinks.incoming(incomingValue, RepositoryKind.MIHON)
+		if (url == null) showMessage(getString(R.string.invalid_extension_repo))
+		else showAddRepoDialog(url)
 		return true
 	}
 

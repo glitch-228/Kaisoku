@@ -112,7 +112,7 @@ class MangaIndex(source: String?) {
 
 	fun getCoverEntry(): String? = json.getStringOrNull(KEY_COVER_ENTRY)
 
-	fun addChapter(chapter: IndexedValue<MangaChapter>, filename: String?) {
+	fun addChapter(chapter: IndexedValue<MangaChapter>, filename: String?, entriesPattern: String? = null) {
 		val chapters = json.getJSONObject(KEY_CHAPTERS)
 		if (!chapters.has(chapter.value.id.toString())) {
 			val jo = JSONObject()
@@ -123,10 +123,25 @@ class MangaIndex(source: String?) {
 			jo.put(KEY_UPLOAD_DATE, chapter.value.uploadDate)
 			jo.put(KEY_SCANLATOR, chapter.value.scanlator)
 			jo.put(KEY_BRANCH, chapter.value.branch)
-			jo.put(KEY_ENTRIES, "%08d_%04d\\d{4}".format(chapter.value.branch.hashCode(), chapter.index + 1))
+			jo.put(KEY_ENTRIES, entriesPattern ?: "%08d_%04d\\d{4}".format(chapter.value.branch.hashCode(), chapter.index + 1))
 			jo.put(KEY_FILE, filename)
 			chapters.put(chapter.value.id.toString(), jo)
 		}
+	}
+
+	/** Preserve stored page paths and unknown fields when carrying chapters into a new archive. */
+	internal fun copyMissingChaptersFrom(other: MangaIndex) {
+		val target = json.optJSONObject(KEY_CHAPTERS) ?: JSONObject().also { json.put(KEY_CHAPTERS, it) }
+		val source = other.json.optJSONObject(KEY_CHAPTERS) ?: return
+		for (id in source.keys()) {
+			if (!target.has(id)) target.put(id, JSONObject(source.getJSONObject(id).toString()))
+		}
+		if (getCoverEntry() == null) other.getCoverEntry()?.let(::setCoverEntry)
+	}
+
+	internal fun chapterEntryPatterns(): Map<Long, String> {
+		val chapters = json.optJSONObject(KEY_CHAPTERS) ?: return emptyMap()
+		return chapters.keys().asSequence().associate { id -> id.toLong() to chapters.getJSONObject(id).getString(KEY_ENTRIES) }
 	}
 
     internal fun markChapterDeletion(id: Long) {

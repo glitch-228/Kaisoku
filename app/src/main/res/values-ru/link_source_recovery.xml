@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="link_source_choose">Выберите источник для произведения</string>
+    <string name="link_source_enable">Включить %1$s и открыть это произведение?</string>
+    <string name="link_source_install">Установить %1$s из %2$s и открыть это произведение? Источник запускает сторонний код внутри Kaisoku. Устанавливайте только источники, которым доверяете.</string>
+</resources>

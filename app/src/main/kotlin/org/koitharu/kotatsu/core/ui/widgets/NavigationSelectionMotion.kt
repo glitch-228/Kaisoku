@@ -52,8 +52,9 @@ internal class NavigationSelectionMotion(private val host: SlidingBottomNavigati
         val cy = iconBounds.exactCenterY()
         val left = cx - halfWidth
         val right = cx + halfWidth
-        val top = cy - 16 * d
-        val bottom = cy + 16 * d
+        val halfHeight = maxOf(16f * d, iconBounds.height() / 2f + 4f * d)
+        val top = cy - halfHeight
+        val bottom = cy + halfHeight
         if (selected != host.selectedItemId) {
             animator?.cancel()
             from.set(current)
