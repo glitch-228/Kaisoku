@@ -1200,20 +1200,20 @@
     <string name="keep_android_open_title">Jaga Android Tetap Terbuka</string>
     <string name="keep_android_open_message">Dukung kebebasan untuk memasang aplikasi dan ekstensi dari sumber yang Anda pilih.</string>
     <string name="learn_more">Pelajari selengkapnya</string>
-    <string name="dismiss">Membubarkan</string>
+    <string name="dismiss">Tutup</string>
     <string name="keep_android_open">Kampanye Jaga Android Tetap Terbuka</string>
     <string name="translated_text">Teks yang diterjemahkan</string>
     <string name="translated_text_count">Teks terjemahan (%1$d)</string>
     <string name="community_retry_in">Data komunitas terbatas. Mencoba lagi dalam %1$d detik…</string>
     <string name="community_refresh_failed">Data komunitas tidak dapat diperbarui; menampilkan ringkasan terakhir yang tersimpan.</string>
     <string name="error_copied">Detail kesalahan telah disalin</string>
-    <string name="translate_provider_summary">Pengaturan API yang kompatibel dengan dan Gemini disimpan secara terpisah.</string>
+    <string name="translate_provider_summary">Pengaturan API yang kompatibel dengan OpenAI dan pengaturan API Gemini disimpan secara terpisah.</string>
     <string name="novel_translation_settings">Pengaturan terjemahan</string>
     <string name="no_more_chapters">Tidak ada bab lagi</string>
-    <string name="default_browse_sort">Urutan daftar sumber default</string>
-    <string name="default_browse_sort_summary">Choose the initial order for source lists. Automatic keeps the source-specific default.</string>
-    <string name="browse_sort_automatic">otomatis</string>
-    <string name="browse_sort_popular">populer</string>
+    <string name="default_browse_sort">Urutan bawaan daftar sumber</string>
+    <string name="default_browse_sort_summary">Pilih urutan awal daftar sumber. Otomatis mempertahankan urutan bawaan tiap sumber.</string>
+    <string name="browse_sort_automatic">Otomatis</string>
+    <string name="browse_sort_popular">Populer</string>
     <string name="browse_sort_latest">Terbaru</string>
     <string name="novel_sources_first">Tampilkan sumber novel terlebih dahulu di Jelajahi</string>
 </resources>
