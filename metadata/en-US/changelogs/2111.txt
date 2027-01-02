@@ -1,0 +1,8 @@
+- Fix Komiku chapters and page loading
+- Open title links with source installation or enabling
+- Choose translation request splitting and bottom-tab sizes
+- Preserve CBZ bookmarks when adding chapters
+- Improve large chapter downloads and backup restoration
+- Export downloaded novels as EPUB
+- Add optional crop, list-filter memory and browser blocking options
+- Update Indonesian translations
