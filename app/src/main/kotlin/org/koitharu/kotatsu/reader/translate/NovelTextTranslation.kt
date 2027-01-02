@@ -37,10 +37,10 @@ internal object NovelTextTranslation {
 		// Retry only this chunk once, within the same worker/concurrency budget; discard truncated output.
 		val recoveryLimit = minOf(RECOVERY_CHUNK_LIMIT, (text.length / 2).coerceAtLeast(2))
 		val recoveryParts = parts(text, recoveryLimit)
-        // A manually requested whole chapter must not silently fan out into hundreds of paid calls.
-        if (recoveryParts.count { it.translate } > MAX_RECOVERY_REQUESTS) {
-            throw outputLimit ?: TranslateException.UntranslatedText()
-        }
+		// A manually requested whole chapter must not silently fan out into hundreds of paid calls.
+		if (recoveryParts.count { it.translate } > MAX_RECOVERY_REQUESTS) {
+			throw outputLimit ?: TranslateException.UntranslatedText()
+		}
 		val recovered = buildString {
 			for (part in recoveryParts) {
 				kotlinx.coroutines.currentCoroutineContext().ensureActive()
