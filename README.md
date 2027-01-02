@@ -8,13 +8,13 @@
 **[Kaisoku](https://github.com/glitch-228/Kaisoku) is a free and open-source manga reader for Android with built-in
 online content sources and Mihon/Tachiyomi-compatible extension support.**
 
-![Android 6.0](https://img.shields.io/badge/android-6.0+-brightgreen) [![Sources count](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglitch-228%2Fkaisoku-parsers%2Frefs%2Fheads%2Fmaster%2F.github%2Fsummary.yaml&query=total&label=manga%20sources&color=%23E9321C)](https://github.com/glitch-228/kaisoku-parsers) [![License](https://img.shields.io/github/license/glitch-228/Kaisoku)](https://github.com/glitch-228/Kaisoku/blob/devel/LICENSE)
+![Android 8.0](https://img.shields.io/badge/android-8.0+-brightgreen) [![Sources count](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglitch-228%2Fkaisoku-parsers%2Frefs%2Fheads%2Fmaster%2F.github%2Fsummary.yaml&query=total&label=manga%20sources&color=%23E9321C)](https://github.com/glitch-228/kaisoku-parsers) [![License](https://img.shields.io/github/license/glitch-228/Kaisoku)](https://github.com/glitch-228/Kaisoku/blob/devel/LICENSE)
 
 ### Main Features
 
 <div align="left">
 
-* Online [manga catalogues](https://github.com/glitch-228/kaisoku-parsers) (with 1200+ manga sources)
+* Online [manga catalogues](https://github.com/glitch-228/kaisoku-parsers)
 * Regular source fixes and additions taken from other active forks
 * Mihon/Tachiyomi-compatible extensions, including extension repositories, direct repo-link import from Explore, in-app extension management, and app-private loading without system-wide APK installs
 * Usagi plugins
@@ -30,9 +30,11 @@ online content sources and Mihon/Tachiyomi-compatible extension support.**
 * Password / fingerprint-protected access to the app
 * Automatically sync app data with other devices on the same account
 * Periodic Telegram backups, including support for using your own bot token
-* Support for older devices running Android 6.0+
+* Android 8.0 or later
 
-### Community server attribution
+### Attribution
+
+Kaisoku's Browser Source implementation originated in [TsukiAndroid/Tsuki](https://github.com/TsukiAndroid/Tsuki).
 
 Kaisoku's optional Community client is adapted from the open [Kotatsu-Redo community client and
 server protocol](https://github.com/Kotatsu-Redo/KotatsuRedo-Server). Community requests identify
@@ -43,20 +45,22 @@ comments, ratings, or other content visible to readers.
 
 ### In-App Screenshots
 
+Phone and tablet mockups with sample library data.
+
 <div align="center">
-    <img src="./metadata/en-US/images/phoneScreenshots/1.png" alt="Mobile view" width="250"/>
-    <img src="./metadata/en-US/images/phoneScreenshots/2.png" alt="Mobile view" width="250"/>
-    <img src="./metadata/en-US/images/phoneScreenshots/3.png" alt="Mobile view" width="250"/>
-    <img src="./metadata/en-US/images/phoneScreenshots/4.png" alt="Mobile view" width="250"/>
-    <img src="./metadata/en-US/images/phoneScreenshots/5.png" alt="Mobile view" width="250"/>
-    <img src="./metadata/en-US/images/phoneScreenshots/6.png" alt="Mobile view" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/1.png" alt="Reading history with progress badges and floating navigation" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/2.png" alt="Non Milk-Milk Coffee Webcomic details and chapter languages" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/3.png" alt="Explore with local recommendations and manga sources" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/4.png" alt="Page thumbnails in the reader" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/5.png" alt="Reader controls and reading modes" width="250"/>
+    <img src="./metadata/en-US/images/phoneScreenshots/6.png" alt="Active and completed downloads" width="250"/>
 </div>
 
 <br>
 
 <div align="center">
-    <img src="./metadata/en-US/images/tenInchScreenshots/1.png" alt="Tablet view" width="400"/>
-    <img src="./metadata/en-US/images/tenInchScreenshots/2.png" alt="Tablet view" width="400"/>
+    <img src="./metadata/en-US/images/tenInchScreenshots/1.png" alt="Tablet history with navigation rail" width="400"/>
+    <img src="./metadata/en-US/images/tenInchScreenshots/2.png" alt="Say Hello to Black Jack details alongside its chapters" width="400"/>
 </div>
 
 ### Localization

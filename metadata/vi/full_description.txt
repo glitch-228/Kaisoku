@@ -1,17 +1,10 @@
-<p>Kaisoku là một ứng dụng đọc truyện mã nguồn mở miễn phí dành cho các thiết bị Android</p>
-<p><b>Các tính năng chính:</b></p>
+<p>Kaisoku là ứng dụng mã nguồn mở để đọc manga, webtoon và tiểu thuyết trên Android 8.0 trở lên.</p>
 <ul>
-<li>Hỗ trợ 100% tiếng Việt, được phát triển và đóng góp bởi cộng đồng người Việt</li>
-<li>Có nhiều nguồn đọc Online đa dạng (với hơn 1100 nguồn khác nhau), được cập nhật liên tục</li>
-<li>Tìm kiếm manga với nhiều bộ lọc khác nhau (tên, thể loại,...)</li>
-<li>Lưu lại manga vào lịch sử khi đọc / đánh dấu trang</li>
-<li>Mục yêu thích được sắp xếp theo thứ tự do người dùng quản lí</li>
-<li>Tải và đọc manga ngoại tuyến (không cần mạng). Các tệp lưu trữ manga định dạng CBZ cũng được hỗ trợ!</li>
-<li>Giao diện rõ ràng, đơn giản, được tối ưu hóa cho cả điện thoại & máy tính bảng</li>
-<li>Hỗ trợ nhiều chế độ đọc khác nhau: Webtoon; Trái qua phải; Phải qua trái;...</li>
-<li>Nhận các thông báo khi manga xuất hiện chương mới tại mục Feed của ứng dụng, nhận gợi ý manga (với bộ lọc tùy chọn)</li>
-<li>Tích hợp các trang giúp theo dõi manga: Shikimori, AniList, MyAnimeList, Kitsu</li>
-<li>Bảo vệ ứng dụng bằng mật khẩu cá nhân / Sử dụng sinh trắc học (vân tay)</li>
-<li>Tạo tài khoản giúp đồng bộ lịch sử và mục yêu thích của bạn trên nhiều thiết bị khác nhau</li>
-<li>Hỗ trợ cho các thiết bị cũ có cấu hình yếu (từ Android 5 trở lên)</li>
+<li>Tìm truyện theo tên hoặc thể loại từ các nguồn trực tuyến và mở tệp CBZ, EPUB hoặc PDF trên thiết bị.</li>
+<li>Sắp xếp truyện yêu thích theo danh mục và đọc tiếp từ lịch sử đọc hoặc dấu trang.</li>
+<li>Đọc từng trang, từ phải sang trái hoặc cuộn dọc liên tục.</li>
+<li>Tải chương để đọc ngoại tuyến và theo dõi các chương mới trong bảng tin.</li>
+<li>Nhận đề xuất dựa trên lịch sử đọc.</li>
+<li>Theo dõi tiến độ đọc với AniList, Kitsu, MyAnimeList hoặc Shikimori.</li>
+<li>Đồng bộ thư viện giữa các thiết bị.</li>
 </ul>

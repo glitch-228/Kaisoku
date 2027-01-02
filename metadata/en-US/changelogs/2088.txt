@@ -1,0 +1,2 @@
+- Add optional title-only suggestions on title details
+- Fix opening extended Drive and server sync settings
