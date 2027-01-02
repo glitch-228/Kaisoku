@@ -914,7 +914,7 @@
     <string name="translate_clear_cache">Hapus cache terjemahan</string>
     <string name="translate_provider_openai">Kompatibel dengan OpenAI</string>
     <string name="translate_provider_gemini">Gemini Native</string>
-    <string name="translate_provider_google_lens">Google Lens (OCR + terjemahan tanpa kunci)</string>
+    <string name="translate_provider_google_lens">Google Lens / Google Terjemah (OCR + terjemahan tanpa kunci)</string>
     <string name="lang_auto">Deteksi otomatis</string>
     <string name="cover_only">Hanya sampul</string>
     <string name="by_unread_chapters">Bab belum dibaca</string>
@@ -1203,4 +1203,17 @@
     <string name="dismiss">Membubarkan</string>
     <string name="keep_android_open">Kampanye Jaga Android Tetap Terbuka</string>
     <string name="translated_text">Teks yang diterjemahkan</string>
+    <string name="translated_text_count">Teks terjemahan (%1$d)</string>
+    <string name="community_retry_in">Data komunitas terbatas. Mencoba lagi dalam %1$d detik…</string>
+    <string name="community_refresh_failed">Data komunitas tidak dapat diperbarui; menampilkan ringkasan terakhir yang tersimpan.</string>
+    <string name="error_copied">Detail kesalahan telah disalin</string>
+    <string name="translate_provider_summary">Pengaturan API yang kompatibel dengan dan Gemini disimpan secara terpisah.</string>
+    <string name="novel_translation_settings">Pengaturan terjemahan</string>
+    <string name="no_more_chapters">Tidak ada bab lagi</string>
+    <string name="default_browse_sort">Urutan daftar sumber default</string>
+    <string name="default_browse_sort_summary">Choose the initial order for source lists. Automatic keeps the source-specific default.</string>
+    <string name="browse_sort_automatic">otomatis</string>
+    <string name="browse_sort_popular">populer</string>
+    <string name="browse_sort_latest">Terbaru</string>
+    <string name="novel_sources_first">Tampilkan sumber novel terlebih dahulu di Jelajahi</string>
 </resources>
